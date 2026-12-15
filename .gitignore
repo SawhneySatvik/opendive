@@ -1,0 +1,23 @@
+.build/
+build/
+.swiftpm/
+*.xcodeproj/xcuserdata/
+.DS_Store
+# Local runtime data never belongs in the repo
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+spend.json
+settings.json
+traces/
+.env*
+*.p12
+*.p8
+*.pem
+*.gguf
+*.safetensors
+*.jsonl
+history.json
+harness-state.json
+.venv/
+__pycache__/

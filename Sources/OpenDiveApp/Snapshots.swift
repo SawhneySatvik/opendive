@@ -1,0 +1,80 @@
+import AppKit
+import SwiftUI
+import OpenDiveCore
+
+/// Developer tool: renders the app's views to PNGs offscreen (no screen-recording permission
+/// needed) by driving real tasks in the sandbox. Requires OPENDIVE_HOME so it never touches
+/// the user's settings.  Usage: OPENDIVE_HOME=/tmp/od OpenDive --snapshot=/tmp/shots
+@MainActor
+enum Snapshots {
+    static func run(to dir: URL) {
+        guard ProcessInfo.processInfo.environment["OPENDIVE_HOME"] != nil else {
+            print("snapshot mode requires OPENDIVE_HOME"); exit(2)
+        }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        Task {
+            let m = AppModel.shared
+            m.settings.onboardingComplete = true
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            shot(CommandBarView(), "01-command-idle", width: 680, dir: dir)
+            shot(MenuBarView(), "02-menubar", width: 320, dir: dir)
+
+            // A full task in the sandbox through the adaptive architecture (rules only when no models are configured).
+            m.mode = .copilot
+            m.target = .sandbox
+            m.start("Open Signup, set Name to Ada Lovelace, set Email to ada@example.com and click Create Account")
+            while m.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            shot(CommandBarView(), "03-command-done", width: 680, dir: dir)
+            shot(SandboxView(), "04-sandbox", width: 1100, height: 720, dir: dir)
+            shot(InspectorView(initial: .timeline), "05-inspector-timeline", width: 1000, height: 600, dir: dir)
+            shot(InspectorView(initial: .routing), "06-inspector-routing", width: 1000, height: 600, dir: dir)
+
+            // A consequential action: the confirmation card.
+            m.start("Open Mail, click New Message, set To to dana@example.com and click Send")
+            for _ in 0..<100 where m.confirmation == nil { try? await Task.sleep(nanoseconds: 50_000_000) }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            shot(CommandBarView(), "07-command-confirm", width: 680, dir: dir)
+            shot(SandboxView(), "08-sandbox-confirm", width: 1100, height: 720, dir: dir)
+            m.resolveConfirmation(false)
+            while m.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }
+
+            // Assist mode: annotations only.
+            m.resetSandbox()
+            m.mode = .assist
+            m.start("Turn on Dark Mode in System Settings")
+            while m.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            shot(SandboxView(), "09-sandbox-assist", width: 1100, height: 720, dir: dir)
+            shot(CommandBarView(), "10-command-assist", width: 680, dir: dir)
+
+            for (i, p) in [SettingsPane.models, .general, .appearance, .privacy, .execution, .permissions].enumerated() {
+                shot(SettingsView(initial: p), String(format: "%02d-settings-%@", 11 + i, p.rawValue), width: 880, height: 640, dir: dir)
+            }
+            shot(OnboardingView(), "17-onboarding", width: 620, height: 500, dir: dir)
+            print("snapshots written to \(dir.path)")
+            exit(0)
+        }
+    }
+
+    static func shot<V: View>(_ view: V, _ name: String, width: CGFloat, height: CGFloat? = nil, dir: URL) {
+        let m = AppModel.shared
+        let content = ZStack(alignment: .top) {
+            LinearGradient(colors: [Color(red: 0.12, green: 0.14, blue: 0.24), Color(red: 0.22, green: 0.16, blue: 0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            view.environment(m).environment(\.theme, m.theme).padding(height == nil ? 24 : 0)
+        }
+        let host = NSHostingView(rootView: content.frame(width: width + (height == nil ? 48 : 0), height: height))
+        host.appearance = NSAppearance(named: .darkAqua)
+        let size = height.map { CGSize(width: width, height: $0) } ?? host.fittingSize
+        host.frame = CGRect(origin: .zero, size: size)
+        let win = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        win.appearance = NSAppearance(named: .darkAqua)
+        win.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(name + ".png"))
+        win.contentView = nil
+    }
+}

@@ -1,0 +1,465 @@
+import Foundation
+import AppKit
+import Darwin
+import OpenDiveCore
+import OpenDiveMac
+
+// opendive — command-line interface to the OpenDive runtime.
+
+setvbuf(stdout, nil, _IOLBF, 0)
+let argv = Array(CommandLine.arguments.dropFirst())
+let command = argv.first ?? "help"
+let rest = Array(argv.dropFirst())
+
+func flag(_ name: String) -> String? {
+    rest.first(where: { $0.hasPrefix("--\(name)=") }).map { String($0.dropFirst(name.count + 3)) }
+}
+func has(_ name: String) -> Bool { rest.contains("--\(name)") }
+var positional: [String] { rest.filter { !$0.hasPrefix("--") } }
+
+func fail(_ msg: String) -> Never {
+    FileHandle.standardError.write(Data("error: \(msg)\n".utf8))
+    exit(1)
+}
+
+func printJSON<T: Encodable>(_ v: T) {
+    let e = JSONEncoder()
+    e.outputFormatting = [.prettyPrinted, .sortedKeys]
+    if let d = try? e.encode(v), let s = String(data: d, encoding: .utf8) { print(s) }
+}
+
+func fmt(_ ms: Double) -> String { ms < 1 ? String(format: "%.0f µs", ms * 1000) : (ms < 1000 ? String(format: "%.1f ms", ms) : String(format: "%.2f s", ms / 1000)) }
+
+let usage = """
+OpenDive — real-time, model-agnostic computer interaction (research software)
+
+USAGE: opendive <command> [options]
+
+  doctor                         Permissions, providers, on-device models, displays
+  models [--discover]            Providers, role assignments and what is usable now
+  roles [list | set <role> <provider>/<model> | clear <role>]
+                                 Assign models to roles: computerUse, semantic, planner, localVision
+  keys list | set <provider> | delete <provider>
+                                 Manage API keys in the login Keychain (set reads from stdin)
+  parse "<instruction>"          Show how the rule-based parser understands an instruction
+  run "<instruction>"            Run a task. Sandbox (practice desktop) by default.
+      [--live] [--mode=assist|copilot|autonomous|research] [--arch=adaptive|deterministic|semantic|plannerExecutor|computerUse]
+  bench [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
+                                 Architecture benchmark on the simulated task suite
+  bench-model --model=PROVIDER/MODEL [--arch=semantic|plannerExecutor|computerUse] [--scenario=ID]
+              [--per-category=N] [--max-steps=N] [--trace] [--out=DIR] [--allow-spend]
+                                 Benchmark a REAL model on the simulated suite (no oracle)
+  micro [--iterations=N] [--out=DIR]
+                                 Microbenchmarks: policy, routing, frame analysis, stop propagation,
+                                 pipeline overhead, image encode, OCR
+  ax-dump [--pid=N]              Accessibility snapshot of the frontmost app (needs Accessibility)
+  ocr <image>                    On-device text recognition on an image file
+  render-sandbox <out.png>       Render the practice desktop to an image
+  harness-state                  Print the OpenDive Harness app's ground-truth state (for live trials)
+"""
+
+let runtime = AgentRuntime()
+
+switch command {
+case "help", "--help", "-h":
+    print(usage)
+
+case "doctor":
+    print("OpenDive doctor\n")
+    print("Permissions")
+    for k in Permissions.Kind.allCases { print("  \(Permissions.status(k) == .granted ? "✓" : "·") \(k.title): \(Permissions.status(k).rawValue)") }
+    print("\nOn-device")
+    let apple = AppleOnDeviceModel.availability
+    print("  Apple foundation model: \(apple.available ? "available" : apple.reason)")
+    print("  Speech transcription: \(SpeechService.isAvailable ? "available" : "unavailable")\(await SpeechService.isInstalled(Locale(identifier: runtime.settings.voice.locale)) ? " (\(runtime.settings.voice.locale) installed)" : " (\(runtime.settings.voice.locale) not installed)")")
+    print("\nDisplays")
+    for d in Displays.current() { print("  #\(d.id) \(Int(d.frame.width))×\(Int(d.frame.height)) pt @\(d.scale)x\(d.isMain ? " (main)" : "")") }
+    print("\nProviders")
+    for e in runtime.settings.providers where e.enabled {
+        var line = "  \(e.name) [\(e.isOnDevice ? "local" : (e.isPrivateServer ? "network" : "cloud"))]"
+        if let k = e.credentialKey { line += runtime.credentials.apiKey(for: k) != nil ? " key: present" : " key: missing" }
+        if e.isOnDevice && e.kind == .openaiCompatible {
+            let found = try? await ModelDiscovery.list(e, credentials: runtime.credentials)
+            line += found.map { " reachable, \($0.count) model(s)" } ?? " not running"
+        }
+        print(line)
+    }
+    print("\nUsable now")
+    let suite = runtime.suite()
+    for l in suite.describe() { print("  ✓ \(l)") }
+    for i in suite.issues { print("  · \(i)") }
+    if suite.semantic == nil {
+        // Point at a local model that is already running, if any.
+        for e in runtime.settings.providers where e.enabled && e.isOnDevice && e.kind == .openaiCompatible {
+            if let found = try? await ModelDiscovery.list(e, credentials: runtime.credentials), let m = found.first {
+                print("\nHint: \(e.name) is running with \(m.id). Use it for text-based control (no key, no cost):")
+                print("  opendive roles set semantic \(e.id)/\(m.id)")
+                print("  opendive roles set planner \(e.id)/\(m.id)")
+                break
+            }
+        }
+    }
+    print("\nSettings: \(runtime.store.url.path)")
+
+case "models":
+    let s = runtime.settings
+    for e in s.providers {
+        print("\(e.enabled ? "●" : "○") \(e.id) — \(e.name) [\(e.kind.rawValue), \(e.isOnDevice ? "local" : (e.isPrivateServer ? "network" : "cloud"))] \(e.baseURL)")
+        if has("discover"), e.enabled, e.connectionIssue(s.privacy) == nil {
+            do {
+                let found = try await ModelDiscovery.list(e, credentials: runtime.credentials)
+                for f in found { print("    \(f.id)\(f.vision == true ? "  [vision]" : "")") }
+            } catch { print("    (\(error))") }
+        } else if !e.models.isEmpty {
+            print("    " + e.models.joined(separator: ", "))
+        }
+    }
+    print("\nRoles")
+    for r in ModelRole.allCases { print("  \(r.title): \(s.roles[r]?.description ?? "—")") }
+    let suite = runtime.suite()
+    if !suite.issues.isEmpty { print("\nIssues"); for i in suite.issues { print("  · \(i)") } }
+
+case "roles":
+    var s = runtime.settings
+    let sub = positional.first ?? "list"
+    func role(_ name: String) -> ModelRole {
+        let n = name.lowercased().replacingOccurrences(of: "-", with: "").replacingOccurrences(of: "_", with: "")
+        guard let r = ModelRole.allCases.first(where: { $0.rawValue.lowercased() == n }) else {
+            fail("unknown role \(name); roles: \(ModelRole.allCases.map(\.rawValue).joined(separator: ", "))")
+        }
+        return r
+    }
+    switch sub {
+    case "list":
+        for r in ModelRole.allCases { print("\(r.rawValue): \(s.roles[r]?.description ?? "—")") }
+    case "set":
+        guard positional.count >= 3, let slash = positional[2].firstIndex(of: "/") else {
+            fail("usage: opendive roles set <role> <provider>/<model>   e.g. opendive roles set semantic ollama/qwen3:0.6b")
+        }
+        let r = role(positional[1])
+        let pid = String(positional[2][..<slash]), mid = String(positional[2][positional[2].index(after: slash)...])
+        guard let e = s.provider(pid) else { fail("unknown provider \(pid); see: opendive models") }
+        guard CapabilityNegotiation.eligible(e, mid, for: r) else { fail("\(mid) cannot fill the \(r.title) role (\(r.help))") }
+        s.roles[r] = ModelRef(provider: pid, model: mid)
+        if !e.enabled, let i = s.providers.firstIndex(where: { $0.id == pid }) { s.providers[i].enabled = true; print("enabled \(e.name)") }
+        do { try runtime.update(s) } catch { fail("\(error)") }
+        print("\(r.rawValue) → \(pid)/\(mid)")
+        let suite = runtime.suite()
+        for i in suite.issues where i.hasPrefix(r.title) { print("  · \(i)") }
+    case "clear":
+        guard positional.count >= 2 else { fail("usage: opendive roles clear <role>") }
+        let r = role(positional[1])
+        s.roles[r] = nil
+        do { try runtime.update(s) } catch { fail("\(error)") }
+        print("\(r.rawValue) cleared")
+    default: fail("usage: opendive roles [list | set <role> <provider>/<model> | clear <role>]")
+    }
+
+case "keys":
+    let sub = positional.first ?? "list"
+    switch sub {
+    case "list":
+        for e in runtime.settings.providers where e.credentialKey != nil {
+            print("\(e.id): \(runtime.keychain.masked(e.credentialKey!) ?? "—")")
+        }
+    case "set":
+        guard positional.count >= 2, let e = runtime.settings.provider(positional[1]), let k = e.credentialKey else { fail("usage: opendive keys set <provider-with-key>") }
+        var key = ""
+        if isatty(STDIN_FILENO) != 0 {
+            var buf = [CChar](repeating: 0, count: 512)
+            guard readpassphrase("API key for \(e.name) (input hidden): ", &buf, buf.count, Int32(RPP_ECHO_OFF)) != nil else { fail("no input") }
+            let bytes = buf.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+            key = String(decoding: bytes, as: UTF8.self)
+            for i in buf.indices { buf[i] = 0 }  // don't leave the key in memory longer than needed
+        } else {
+            key = readLine() ?? ""
+        }
+        key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { fail("empty key") }
+        do { try runtime.keychain.set(key, for: k); print("Saved to Keychain as \(runtime.keychain.masked(k) ?? "")") } catch { fail("\(error)") }
+    case "delete":
+        guard positional.count >= 2, let e = runtime.settings.provider(positional[1]), let k = e.credentialKey else { fail("usage: opendive keys delete <provider>") }
+        runtime.keychain.delete(k)
+        print("Deleted")
+    default: fail("unknown keys subcommand")
+    }
+
+case "parse":
+    guard let text = positional.first else { fail("usage: opendive parse \"<instruction>\"") }
+    let p = IntentParser.parse(text)
+    print("confidence: \(p.confidence)")
+    for (i, s) in p.steps.enumerated() { print("  \(i + 1). \(s)") }
+    if !p.unparsedClauses.isEmpty { print("not understood: \(p.unparsedClauses)") }
+
+case "run":
+    guard let text = positional.first else { fail("usage: opendive run \"<instruction>\" [--live]") }
+    let mode = flag("mode").flatMap(InteractionMode.init(rawValue:)) ?? runtime.settings.safety.defaultMode
+    let arch = flag("arch").flatMap(Architecture.init(rawValue:))
+    let live = has("live")
+    if live {
+        print("⚠️  Live mode acts on this Mac. Press Control-C to stop; moving the mouse pauses the agent when Input Monitoring is granted.")
+    }
+    let sim = live ? nil : runtime.makeSandbox(renderer: CGSimRenderer())
+    let start = SystemMonotonicClock().nowNs()
+    signal(SIGINT, SIG_IGN)
+    let sigSrc = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
+    sigSrc.setEventHandler { print("\n■ stop requested"); runtime.stop(reason: "Control-C") }
+    sigSrc.resume()
+    let r = await runtime.run(RunRequest(instruction: text, mode: mode, target: live ? .live : .sandbox, architecture: arch),
+                              surface: TerminalSurface(), sandbox: sim) { e in
+        let t = Double(e.timestampNs > start ? e.timestampNs - start : 0) / 1e6
+        let line: String? = switch e.kind {
+        case .routing(let d): "route → \(d.chosen?.rawValue ?? "none"): \(d.explanation.prefix(160))"
+        case .modelResponse(let p, let m, let l, _, let i, let o, _, let c, _, _): "model \(p)/\(m) \(fmt(l)) in=\(i) out=\(o)\(c > 0 ? String(format: " $%.4f", c) : "")"
+        case .proposal(let p): "propose \(p.kind.name) \(p.target.point.map { "@(\(Int($0.x)),\(Int($0.y)))" } ?? "")"
+        case .executed(_, let k, let s, let l, let sem): "exec \(k) \(s) \(fmt(l))\(sem ? " [AX]" : "")"
+        case .policy(_, let d, let r, let reasons, _) where d != "allow": "policy \(d) (\(r)) \(reasons.joined(separator: "; "))"
+        case .message(let m): "note: \(m)"
+        case .error(let m): "error: \(m)"
+        case .cancellation(let r, let us): "cancelled: \(r) (\(Int(us)) µs)"
+        case .taskFinished(let o, let d, let a, let m, let c, let s): "\(o.rawValue) in \(fmt(d)) — \(a) actions, \(m) model calls, $\(String(format: "%.4f", c)) — \(s)"
+        default: nil
+        }
+        if let line { print(String(format: "%8.1f ms  ", t) + line) }
+    }
+    for n in r.notes { print("· \(n)") }
+    if let sim, let path = flag("screenshot") {
+        if let img = try? await sim.screenshot(limits: .generic, preferredLongEdge: 1440, region: nil) {
+            try? img.data.write(to: URL(fileURLWithPath: path))
+            print("screenshot: \(path)")
+        }
+    }
+    exit(r.report?.outcome == .completed ? 0 : 1)
+
+case "bench":
+    let ms = Double(flag("oracle-ms") ?? "") ?? 800
+    let only = flag("config")
+    let scen = flag("scenario")
+    var all: [BenchRun] = []
+    for c in BenchCatalog.standard(oracleMs: ms) where only == nil || c.id == only {
+        let ss = ScenarioSuite.all.filter { scen == nil || $0.id == scen }
+        if has("trace"), let s = ss.first {
+            let r = await BenchmarkRunner.runOne(c, s) { e in
+                switch e.kind {
+                case .observation, .modelResponse: break
+                default: print("  \(e.kindName): \(String(describing: e.kind).prefix(220))")
+                }
+            }
+            print("\(c.id) \(s.id): \(r.success ? "PASS" : "FAIL") \(r.report.outcome) \(r.report.summary) \(r.failedChecks)")
+            continue
+        }
+        let rs = await BenchmarkRunner.run(c, scenarios: ss, concurrency: 8)
+        all += rs
+        print("\(c.id): \(rs.filter(\.success).count)/\(rs.count)")
+    }
+    if !has("trace") {
+        let rep = BenchReport(environment: .current(oracleLatencyMs: ms, notes: ["oracle configurations use a scripted mock with access to ground truth"]),
+                              aggregates: BenchmarkRunner.aggregate(all), runs: all)
+        let md = BenchmarkRunner.markdown(rep)
+        print("\n" + md)
+        if let out = flag("out") {
+            let dir = URL(fileURLWithPath: out)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try? e.encode(rep).write(to: dir.appendingPathComponent("bench.json"))
+            try? md.write(to: dir.appendingPathComponent("bench.md"), atomically: true, encoding: .utf8)
+            print("wrote \(dir.path)/bench.{json,md}")
+        }
+    }
+
+case "bench-model":
+    guard let spec = flag("model"), let slash = spec.firstIndex(of: "/") else { fail("--model=PROVIDER/MODEL required (e.g. ollama/qwen3:0.6b)") }
+    let pid = String(spec[..<slash]), mid = String(spec[spec.index(after: slash)...])
+    guard let entry = runtime.settings.provider(pid) else { fail("unknown provider \(pid)") }
+    if !entry.isLocal && !has("allow-spend") { fail("\(entry.name) is a paid cloud provider: pass --allow-spend (spending limits from settings apply)") }
+    if let issue = entry.connectionIssue(runtime.settings.privacy, images: flag("arch") == "computerUse") { fail(issue) }
+    let ledger = runtime.ledger
+    let factory = ProviderFactory(credentials: runtime.credentials, ledger: ledger) { _, _ in AppleOnDeviceModel() }
+    let arch = flag("arch").flatMap(Architecture.init(rawValue:)) ?? .semantic
+    let scen = flag("scenario")
+    var opts = OrchestratorOptions()
+    opts.maxBatchSize = 4
+    let cfg: BenchConfig
+    switch arch {
+    case .computerUse:
+        guard let cu = factory.computerUse(entry, mid) else { fail("\(spec) has no computer-use tool") }
+        let guarded = GuardedComputerUseModel(cu, ledger: ledger)
+        cfg = BenchConfig(id: "live:\(spec):cu", summary: "real model", usesOracle: false, options: opts) { _, _ in ComputerUseStrategy(model: guarded) }
+    default:
+        guard let m = factory.structured(entry, mid) else { fail("cannot build \(spec)") }
+        let guarded = GuardedStructuredModel(m, ledger: ledger)
+        if arch == .plannerExecutor {
+            cfg = BenchConfig(id: "live:\(spec):C", summary: "real model", usesOracle: false, options: opts) { _, _ in
+                PlannerExecutorStrategy(planner: guarded, executor: StructuredAgentStrategy(model: guarded, mode: .semantic, route: entry.isLocal ? .semanticLocal : .semanticRemote))
+            }
+        } else {
+            cfg = BenchConfig(id: "live:\(spec):B", summary: "real model", usesOracle: false, options: opts) { _, _ in
+                StructuredAgentStrategy(model: guarded, mode: .semantic, route: entry.isLocal ? .semanticLocal : .semanticRemote)
+            }
+        }
+    }
+    var ss = ScenarioSuite.all.filter { scen == nil || $0.id == scen }
+    if let n = Int(flag("per-category") ?? "") {
+        var seen: [String: Int] = [:]
+        ss = ss.filter { s in seen[s.category, default: 0] += 1; return seen[s.category]! <= n }
+    }
+    if let m = Int(flag("max-steps") ?? "") { ss = ss.map { var s = $0; s.maxSteps = min(s.maxSteps, m); return s } }
+    print("\(ss.count) scenario(s): \(ss.map(\.id).joined(separator: ", "))")
+    var runs: [BenchRun] = []
+    for s in ss {
+        ledger.beginTask()
+        let verbose = has("trace")
+        let t0 = SystemMonotonicClock().nowNs()
+        let r = await BenchmarkRunner.runOne(cfg, s) { e in
+            guard verbose else { return }
+            print(String(format: "%8.0f ms ", Double(e.timestampNs > t0 ? e.timestampNs - t0 : 0) / 1e6), terminator: "")
+            switch e.kind {
+            case .modelResponse(_, _, let l, let ft, let i, let o, _, _, let n, let stop):
+                print("    model \(fmt(l)) (first token \(ft.map(fmt) ?? "-")) in=\(i) out=\(o) proposals=\(n) stop=\(stop ?? "-")")
+            case .message(let m): print("    note \(m.prefix(200))")
+            case .proposal(let p): print("    propose \(p.kind.name) \(p.target)")
+            case .executed(_, let k, let st, _, _): print("    exec \(k) \(st)")
+            case .policy(_, let d, _, let reasons, _) where d != "allow": print("    policy \(d) \(reasons)")
+            case .error(let m): print("    error \(m)")
+            default: print("    \(e.kindName)")
+            }
+        }
+        runs.append(r)
+        print("\(r.success ? "PASS" : "FAIL") \(s.id)  \(fmt(r.report.durationMs))  calls=\(r.report.modelCalls)  \(r.success ? "" : r.report.summary.prefix(140))")
+        if ledger.snapshot.dayUSD >= runtime.settings.budget.dailyUSD { print("daily spend limit reached; stopping"); break }
+    }
+    let rep = BenchReport(environment: .current(oracleLatencyMs: nil, notes: ["REAL model \(spec) via \(entry.name); no oracle"]),
+                          aggregates: BenchmarkRunner.aggregate(runs), runs: runs)
+    let md = BenchmarkRunner.markdown(rep)
+    print("\n" + md)
+    if let out = flag("out") {
+        let dir = URL(fileURLWithPath: out)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let safe = spec.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "-")
+        try? e.encode(rep).write(to: dir.appendingPathComponent("model-\(safe)-\(arch.rawValue).json"))
+        try? md.write(to: dir.appendingPathComponent("model-\(safe)-\(arch.rawValue).md"), atomically: true, encoding: .utf8)
+    }
+
+case "micro":
+    let n = Int(flag("iterations") ?? "") ?? 2000
+    var results = await MicroBench.core(iterations: n)
+    // macOS-specific: encode and OCR on a rendered 1440×900 frame.
+    let sim = ScenarioSuite.practiceDesktop()
+    let state = try await sim.observe(.semantic)
+    let renderer = CGSimRenderer(format: .png)
+    let png = try renderer.render(state, size: CGSize(width: 1440, height: 900), region: nil, limits: .generic, preferredLongEdge: nil)
+    let src = CGImageSourceCreateWithData(png.data as CFData, nil)!
+    let cg = CGImageSourceCreateImageAtIndex(src, 0, nil)!
+    results.append(MicroBench.measure("render sim frame 1440×900", iterations: 50, unit: "ms") {
+        _ = try? renderer.render(state, size: CGSize(width: 1440, height: 900), region: nil, limits: .generic, preferredLongEdge: nil)
+    })
+    results.append(MicroBench.measure("JPEG encode 1440×900", iterations: 100, unit: "ms", target: 100) {
+        _ = try? ImageEncoding.encode(cg, size: (1440, 900), format: .jpeg)
+    })
+    results.append(MicroBench.measure("downscale+JPEG 1440×900 → 1024×640", iterations: 100, unit: "ms") {
+        _ = try? ImageEncoding.encode(cg, size: (1024, 640), format: .jpeg)
+    })
+    results.append(MicroBench.measure("luma downsample 1440×900 → 256×160", iterations: 200, unit: "ms") {
+        _ = ImageEncoding.gray(cg, width: 256, height: 160)
+    })
+    results.append(MicroBench.measure("OCR fast (Vision) 1440×900", iterations: 20, unit: "ms", target: 100) {
+        _ = try? OCRService.recognize(cg, screenRect: CGRect(x: 0, y: 0, width: 1440, height: 900))
+    })
+    func pad(_ s: String, _ n: Int, left: Bool = false) -> String {
+        s.count >= n ? s : (left ? String(repeating: " ", count: n - s.count) + s : s + String(repeating: " ", count: n - s.count))
+    }
+    func num(_ v: Double) -> String { String(format: "%.2f", v) }
+    print(pad("benchmark", 58) + pad("n", 7, left: true) + pad("p50", 11, left: true) + pad("p95", 11, left: true) + pad("p99", 11, left: true) + "  unit  target")
+    for r in results {
+        let t = r.target.map { "\($0) \(r.meetsTarget == true ? "✓" : "✗")" } ?? ""
+        print(pad(r.name, 58) + pad("\(r.iterations)", 7, left: true) + pad(num(r.summary.p50), 11, left: true) + pad(num(r.summary.p95), 11, left: true)
+              + pad(num(r.summary.p99), 11, left: true) + "  " + pad(r.unit, 4) + "  " + t)
+    }
+    if let out = flag("out") {
+        let dir = URL(fileURLWithPath: out)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try? e.encode(results).write(to: dir.appendingPathComponent("micro.json"))
+    }
+
+case "ax-dump":
+    guard AccessibilityInspector.isTrusted else { fail("Accessibility permission is not granted to this process") }
+    let pid = Int32(flag("pid") ?? "") ?? NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
+    let snap = AccessibilityInspector().snapshot(pid: pid, maxElements: 600, budgetMs: 500)
+    print("\(snap.elements.count) elements in \(fmt(snap.elapsedMs)) (complete: \(snap.complete))")
+    for e in snap.elements.prefix(200) { print(String(repeating: "  ", count: min(8, e.depth)) + "[\(e.ordinal)] \(e.role) \"\(e.displayName)\"\(e.isSecure ? " [secure]" : "")") }
+
+case "ocr":
+    guard let path = positional.first, let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
+          let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else { fail("usage: opendive ocr <image>") }
+    let t0 = SystemMonotonicClock().nowNs()
+    let spans = try OCRService.recognize(cg, screenRect: CGRect(x: 0, y: 0, width: cg.width, height: cg.height), accurate: has("accurate"))
+    print("\(spans.count) spans in \(fmt(SystemMonotonicClock().nowNs().msSince(t0)))")
+    for s in spans { print(String(format: "%.2f  ", s.confidence) + s.text) }
+
+case "harness-state":
+    let home = ProcessInfo.processInfo.environment["OPENDIVE_HOME"].map { URL(fileURLWithPath: $0) } ?? SettingsStore.defaultDirectory
+    let url = home.appendingPathComponent("harness-state.json")
+    guard let d = try? Data(contentsOf: url), let s = String(data: d, encoding: .utf8) else {
+        fail("no harness state at \(url.path) — start it with: swift run OpenDiveHarness")
+    }
+    print(s)
+
+case "render-sandbox":
+    guard let path = positional.first else { fail("usage: opendive render-sandbox <out.png>") }
+    let sim = ScenarioSuite.practiceDesktop(renderer: CGSimRenderer(format: .png))
+    let img = try await sim.screenshot(limits: .generic, preferredLongEdge: 1440, region: nil)
+    try img.data.write(to: URL(fileURLWithPath: path))
+    print("wrote \(path)")
+
+default:
+    print(usage)
+    exit(2)
+}
+
+/// Terminal confirmations: prints the request and reads y/N. Never auto-approves.
+struct TerminalSurface: InteractionSurface {
+    func requestConfirmation(_ r: ConfirmationRequest) async -> Bool {
+        print("\n⚠️  Confirmation needed (\(r.risk) risk): \(r.summary)")
+        for reason in r.reasons { print("   - \(reason)") }
+        print("   Allow once? [y/N] (\(Int(r.timeoutSeconds)) s) ", terminator: "")
+        fflush(stdout)
+        let once = Once()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { c in
+                once.set(c)
+                Thread.detachNewThread {
+                    let answer = readLine()?.lowercased() ?? ""
+                    once.resume(answer == "y" || answer == "yes")
+                }
+            }
+        } onCancel: {
+            once.resume(false)
+            print("\n   (timed out — not allowed)")
+        }
+    }
+
+    /// Resumes a continuation exactly once (answer or timeout, whichever comes first).
+    final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var c: CheckedContinuation<Bool, Never>?
+        private var early: Bool?
+        func set(_ c: CheckedContinuation<Bool, Never>) {
+            let v: Bool? = lock.withLock { if let e = early { return e }; self.c = c; return nil }
+            if let v { c.resume(returning: v) }
+        }
+        func resume(_ v: Bool) {
+            let c: CheckedContinuation<Bool, Never>? = lock.withLock {
+                if let c = self.c { self.c = nil; early = v; return c }
+                if early == nil { early = v }
+                return nil
+            }
+            c?.resume(returning: v)
+        }
+    }
+    func willExecute(_ p: ActionProposal, at point: CGPoint?, glideMs: Double) async {}
+    func annotate(_ a: Annotation) async { print("   ✎ annotate \(a.shape.rawValue) \(a.text ?? "") at (\(Int(a.rect.midX)), \(Int(a.rect.midY)))") }
+    func clearAnnotations() async {}
+    func status(_ text: String, phase: TaskPhase) async {}
+}

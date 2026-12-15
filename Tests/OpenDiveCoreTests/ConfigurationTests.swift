@@ -1,0 +1,160 @@
+import Testing
+import Foundation
+@testable import OpenDiveCore
+
+@Suite("Settings, registry & spending")
+struct ConfigurationTests {
+    @Test func settingsRoundTripAndPartialDecode() throws {
+        var s = OpenDiveSettings()
+        s.safety.maxStepsPerTask = 7
+        s.appearance.theme = .ember
+        s.roles[.planner] = nil
+        let back = try OpenDiveSettings.decode(s.encoded())
+        #expect(back.safety.maxStepsPerTask == 7)
+        #expect(back.appearance.theme == .ember)
+        #expect(back.roles[.planner] == nil, "a cleared role must survive the merge with defaults")
+        #expect(back.roles[.semantic] == s.roles[.semantic])
+
+        // Older/partial files: everything missing falls back to defaults.
+        let partial = Data(#"{"safety":{"maxStepsPerTask":3},"unknownFutureKey":true}"#.utf8)
+        let p = try OpenDiveSettings.decode(partial)
+        #expect(p.safety.maxStepsPerTask == 3)
+        #expect(p.safety.target == .sandbox, "sandbox is the default execution target")
+        #expect(p.budget.dailyUSD == OpenDiveSettings().budget.dailyUSD)
+        #expect(p.providers.count == ProviderEntry.presets.count)
+    }
+
+    @Test func storedProvidersMergeOverPresetsAndKeepCustom() throws {
+        let json = #"""
+        {"providers":[{"id":"ollama","baseURL":"http://10.0.0.5:11434/v1"},
+                      {"id":"mybox","kind":"openaiCompatible","name":"My box","baseURL":"http://127.0.0.1:9999/v1"}]}
+        """#
+        let s = try OpenDiveSettings.decode(Data(json.utf8))
+        let ollama = try #require(s.provider("ollama"))
+        #expect(ollama.baseURL == "http://10.0.0.5:11434/v1")
+        #expect(ollama.kind == .openaiCompatible && ollama.isLocal, "unspecified fields come from the preset")
+        let custom = try #require(s.provider("mybox"))
+        #expect(custom.name == "My box" && custom.isLocal && custom.enabled, "minimal custom entries get sensible defaults")
+        #expect(s.provider("anthropic") != nil, "presets missing from the file are appended")
+    }
+
+    @Test func settingsStoreUsesPrivateFilePermissions() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("od-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = SettingsStore(url: dir.appendingPathComponent("settings.json"))
+        var s = store.load()
+        s.onboardingComplete = true
+        try store.save(s)
+        #expect(store.load().onboardingComplete)
+        let attrs = try FileManager.default.attributesOfItem(atPath: store.url.path)
+        #expect((attrs[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        let text = try String(contentsOf: store.url, encoding: .utf8)
+        #expect(!text.lowercased().contains("sk-"), "settings never contain keys")
+    }
+
+    @Test func suiteReportsWhyRolesAreUnavailable() {
+        let ledger = SpendLedger(limits: SpendLimits())
+        var s = OpenDiveSettings()
+        let none = ProviderFactory(credentials: StaticCredentialStore([:]), ledger: ledger).makeSuite(s)
+        #expect(none.isEmpty)
+        #expect(none.issues.contains { $0.contains("no API key") })
+
+        let keyed = ProviderFactory(credentials: StaticCredentialStore(["anthropic": "test-key"]), ledger: ledger).makeSuite(s)
+        #expect(keyed.computerUse != nil && keyed.semantic != nil && keyed.planner != nil)
+
+        s.privacy.localOnly = true
+        let local = ProviderFactory(credentials: StaticCredentialStore(["anthropic": "test-key"]), ledger: ledger).makeSuite(s)
+        #expect(local.computerUse == nil && local.semantic == nil)
+        #expect(local.issues.contains { $0.contains("Local-only") })
+
+        s.privacy.localOnly = false
+        s.privacy.allowRemoteScreenshots = false
+        let noShots = ProviderFactory(credentials: StaticCredentialStore(["anthropic": "test-key"]), ledger: ledger).makeSuite(s)
+        #expect(noShots.computerUse == nil && noShots.semantic != nil)
+
+        s.roles[.semantic] = ModelRef(provider: "ollama", model: "qwen3:0.6b")
+        let ollama = ProviderFactory(credentials: StaticCredentialStore([:]), ledger: ledger).makeSuite(s)
+        #expect(ollama.semantic?.descriptor.isLocal == true)
+        #expect(ollama.semantic?.descriptor.capabilities.visualInput == false, "a text-only local model is not offered images")
+    }
+
+    @Test func capabilityNegotiation() throws {
+        let anthropic = try #require(ProviderEntry.presets.first { $0.id == "anthropic" })
+        #expect(CapabilityNegotiation.eligible(anthropic, "claude-sonnet-5-5", for: .computerUse))
+        #expect(!CapabilityNegotiation.eligible(anthropic, "claude-haiku-5-5", for: .computerUse))
+        let ollama = try #require(ProviderEntry.presets.first { $0.id == "ollama" })
+        #expect(!CapabilityNegotiation.eligible(ollama, "qwen3:0.6b", for: .computerUse))
+        #expect(CapabilityNegotiation.eligible(ollama, "qwen3:0.6b", for: .semantic))
+        #expect(CapabilityNegotiation.descriptor(ollama, "qwen2.5vl:7b").capabilities.visualInput)
+        #expect(ModelHints.systemSuffix("qwen3:0.6b").contains("/no_think"))
+        #expect(ModelHints.systemSuffix("llama3.2").isEmpty)
+    }
+
+    @Test func spendLedgerEnforcesLimitsAndIgnoresLocal() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("spend-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let ledger = SpendLedger(limits: SpendLimits(perTaskUSD: 0.10, dailyUSD: 0.25, monthlyUSD: 10, unknownPriceEstimateUSD: 0.05), url: url)
+        try ledger.authorize(isLocal: false)
+        ledger.record(costUSD: 0.06, isLocal: false)
+        ledger.record(costUSD: nil, isLocal: false)  // unknown price → estimate
+        #expect(abs(ledger.snapshot.taskUSD - 0.11) < 1e-9)
+        #expect(ledger.snapshot.estimatedCalls == 1)
+        #expect(throws: ProviderError.self) { try ledger.authorize(isLocal: false) }
+        try ledger.authorize(isLocal: true)  // local models are free and never blocked
+        ledger.record(costUSD: 5, isLocal: true)
+        #expect(abs(ledger.snapshot.dayUSD - 0.11) < 1e-9)
+
+        ledger.beginTask()
+        try ledger.authorize(isLocal: false)
+        ledger.record(costUSD: 0.09, isLocal: false)
+        ledger.record(costUSD: 0.06, isLocal: false)
+        ledger.beginTask()
+        #expect(throws: ProviderError.self) { try ledger.authorize(isLocal: false) }  // daily limit
+
+        // Totals persist across instances.
+        let again = SpendLedger(limits: SpendLimits(), url: url)
+        #expect(abs(again.snapshot.dayUSD - 0.26) < 1e-9)
+    }
+
+    /// MOCK: a "remote" paid model, so the guard applies.
+    struct PaidMock: StructuredModel {
+        var descriptor: ModelDescriptor {
+            ModelDescriptor(provider: "mock-remote", model: "paid", capabilities: ProviderCapabilities(), pricing: nil,
+                            imageLimits: .generic, isLocal: false, notes: "test mock")
+        }
+        func generate(_ request: StructuredRequest) async throws -> StructuredResponse {
+            StructuredResponse(value: .object(["done": .bool(true)]), rawText: "{}", usage: ModelUsage(costUSD: 0.02),
+                               latency: ModelLatency(totalMs: 1))
+        }
+    }
+
+    @Test func guardedModelBlocksOverBudgetCalls() async throws {
+        let ledger = SpendLedger(limits: SpendLimits(perTaskUSD: 0.01, dailyUSD: 1, monthlyUSD: 1))
+        let guarded = GuardedStructuredModel(PaidMock(), ledger: ledger)
+        let req = StructuredRequest(system: "s", messages: [ChatMessage(role: .user, text: "u")], schemaName: "x", schema: .object([:]))
+        _ = try await guarded.generate(req)
+        #expect(abs(ledger.snapshot.taskUSD - 0.02) < 1e-9)
+        await #expect(throws: ProviderError.self) { _ = try await guarded.generate(req) }
+    }
+
+    @Test func strategyFactoryFallsBackHonestly() {
+        let s = OpenDiveSettings()
+        let built = StrategyFactory.make(.computerUse, suite: ModelSuite(), settings: s, remainingBudgetUSD: 1)
+        #expect(built.architecture == .deterministic)
+        #expect(!built.notes.isEmpty)
+        let g = StrategyFactory.grant(s, mode: .copilot, target: .live)
+        #expect(!g.allowedApps.contains("*"))
+        #expect(StrategyFactory.grant(s, mode: .copilot, target: .sandbox).allowedApps.contains("*"))
+    }
+
+    @Test func parserRejectsMisparsesAndSplitsAppSuffix() {
+        let dark = IntentParser.parse("Turn on Dark Mode in System Settings")
+        #expect(dark.steps == [.openApp("System Settings"), .toggle(target: "Dark Mode", on: true)])
+        #expect(IntentParser.parse("click Save in the dialog").steps.count == 1, "lowercase 'the dialog' is not an app")
+        let vague = IntentParser.parse("Open Notes and create a new note")
+        #expect(vague.confidence < 1, "unknown verbs are reported, not swallowed into an app name")
+        #expect(IntentParser.parse("Fill in the signup form with name Ada and email ada@example.com").confidence < 1)
+        #expect(IntentParser.parse("type \"hello and bye\" into Body").confidence == 1, "quoted text may contain 'and'")
+        for e in ScenarioSuite.practiceExamples { #expect(IntentParser.parse(e).confidence == 1, "\(e)") }
+    }
+}
