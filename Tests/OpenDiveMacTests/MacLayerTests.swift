@@ -7,6 +7,40 @@ import ImageIO
 
 @Suite("macOS layer (no permissions required)")
 struct MacLayerTests {
+    @Test func pointerJitterAndSlowMovement() {
+        var filter = PointerTolerance(points: 10)
+        #expect(!filter.moved(to: .zero) == true)
+        #expect(!filter.moved(to: CGPoint(x: 4, y: -1)) == true)
+        #expect(!filter.moved(to: CGPoint(x: 8, y: 0)) == true)
+        #expect(filter.moved(to: CGPoint(x: 10, y: 0)) == true)
+        var sensitive = PointerTolerance(points: 0)
+        #expect(sensitive.moved(to: .zero) == true)
+    }
+
+    @Test func traceStoreRedactsByDefault() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("opendive-test-\(UUID()).sqlite")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = try TraceStore(url: url, privacy: .redacted)
+        let s = try #require(ScenarioSuite.all.first { $0.id == "form.type-into" })
+        let sim = s.makeDesktop()
+        let auth = CancellationAuthority()
+        auth.grant()
+        let o = Orchestrator(observer: sim, backend: sim, authority: auth, grant: SessionGrant(mode: .copilot, allowedApps: ["*"]))
+        store.attach(to: o.bus)
+        _ = await o.run(task: TaskSpec(instruction: s.instruction), strategy: DeterministicStrategy())
+        let rows = store.rows()
+        #expect(!rows.isEmpty)
+        #expect(!rows.contains { $0.payload.contains("Quarterly planning") }, "typed text must not be stored in redacted traces")
+        #expect(rows.contains { $0.kind == "task_finished" })
+        // Retention: nothing is older than 7 days yet; "now + 8 days" expires everything.
+        #expect(store.purge(olderThanDays: 7) == 0)
+        let n = store.rows().count
+        #expect(store.purge(olderThanDays: 7, now: Date().addingTimeInterval(8 * 86_400)) == n)
+        #expect(store.rows().isEmpty)
+        try store.deleteAll()
+        #expect(store.rows().isEmpty)
+    }
+
     func decode(_ data: Data) throws -> CGImage {
         let src = try #require(CGImageSourceCreateWithData(data as CFData, nil))
         return try #require(CGImageSourceCreateImageAtIndex(src, 0, nil))

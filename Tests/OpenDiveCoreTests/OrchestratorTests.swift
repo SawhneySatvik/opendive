@@ -180,26 +180,6 @@ struct OrchestratorTests {
         #expect(r.outcome == .completed)
     }
 
-    @Test func traceStoreRedactsByDefault() async throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("opendive-test-\(UUID()).sqlite")
-        defer { try? FileManager.default.removeItem(at: url) }
-        let store = try TraceStore(url: url, privacy: .redacted)
-        let s = scenario("form.type-into")
-        let (_, o, _) = await make(s)
-        store.attach(to: o.bus)
-        _ = await o.run(task: TaskSpec(instruction: s.instruction), strategy: DeterministicStrategy())
-        let rows = store.rows()
-        #expect(!rows.isEmpty)
-        #expect(!rows.contains { $0.payload.contains("Quarterly planning") }, "typed text must not be stored in redacted traces")
-        #expect(rows.contains { $0.kind == "task_finished" })
-        // Retention: nothing is older than 7 days yet; "now + 8 days" expires everything.
-        #expect(store.purge(olderThanDays: 7) == 0)
-        let n = store.rows().count
-        #expect(store.purge(olderThanDays: 7, now: Date().addingTimeInterval(8 * 86_400)) == n)
-        #expect(store.rows().isEmpty)
-        try store.deleteAll()
-        #expect(store.rows().isEmpty)
-    }
 }
 
 @Suite("Batch hygiene")

@@ -4,6 +4,31 @@ import Foundation
 
 @Suite("Settings, registry & spending")
 struct ConfigurationTests {
+    @Test func safeDefaultsAndLANTrust() throws {
+        var s = try OpenDiveSettings.decode(Data("{}".utf8))
+        #expect(!s.voice.speakReplies && !s.privacy.keepHistory && !s.safety.previewForms && !s.execution.compactActions)
+        #expect(s.voice.handsFreeSeconds == 120 && s.safety.pointerTolerance == 6)
+        let i = try #require(s.providers.firstIndex { $0.id == "vllm" })
+        #expect(!s.providers[i].enabled && s.providers[i].isOnDevice)
+        s.providers[i].baseURL = "http://192.168.5.2:8000/v1"
+        s.providers[i].enabled = true
+        s.roles.semantic = ModelRef(provider: "vllm", model: "small")
+        let factory = ProviderFactory(credentials: StaticCredentialStore([:]), ledger: SpendLedger(limits: SpendLimits()))
+        #expect(factory.makeSuite(s).semantic == nil)
+        s.providers[i].trustedServerURL = s.providers[i].baseURL
+        #expect(factory.makeSuite(s).semantic != nil)
+        s.privacy.allowRemoteScreenshots = false
+        #expect(s.providers[i].connectionIssue(s.privacy, images: true) != nil)
+        s.privacy.localOnly = true
+        #expect(factory.makeSuite(s).semantic == nil)
+        s.privacy.localOnly = false
+        s.providers[i].baseURL = "http://192.168.5.3:8000/v1"
+        #expect(factory.makeSuite(s).semantic == nil)
+        s.providers[i].baseURL = "https://127.0.0.1.example.com"
+        s.providers[i].trustedServerURL = s.providers[i].baseURL
+        #expect(factory.makeSuite(s).semantic == nil)
+        #expect(try OpenDiveSettings.decode(s.encoded()) == s)
+    }
     @Test func settingsRoundTripAndPartialDecode() throws {
         var s = OpenDiveSettings()
         s.safety.maxStepsPerTask = 7

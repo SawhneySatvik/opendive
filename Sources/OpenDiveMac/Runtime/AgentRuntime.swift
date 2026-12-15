@@ -104,6 +104,7 @@ public final class AgentRuntime: @unchecked Sendable {
                 notes.append("Live control needs: " + missing.map(\.title).joined(separator: ", "))
                 return RunResult(report: nil, architecture: built.architecture, notes: notes, models: suite.describe())
             }
+            self.observer.ocrWhenSparse = s.execution.ocrFallback
             observer = self.observer
             backend = self.backend
             if !self.observer.capture.isRunning, ScreenCaptureEngine.hasPermission {
@@ -117,8 +118,10 @@ public final class AgentRuntime: @unchecked Sendable {
 
         let authority = CancellationAuthority()
         authority.grant()
+        var options = StrategyFactory.options(s)
+        if req.target == .live { options.revalidateFreshness = true }
         let orch = Orchestrator(observer: observer, backend: backend, surface: surface, authority: authority,
-                                grant: StrategyFactory.grant(s, mode: req.mode, target: req.target), options: StrategyFactory.options(s))
+                                grant: StrategyFactory.grant(s, mode: req.mode, target: req.target), options: options)
         orch.bus.addSink(onEvent)
         if s.privacy.keepTraces {
             let ts = lock.withLock { () -> TraceStore? in
@@ -137,7 +140,7 @@ public final class AgentRuntime: @unchecked Sendable {
         var monitoring = false
         if req.target == .live, req.mode != .assist, InterventionMonitor.hasPermission {
             do {
-                try intervention.start { [weak orch] signal, _ in
+                try intervention.start(tolerance: s.safety.pointerTolerance) { [weak orch] signal, _ in
                     guard let orch else { return }
                     switch signal {
                     case .emergencyStop where s.safety.doubleEscapeStops:

@@ -3,6 +3,20 @@ import AppKit
 import CoreGraphics
 import OpenDiveCore
 
+/// Movement relative to a fixed anchor catches slow intentional motion while ignoring jitter.
+struct PointerTolerance {
+    var threshold: Double
+    private var anchor: CGPoint?
+    init(points: Double) { threshold = min(80, max(0, points)) }
+
+    mutating func moved(to point: CGPoint) -> Bool {
+        guard let anchor else { self.anchor = point; return threshold == 0 }
+        guard hypot(point.x - anchor.x, point.y - anchor.y) >= threshold else { return false }
+        self.anchor = point
+        return true
+    }
+}
+
 /// Watches the user's own keyboard and mouse while the agent acts. User input always wins:
 /// any real input pauses the agent; Escape pressed twice within one second stops it. Agent events
 /// carry `OpenDiveEventMarker` and are ignored. Listen-only: the monitor never modifies or
@@ -19,14 +33,11 @@ public final class InterventionMonitor: @unchecked Sendable {
     private var thread: Thread?
     private var runLoop: CFRunLoop?
     private var lastEscNs: UInt64 = 0
-    private var lastMouse: CGPoint?
+    private var movement = PointerTolerance(points: 6)
     private let clock = SystemMonotonicClock()
     private var handler: (@Sendable (Signal, UInt64) -> Void)?
     /// Detection latency samples: event timestamp → callback (µs).
     private var detection = RingBuffer<Double>(capacity: 512)
-    /// Mouse movement below this distance (points) is ignored (hand tremor, trackpad noise).
-    public var mouseThreshold: Double = 6
-
     public init() {}
 
     /// Listen-only event taps require Input Monitoring (or Accessibility) permission.
@@ -34,10 +45,14 @@ public final class InterventionMonitor: @unchecked Sendable {
 
     public var detectionLatency: LatencySummary { lock.withLock { LatencySummary(detection.elements) } }
 
-    public func start(_ handler: @escaping @Sendable (Signal, UInt64) -> Void) throws {
+    public func start(tolerance: Double = 6, _ handler: @escaping @Sendable (Signal, UInt64) -> Void) throws {
         guard lock.withLock({ tap == nil }) else { return }
         guard Self.hasPermission else { throw PlatformError("Input Monitoring permission is required to detect user intervention") }
-        lock.withLock { self.handler = handler }
+        lock.withLock {
+            self.handler = handler
+            lastEscNs = 0
+            movement = PointerTolerance(points: tolerance)
+        }
         let mask: CGEventMask = [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .mouseMoved, .scrollWheel,
                                  .leftMouseDragged].reduce(0) { $0 | (1 << $1.rawValue) }
         let ctx = Unmanaged.passUnretained(self).toOpaque()
@@ -50,7 +65,11 @@ public final class InterventionMonitor: @unchecked Sendable {
         let th = Thread { [weak self] in
             guard let self else { return }
             let rl = CFRunLoopGetCurrent()
-            self.lock.withLock { self.runLoop = rl }
+            guard let (t, src) = self.lock.withLock({ () -> (CFMachPort, CFRunLoopSource)? in
+                guard self.thread === Thread.current, let tap = self.tap, let source = self.source else { return nil }
+                self.runLoop = rl
+                return (tap, source)
+            }) else { return }
             CFRunLoopAddSource(rl, src, .commonModes)
             CGEvent.tapEnable(tap: t, enable: true)
             CFRunLoopRun()
@@ -75,7 +94,12 @@ public final class InterventionMonitor: @unchecked Sendable {
             if let t = lock.withLock({ tap }) { CGEvent.tapEnable(tap: t, enable: true) }
             return
         }
-        if event.getIntegerValueField(.eventSourceUserData) == OpenDiveEventMarker { return }  // our own input
+        if event.getIntegerValueField(.eventSourceUserData) == OpenDiveEventMarker {
+            if type == .mouseMoved || type == .leftMouseDragged {
+                lock.withLock { movement = PointerTolerance(points: movement.threshold) }
+            }
+            return
+        }
         let now = clock.nowNs()
         let evNs = event.timestamp  // ns since boot, same base as DispatchTime.uptimeNanoseconds
         if evNs > 0 && evNs <= now { lock.withLock { detection.append(Double(now - evNs) / 1000) } }
@@ -84,17 +108,12 @@ public final class InterventionMonitor: @unchecked Sendable {
         case .keyDown:
             if event.getIntegerValueField(.keyboardEventKeycode) == 53 {  // Escape
                 let prev = lock.withLock { () -> UInt64 in defer { lastEscNs = now }; return lastEscNs }
-                signal = now &- prev < 1_000_000_000 ? .emergencyStop : .userActivity(kind: "escape")
+                signal = prev > 0 && now &- prev < 1_000_000_000 ? .emergencyStop : .userActivity(kind: "escape")
             } else {
                 signal = .userActivity(kind: "keyboard")
             }
-        case .mouseMoved, .leftMouseDragged:
-            let p = event.location
-            let moved = lock.withLock { () -> Bool in
-                defer { lastMouse = p }
-                guard let l = lastMouse else { return false }
-                return hypot(p.x - l.x, p.y - l.y) >= mouseThreshold
-            }
+        case .mouseMoved:
+            let moved = lock.withLock { movement.moved(to: event.location) }
             if moved { signal = .userActivity(kind: "mouse") }
         default:
             signal = .userActivity(kind: "click")

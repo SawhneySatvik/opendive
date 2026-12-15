@@ -121,6 +121,14 @@ struct GeneralPane: View {
                 Text("Sending messages, deleting data, purchases and security changes always ask, whatever this setting.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
+            Section("Intervention") {
+                Toggle("Pause on mouse or keyboard input", isOn: $model.settings.safety.pauseOnUserInput)
+                Stepper("Pointer tolerance  \(Int(model.settings.safety.pointerTolerance)) pt",
+                        value: $model.settings.safety.pointerTolerance, in: 0...80, step: 2)
+                    .disabled(!model.settings.safety.pauseOnUserInput)
+                Text("Higher values ignore more jitter. Clicks, drags and keys still pause immediately.").font(.caption)
+                Toggle("Double Escape stops the task", isOn: $model.settings.safety.doubleEscapeStops)
+            }
             Section("Limits") {
                 Stepper("Max steps per task: \(model.settings.safety.maxStepsPerTask)", value: $model.settings.safety.maxStepsPerTask, in: 3...100)
                 Stepper("Max actions per task: \(model.settings.safety.maxActionsPerTask)", value: $model.settings.safety.maxActionsPerTask, in: 5...300, step: 5)
@@ -404,6 +412,7 @@ struct ExecutionPane: View {
                 }
             }
             Section("Acting") {
+                Toggle("Compact actions for small self-hosted text models (experimental)", isOn: $model.settings.execution.compactActions)
                 Picker("Cursor speed", selection: $model.settings.execution.cursorSpeed) {
                     ForEach(CursorMotion.Speed.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
                 }.pickerStyle(.segmented)
@@ -411,7 +420,7 @@ struct ExecutionPane: View {
                 Toggle("Wait for the screen to settle (instead of a fixed delay)", isOn: $model.settings.execution.settleDetection)
                 Toggle(isOn: $model.settings.execution.revalidateFreshness) {
                     VStack(alignment: .leading) {
-                        Text("Re-check targets before every action")
+                        Text("Re-check practice targets before every action")
                         Text("Prevents clicks on things that moved or were covered. Turn off only for research ablations.").font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }

@@ -19,15 +19,15 @@ let package = Package(
         // routing, providers, telemetry, simulator. No AppKit; testable without TCC permissions.
         .target(
             name: "OpenDiveCore",
-            swiftSettings: strict,
-            linkerSettings: [.linkedLibrary("sqlite3")]
+            swiftSettings: strict
         ),
         // macOS system integration: ScreenCaptureKit, Accessibility, CGEvent, Vision, Speech,
         // Keychain, hotkeys, overlays.
         .target(
             name: "OpenDiveMac",
             dependencies: ["OpenDiveCore"],
-            swiftSettings: strict
+            swiftSettings: strict,
+            linkerSettings: [.linkedLibrary("sqlite3")]
         ),
         .executableTarget(
             name: "OpenDiveApp",
@@ -47,7 +47,8 @@ let package = Package(
         .testTarget(
             name: "OpenDiveCoreTests",
             dependencies: ["OpenDiveCore"],
-            swiftSettings: strict
+            swiftSettings: strict,
+            linkerSettings: [.linkedLibrary("sqlite3")]
         ),
         .testTarget(
             name: "OpenDiveMacTests",
