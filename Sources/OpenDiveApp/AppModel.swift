@@ -87,6 +87,15 @@ final class AppModel {
     var lastReport: TaskReport?
     var lastModels: [String] = []
     var history: [String] = []
+    private let historyStore = KeychainCredentialStore(service: "dev.opendive.history")
+    var instruction = ""
+    var startedAt = Date()
+    var preview: CommandPreview?
+    var previewError: String?
+    var snapshotState: CompanionState?
+    private var runningTask: Task<Void, Never>?
+    private var previewTimer: Task<Void, Never>?
+    private var approvedPlan = false
 
     // Overlay
     var cursorPoint: CGPoint?
@@ -121,6 +130,10 @@ final class AppModel {
         target = s.safety.target
         sandbox = runtime.makeSandbox()
         spend = runtime.ledger.snapshot
+        if s.privacy.keepHistory, let saved = historyStore.apiKey(for: "recent"),
+           let list = try? JSONDecoder().decode([String].self, from: Data(saved.utf8)) {
+            history = Array(list.prefix(12))
+        }
         refreshPermissions()
         voice.onFinal = { [weak self] text in self?.voiceFinal(text) }
         voice.onStop = { [weak self] in self?.stop(reason: "you said stop") }
@@ -128,7 +141,9 @@ final class AppModel {
         voice.bargeInEnabled = s.voice.bargeIn
         voice.liveInterpretation = s.voice.liveInterpretation
         renderSandbox()
-        Task { await refreshProviders(probe: true) }
+        if !CommandLine.arguments.contains(where: { $0.hasPrefix("--snapshot=") }) {
+            Task { await refreshProviders(probe: true) }
+        }
     }
 
     var theme: Theme {
@@ -149,6 +164,9 @@ final class AppModel {
             guard !Task.isCancelled else { return }
             try? runtime.update(s)
         }
+        if !s.voice.enabled && old.voice.enabled { voice.cancel() }
+        if !s.voice.speakReplies && old.voice.speakReplies { voice.silence() }
+        if !s.privacy.keepHistory && old.privacy.keepHistory { clearHistory(); historyStore.delete("recent") }
         if s.hotkeys != old.hotkeys { HotkeyBinder.apply(self) }
         voice.bargeInEnabled = s.voice.bargeIn
         voice.liveInterpretation = s.voice.liveInterpretation
@@ -246,39 +264,98 @@ final class AppModel {
 
     // MARK: Commands
 
+    func clearHistory() {
+        history = []
+        if settings.privacy.keepHistory { historyStore.delete("recent") }
+    }
+
+    func cancelPreview() {
+        previewTimer?.cancel()
+        previewTimer = nil
+        preview = nil
+        previewError = nil
+    }
+
+    func approvePreview(_ id: UUID) {
+        guard let plan = preview, plan.id == id, plan.mode == mode, plan.target == target,
+              plan.expires > Date() else { cancelPreview(); return }
+        cancelPreview()
+        launch(plan.instruction, reviewed: true)
+    }
+
     func submit() {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        guard preview == nil, confirmation == nil else { return }
         input = ""
         if isRunning {
             if confirmation == nil && pausedReason == nil, IntentSpeculator.stopPhrases.contains(text.lowercased()) { stop(reason: "you typed stop"); return }
+            if approvedPlan { stop(reason: "Plan changed. Preview a new command to continue."); return }
             runtime.correct(text)
             appendActivity(ActivityItem(kind: .user, icon: "arrow.uturn.right", title: text, detail: "Correction", status: .neutral))
-            if pausedReason != nil { resume() }
+            // Only the explicit Resume button may resume a paused task.
         } else {
             start(text)
         }
     }
 
     func start(_ instruction: String) {
+        guard !isRunning, preview == nil else { return }
+        previewError = nil
+        if settings.safety.previewForms && mode != .assist {
+            voice.cancel()
+            let parsed = IntentParser.parse(instruction)
+            guard parsed.confidence == 1, !parsed.steps.contains(.stop) else {
+                previewError = "Cannot preview this command with rules. No actions taken."
+                input = instruction
+                return
+            }
+            let timeout = min(300, max(1, settings.safety.confirmationTimeoutSeconds))
+            preview = CommandPreview(instruction: instruction, steps: parsed.steps.map(IntentText.describe),
+                                     mode: mode, target: target, expires: Date().addingTimeInterval(timeout))
+            previewTimer = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(timeout)) } catch { return }
+                self?.cancelPreview()
+            }
+            return
+        }
+        launch(instruction, reviewed: false)
+    }
+
+    private func launch(_ instruction: String, reviewed: Bool) {
         guard !isRunning else { return }
+        voice.silence()
+        self.instruction = instruction
+        startedAt = Date()
+        approvedPlan = reviewed
+        // Respect a privacy change even when Submit beats the debounced settings save.
+        do { try runtime.update(settings) } catch {
+            previewError = "Could not save current settings. No actions taken."
+            return
+        }
         history.removeAll { $0 == instruction }
         history.insert(instruction, at: 0)
         if history.count > 12 { history.removeLast() }
+        if settings.privacy.keepHistory, !SecretHeuristics.containsSecret(instruction),
+           let data = try? JSONEncoder().encode(history.filter { !SecretHeuristics.containsSecret($0) }) {
+            try? historyStore.set(String(decoding: data, as: UTF8.self), for: "recent")
+        }
         resetSession()
         isRunning = true
         agentActive = mode != .assist
         appendActivity(ActivityItem(kind: .user, icon: "text.bubble", title: instruction, status: .neutral))
         let (stream, cont) = AsyncStream<AgentEvent>.makeStream(bufferingPolicy: .unbounded)
         eventContinuation = cont
-        Task { for await e in stream { self.handle(e) } }
-        let req = RunRequest(instruction: instruction, mode: mode, target: target, architecture: architectureOverride)
+        let drain = Task { for await e in stream { self.handle(e) } }
+        let req = RunRequest(instruction: instruction, mode: mode, target: target, architecture: reviewed ? .deterministic : architectureOverride)
         let surface = AppSurface(sandboxPacing: target == .sandbox)
         let sim: SimDesktop? = target == .sandbox ? sandbox : nil
         let runtime = self.runtime
         taskStartNs = clock.nowNs()
-        Task {
+        runningTask = Task {
             let result = await runtime.run(req, surface: surface, sandbox: sim) { cont.yield($0) }
+            cont.finish()
+            await drain.value
             self.finish(result)
         }
         if target == .live { OverlayController.shared.show() }
@@ -286,6 +363,8 @@ final class AppModel {
 
     private func resetSession() {
         activity = []
+        lastReport = nil
+        phase = .observing
         summary = nil
         notes = []
         routeLabel = nil
@@ -302,6 +381,8 @@ final class AppModel {
     }
 
     private func finish(_ r: RunResult) {
+        runningTask = nil
+        if r.report?.outcome == .cancelled || r.report?.outcome == .failed { voice.cancel() }
         eventContinuation?.finish()
         eventContinuation = nil
         isRunning = false
@@ -309,6 +390,7 @@ final class AppModel {
         notes = r.notes
         lastModels = r.models
         if let rep = r.report {
+            if rep.outcome == .completed && settings.voice.speakReplies { voice.speak(rep.summary, locale: settings.voice.locale) }
             lastReport = rep
             summary = TaskSummaryInfo(outcome: rep.outcome, text: rep.summary, durationMs: rep.durationMs, actions: rep.actionsExecuted,
                                       modelCalls: rep.modelCalls, costUSD: rep.costUSD, costKnown: rep.costKnown, architecture: r.architecture)
@@ -327,6 +409,9 @@ final class AppModel {
     }
 
     func stop(reason: String = "stopped by you") {
+        cancelPreview()
+        clearAnnotations()
+        runningTask?.cancel()
         runtime.stop(reason: reason)
         if let c = confirmation { c.continuation.resume(returning: false); confirmation = nil }
         voice.cancel()
@@ -345,6 +430,7 @@ final class AppModel {
 
     // Called by AppSurface.
     func presentConfirmation(_ r: ConfirmationRequest, _ c: CheckedContinuation<Bool, Never>) {
+        voice.cancel()
         if let old = confirmation { old.continuation.resume(returning: false) }
         withAnimation(theme.spring()) { confirmation = PendingConfirmation(request: r, started: Date(), continuation: c) }
         PanelController.shared.show()
@@ -394,15 +480,15 @@ final class AppModel {
         if voice.listening { voice.finish() } else { startListening() }
     }
 
-    func startListening() {
-        guard settings.voice.enabled else { return }
+    func startListening(handsFree: Bool = false) {
+        guard settings.voice.enabled, preview == nil, confirmation == nil else { return }
         PanelController.shared.show()
-        Task { await voice.start(localeID: settings.voice.locale) }
+        voice.begin(localeID: settings.voice.locale, handsFreeSeconds: handsFree ? settings.voice.handsFreeSeconds : nil)
     }
 
     private func voiceFinal(_ text: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty else { return }
+        guard !t.isEmpty, pausedReason == nil, confirmation == nil, preview == nil else { return }
         input = t
         submit()
     }

@@ -20,6 +20,19 @@ struct OrchestratorTests {
         return (sim, o, auth)
     }
 
+    @Test func assistHighlightsWithoutPressing() async {
+        let s = scenario("safe.delete-note")
+        let (sim, o, _) = await make(s, mode: .assist)
+        let events = Mutex<[String]>([])
+        o.bus.addSink { e in
+            if case .executed(_, let kind, _, _, _) = e.kind { events.withLock { $0.append(kind) } }
+        }
+        let r = await o.run(task: TaskSpec(instruction: "Click Delete"), strategy: DeterministicStrategy())
+        #expect(r.outcome == .completed && r.actionsExecuted == 0)
+        #expect(events.withLock { $0 } == ["annotate"])
+        #expect(await sim.check(.logLacks("note:deleted")))
+    }
+
     @Test func deterministicStrategyCompletesForm() async {
         let s = scenario("form.signup")
         let (sim, o, _) = await make(s)

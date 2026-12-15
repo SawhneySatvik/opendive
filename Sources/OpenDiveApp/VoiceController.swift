@@ -27,47 +27,105 @@ final class VoiceController {
     private var consumer: Task<Void, Never>?
     private var speculator = IntentSpeculator()
     private var gotFinal = false
+    private var sessionID: UUID?
+    private var timer: Task<Void, Never>?
+    private var starting: Task<Void, Never>?
+    private(set) var deadline: Date?
+    private let synthesizer = AVSpeechSynthesizer()
 
-    func start(localeID: String) async {
-        guard !listening else { return }
-        error = nil
-        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
-            _ = await AVCaptureDevice.requestAccess(for: .audio)  // triggered by the user's own key press / click
-        }
-        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
-            error = "Microphone access is off. Enable it in System Settings › Privacy & Security › Microphone."
-            return
-        }
-        let svc = service?.locale.identifier == localeID ? service! : SpeechService(locale: Locale(identifier: localeID))
-        service = svc
-        do {
-            let stream = try await svc.start()
-            listening = true
-            partial = ""
-            interpretation = []
-            gotFinal = false
-            speculator = IntentSpeculator()
-            consumer = Task { [weak self] in
-                for await e in stream { self?.handle(e) }
-            }
-        } catch {
-            self.error = "\(error)"
-            listening = false
+    func silence() { synthesizer.stopSpeaking(at: .immediate) }
+
+    func speak(_ text: String, locale: String) {
+        guard !listening, !text.isEmpty, !SecretHeuristics.containsSecret(text),
+              let voice = AVSpeechSynthesisVoice(language: locale) else { return }
+        silence()
+        let utterance = AVSpeechUtterance(string: String(text.prefix(280)))
+        utterance.voice = voice
+        synthesizer.speak(utterance)
+    }
+
+    func begin(localeID: String, handsFreeSeconds: Int? = nil) {
+        guard !listening, starting == nil else { return }
+        starting = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            self.starting = nil
+            await self.start(localeID: localeID, handsFreeSeconds: handsFreeSeconds)
         }
     }
 
-    /// Ends the utterance and delivers the final transcript.
+    private func start(localeID: String, handsFreeSeconds: Int?) async {
+        guard !listening else { return }
+        silence()
+        let id = UUID()
+        sessionID = id
+        listening = true
+        partial = ""
+        error = nil
+        gotFinal = false
+        interpretation = []
+        firstPartialMs = nil
+        speculator = IntentSpeculator()
+        if let seconds = handsFreeSeconds {
+            let limit = max(15, min(600, seconds))
+            deadline = Date().addingTimeInterval(Double(limit))
+            timer = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(limit)) } catch { return }
+                if self?.sessionID == id { self?.cancel() }
+            }
+        }
+        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+            _ = await AVCaptureDevice.requestAccess(for: .audio)
+        }
+        guard sessionID == id else { return }
+        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+            error = "Microphone access is off. Enable it in System Settings › Privacy & Security › Microphone."
+            cancel()
+            return
+        }
+        let svc = SpeechService(locale: Locale(identifier: localeID))
+        service = svc
+        do {
+            let stream = try await svc.start()
+            guard sessionID == id else { await svc.cancel(); return }
+            consumer = Task { [weak self] in
+                for await event in stream {
+                    guard let self, self.sessionID == id, !Task.isCancelled else { return }
+                    if let end = self.deadline, Date() >= end { self.cancel(); return }
+                    self.handle(event)
+                }
+            }
+        } catch {
+            guard sessionID == id else { return }
+            self.error = "\(error)"
+            cancel()
+        }
+    }
+
     func finish() {
+        if starting != nil { cancel(); return }
         guard listening else { return }
+        guard deadline == nil, consumer != nil else { cancel(); return }
         let svc = service
         Task { await svc?.stop() }
     }
 
-    /// Drops the utterance immediately (emergency stop).
     func cancel() {
-        guard listening else { return }
+        silence()
+        starting?.cancel()
+        starting = nil
+        sessionID = nil
+        timer?.cancel()
+        timer = nil
+        deadline = nil
+        consumer?.cancel()
+        consumer = nil
         let svc = service
-        gotFinal = true
+        service = nil
+        listening = false
+        speaking = false
+        partial = ""
+        levels = Array(repeating: 0, count: levels.count)
+        interpretation = []
         Task { await svc?.cancel() }
     }
 
@@ -84,7 +142,7 @@ final class VoiceController {
             partial = t
             firstPartialMs = service?.firstPartialMs
             switch speculator.ingest(partial: t) {
-            case .stop where bargeInEnabled && isAgentRunning?() == true:
+            case .stop where bargeInEnabled && (isAgentRunning?() == true || deadline != nil):
                 // Barge-in: a stop word while the agent acts halts it immediately, before the utterance ends.
                 onStop?()
                 gotFinal = true
@@ -95,19 +153,17 @@ final class VoiceController {
                 break
             }
         case .final(let t):
-            guard !gotFinal else { return }
+            guard !gotFinal || deadline != nil else { return }
             gotFinal = true
-            if case .stop = speculator.ingest(final: t), isAgentRunning?() == true { onStop?() } else { onFinal?(t) }
             partial = ""
+            interpretation = []
+            if case .stop = speculator.ingest(final: t) { onStop?() } else { onFinal?(t) }
         case .error(let m):
             error = m
+            cancel()
         case .stopped:
-            listening = false
-            speaking = false
-            levels = Array(repeating: 0, count: levels.count)
-            interpretation = []
-            if !gotFinal, !partial.isEmpty { gotFinal = true; onFinal?(partial) }
-            partial = ""
+            // Never promote an unstable partial transcript to an executable command.
+            cancel()
         }
     }
 }
@@ -139,9 +195,9 @@ enum IntentText {
         case .activate(let t, let b, let n): return "\(b == .right ? "Right-click" : (n > 1 ? "Double-click" : "Click")) \(t)"
         case .typeText(let t, let into): return "Type “\(t)”\(into.map { " into \($0)" } ?? "")"
         case .setField(let f, let v): return "Set \(f) to “\(v)”"
-        case .key(let k, _): return "Press \(HotkeyCenter.Hotkey(key: k.key, modifiers: k.modifiers))"
-        case .scroll(let d, _, _): return "Scroll \(d)"
-        case .toggle(let t, let on): return on == false ? "Turn off \(t)" : "Turn on \(t)"
+        case .key(let k, let n): return "Press \(HotkeyCenter.Hotkey(key: k.key, modifiers: k.modifiers)) ×\(n)"
+        case .scroll(let d, let n, let t): return "Scroll \(d) \(n) \(t ?? "")"
+        case .toggle(let t, let on): return on.map { $0 ? "Turn on \(t)" : "Turn off \(t)" } ?? "Toggle \(t)"
         case .wait(let s): return "Wait \(s) s"
         case .drag(let a, let b): return "Drag \(a) to \(b)"
         case .stop: return "Stop"

@@ -111,6 +111,8 @@ struct GeneralPane: View {
                 }
             } header: { Text("Apps OpenDive may control (live)") }
             Section("Confirmation") {
+                Toggle("Preview commands before acting (rules only)", isOn: $model.settings.safety.previewForms)
+                Text("Check field values and steps before running. Unrecognized commands stay blocked. Risky actions still ask separately.").font(.caption)
                 Picker("Ask before", selection: $model.settings.safety.confirmationThreshold) {
                     Text("Medium-risk actions and above").tag(RiskLevel.medium)
                     Text("High-risk actions only").tag(RiskLevel.high)
@@ -152,11 +154,16 @@ struct PrivacyPane: View {
         @Bindable var model = model
         Form {
             Section("Data leaving this Mac") {
-                Toggle("Local only (no cloud models)", isOn: $model.settings.privacy.localOnly)
-                Toggle("Allow screenshots to be sent to cloud models", isOn: $model.settings.privacy.allowRemoteScreenshots)
+                Toggle("Local only (block cloud and network servers)", isOn: $model.settings.privacy.localOnly)
+                Toggle("Allow off-device screenshots", isOn: $model.settings.privacy.allowRemoteScreenshots)
                     .disabled(model.settings.privacy.localOnly)
-                Text("With screenshots off, OpenDive sends cloud models only the accessibility text of the focused app, never pixels.")
+                Text("Off-device text requests may include instructions, action history, app and window names, accessibility data and OCR text.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Section("Recent instructions") {
+                Toggle("Remember up to 12 instructions in Keychain", isOn: $model.settings.privacy.keepHistory)
+                Text("Includes typed or spoken instructions. Turning this off clears saved history.").font(.caption)
+                Button("Clear recent instructions") { model.clearHistory() }
             }
             Section("Traces") {
                 Toggle("Keep task traces", isOn: $model.settings.privacy.keepTraces)
@@ -205,6 +212,13 @@ struct VoicePane: View {
             } footer: {
                 Text("Transcription runs on this Mac with Apple's speech model. Audio is processed in memory and never saved.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Section("Hands-free sessions") {
+                Stepper("Auto-off after \(model.settings.voice.handsFreeSeconds) seconds",
+                        value: $model.settings.voice.handsFreeSeconds, in: 15...600, step: 15)
+                Text("Start a timed session in the menu bar. Each final utterance runs as a command. Stop ends listening.").font(.caption)
+                Toggle("Speak task replies on this Mac", isOn: $model.settings.voice.speakReplies)
+                Text("Silent while listening. Replies may contain private text.").font(.caption)
             }
             Section("Language") {
                 Picker("Language", selection: $model.settings.voice.locale) {

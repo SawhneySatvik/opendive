@@ -17,14 +17,24 @@ enum Snapshots {
             m.settings.onboardingComplete = true
             try? await Task.sleep(nanoseconds: 300_000_000)
             shot(CommandBarView(), "01-command-idle", width: 680, dir: dir)
-            shot(MenuBarView(), "02-menubar", width: 320, dir: dir)
+            shot(MenuBarView(), "02-menubar", width: 392, dir: dir)
+            shot(MenuBarView(), "menu-light", width: 392, dir: dir, light: true)
+            // MOCK icon previews, without activating the microphone or requiring live permissions.
+            for state in CompanionState.allCases {
+                m.snapshotState = state
+                shot(MenuBarView(), "mock-menu-\(state.rawValue)", width: 392, dir: dir)
+            }
+            m.snapshotState = nil
 
             // A full task in the sandbox through the adaptive architecture (rules only when no models are configured).
             m.mode = .copilot
             m.target = .sandbox
             m.start("Open Signup, set Name to Ada Lovelace, set Email to ada@example.com and click Create Account")
+            try? await Task.sleep(for: .milliseconds(250))
+            shot(MenuBarView(), "menu-running", width: 392, dir: dir)
             while m.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }
             try? await Task.sleep(nanoseconds: 400_000_000)
+            shot(MenuBarView(), "menu-result", width: 392, dir: dir)
             shot(CommandBarView(), "03-command-done", width: 680, dir: dir)
             shot(SandboxView(), "04-sandbox", width: 1100, height: 720, dir: dir)
             shot(InspectorView(initial: .timeline), "05-inspector-timeline", width: 1000, height: 600, dir: dir)
@@ -36,13 +46,14 @@ enum Snapshots {
             try? await Task.sleep(nanoseconds: 300_000_000)
             shot(CommandBarView(), "07-command-confirm", width: 680, dir: dir)
             shot(SandboxView(), "08-sandbox-confirm", width: 1100, height: 720, dir: dir)
+            shot(MenuBarView(), "menu-confirm", width: 392, dir: dir)
             m.resolveConfirmation(false)
             while m.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }
 
             // Assist mode: annotations only.
             m.resetSandbox()
             m.mode = .assist
-            m.start("Turn on Dark Mode in System Settings")
+            m.start("Click Budget.numbers")
             while m.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }
             try? await Task.sleep(nanoseconds: 900_000_000)
             shot(SandboxView(), "09-sandbox-assist", width: 1100, height: 720, dir: dir)
@@ -57,18 +68,18 @@ enum Snapshots {
         }
     }
 
-    static func shot<V: View>(_ view: V, _ name: String, width: CGFloat, height: CGFloat? = nil, dir: URL) {
+    static func shot<V: View>(_ view: V, _ name: String, width: CGFloat, height: CGFloat? = nil, dir: URL, light: Bool = false) {
         let m = AppModel.shared
         let content = ZStack(alignment: .top) {
             LinearGradient(colors: [Color(red: 0.12, green: 0.14, blue: 0.24), Color(red: 0.22, green: 0.16, blue: 0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
             view.environment(m).environment(\.theme, m.theme).padding(height == nil ? 24 : 0)
         }
         let host = NSHostingView(rootView: content.frame(width: width + (height == nil ? 48 : 0), height: height))
-        host.appearance = NSAppearance(named: .darkAqua)
+        host.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
         let size = height.map { CGSize(width: width, height: $0) } ?? host.fittingSize
         host.frame = CGRect(origin: .zero, size: size)
         let win = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        win.appearance = NSAppearance(named: .darkAqua)
+        win.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
         win.contentView = host
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.25))

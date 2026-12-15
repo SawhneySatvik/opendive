@@ -24,7 +24,7 @@ public struct KeychainCredentialStore: CredentialStore {
         var q = base(provider)
         q[kSecValueData as String] = Data(trimmed.utf8)
         q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        q[kSecAttrLabel as String] = "OpenDive — \(provider) API key"
+        q[kSecAttrLabel as String] = service == "dev.opendive.history" ? "OpenDive — Recent instructions" : "OpenDive — \(provider) API key"
         let s = SecItemAdd(q as CFDictionary, nil)
         guard s == errSecSuccess else { throw PlatformError("Keychain error \(s)") }
     }

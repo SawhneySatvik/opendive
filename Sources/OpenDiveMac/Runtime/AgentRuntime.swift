@@ -135,6 +135,7 @@ public final class AgentRuntime: @unchecked Sendable {
             ts?.attach(to: orch.bus)
         }
         lock.withLock { orchestrator = orch }
+        if Task.isCancelled { orch.stop(reason: "Cancelled during startup") }
 
         // User input always wins while live: pause on activity, stop on double Escape.
         var monitoring = false

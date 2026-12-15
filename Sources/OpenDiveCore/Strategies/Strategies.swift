@@ -14,7 +14,8 @@ public final class DeterministicStrategy: AgentStrategy, @unchecked Sendable {
     private var apps: [String] = []
     private let lock = NSLock()
 
-    public init() {}
+    private let reviewed: Bool
+    public init(reviewed: Bool = false) { self.reviewed = reviewed }
 
     public func begin(_ ctx: StrategyContext) async throws {
         let p = IntentParser.parse(ctx.task.instruction)
@@ -39,6 +40,7 @@ public final class DeterministicStrategy: AgentStrategy, @unchecked Sendable {
             let wasHousekeeping = dismissing  // dialog dismissal or retry wait: never advances the plan
             dismissing = false
             if failed {
+                if reviewed { return .fail(reason: "A reviewed step failed. Preview again to retry.") }
                 attempts += 1
                 if attempts >= maxAttemptsPerStep {
                     return .fail(reason: "step \(index + 1) did not execute: \(input.outcomes.map { "\($0.status)" }.joined(separator: ", "))")
@@ -63,6 +65,7 @@ public final class DeterministicStrategy: AgentStrategy, @unchecked Sendable {
             }
             if g.actions.isEmpty { index += 1; attempts = 0; continue }  // already satisfied
             if let d = Self.dismissal(blocking: g.actions, in: input.state) {
+                if reviewed { return .fail(reason: "An unexpected dialog interrupted the reviewed plan") }
                 awaiting = true
                 dismissing = true
                 return .act([d], note: "rule: dismiss unexpected dialog before \(step)")

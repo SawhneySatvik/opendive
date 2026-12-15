@@ -11,7 +11,10 @@ struct CommandBarView: View {
         @Bindable var model = model
         let theme = model.theme
         VStack(spacing: 0) {
-            inputRow
+            inputRow.disabled(model.confirmation != nil || model.preview != nil)
+            if let end = model.voice.deadline { ListeningIndicator(deadline: end).padding(.horizontal, 14) }
+            if let plan = model.preview { PreviewCard(plan: plan).padding(.horizontal, 14) }
+            if let error = model.previewError { Text(error).foregroundStyle(.red).font(.callout) }
             if model.voice.listening || !model.voice.partial.isEmpty || model.voice.error != nil { voiceRow.transition(.opacity.combined(with: .move(edge: .top))) }
             if !model.voice.interpretation.isEmpty {
                 HStack(spacing: 6) {
@@ -41,7 +44,7 @@ struct CommandBarView: View {
             if !model.notes.isEmpty && !model.isRunning {
                 NotesView(notes: model.notes).padding(.horizontal, 14).padding(.top, 6)
             }
-            if model.activity.isEmpty && !model.isRunning {
+            if model.activity.isEmpty && !model.isRunning && model.preview == nil {
                 IdleSuggestions().padding(.horizontal, 14).padding(.top, 2)
             }
             FooterBar().padding(.horizontal, 14).padding(.vertical, 10)
@@ -74,7 +77,7 @@ struct CommandBarView: View {
     private var inputRow: some View {
         @Bindable var model = model
         return HStack(spacing: 12) {
-            AgentOrb(active: model.isRunning, listening: model.voice.listening).frame(width: 26, height: 26)
+            AgentOrb(active: model.isRunning, listening: model.voice.listening, state: model.companion).frame(width: 26, height: 26)
             ZStack(alignment: .leading) {
                 if model.input.isEmpty {
                     Text(placeholder).font(.system(size: 19, weight: .regular)).foregroundStyle(.secondary.opacity(0.8)).lineLimit(1)
@@ -141,6 +144,7 @@ struct CommandBarView: View {
 struct AgentOrb: View {
     var active: Bool
     var listening: Bool
+    var state: CompanionState = .idle
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -149,9 +153,10 @@ struct AgentOrb: View {
             let pulse = (active || listening) ? 1 + 0.06 * sin(time * (listening ? 6 : 3)) : 1
             ZStack {
                 Circle().fill(theme.angular).rotationEffect(.degrees(active ? time * 90 : 0)).blur(radius: 0.5)
-                Circle().fill(.white.opacity(0.85)).frame(width: 8, height: 8).blur(radius: 1.5).offset(x: -3, y: -4)
+                Image(systemName: state.symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
             }
-            .scaleEffect(pulse)
+            .accessibilityLabel(state.label)
+            .scaleEffect(theme.reduceMotion ? 1 : pulse)
             .shadow(color: theme.primary.opacity(active ? 0.7 : 0.3), radius: active ? 8 : 4)
         }
     }
@@ -168,6 +173,7 @@ struct MicButton: View {
                 .background(Circle().fill(model.voice.listening ? AnyShapeStyle(model.theme.gradient) : AnyShapeStyle(Color.primary.opacity(0.07))))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(model.voice.listening ? "End listening" : "Start voice command")
         .disabled(!model.settings.voice.enabled)
         .help("Voice (\(HotkeyCenter.Hotkey(model.settings.hotkeys.pushToTalk)?.description ?? ""))")
     }
@@ -351,13 +357,13 @@ struct ConfirmationCard: View {
                 }
             }
             HStack {
-                Text("Nothing happens unless you allow it.").font(.system(size: 11)).foregroundStyle(.tertiary)
+                Text("Timeout denies.").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Deny") { model.resolveConfirmation(false) }
                     .keyboardShortcut(.cancelAction)
                     .controlSize(.large)
                 Button("Allow once") { model.resolveConfirmation(true) }
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.return, modifiers: [.command])
                     .controlSize(.large)
                     .tint(r.risk >= .high ? Theme.danger : theme.primary)
                     .buttonStyle(.borderedProminent)

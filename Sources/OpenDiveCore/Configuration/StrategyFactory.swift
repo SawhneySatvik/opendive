@@ -27,7 +27,7 @@ public enum StrategyFactory {
         }
         switch requested {
         case .deterministic:
-            return Built(strategy: DeterministicStrategy(), architecture: .deterministic, notes: [])
+            return Built(strategy: DeterministicStrategy(reviewed: settings.safety.previewForms), architecture: .deterministic, notes: [])
         case .semantic:
             guard let s = semanticAgent() else { return fallback("No semantic model is available") }
             return Built(strategy: s, architecture: .semantic, notes: [])

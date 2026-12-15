@@ -83,7 +83,7 @@ public final class MacActionBackend: ActionBackend, @unchecked Sendable {
             }
             postKey(code, down: false, flags: [])
         case .activateApp(let name):
-            try await activate(name)
+            try await activate(name, gate: gate)
             return BackendReport(semantic: true, detail: "")
         case .wait, .observe, .zoom, .annotate, .clearAnnotations:
             break
@@ -234,10 +234,10 @@ public final class MacActionBackend: ActionBackend, @unchecked Sendable {
 
     // MARK: Apps
 
-    func activate(_ name: String) async throws {
+    func activate(_ name: String, gate: ExecutionGate) async throws {
         let running = await MainActor.run { NSWorkspace.shared.runningApplications.first { $0.localizedName?.caseInsensitiveCompare(name) == .orderedSame } }
         if let r = running {
-            _ = await MainActor.run { r.activate() }
+            _ = try await MainActor.run { try gate.check(); return r.activate() }
             return
         }
         let dirs = ["/Applications", "/System/Applications", "/System/Applications/Utilities", NSHomeDirectory() + "/Applications"]
@@ -246,6 +246,7 @@ public final class MacActionBackend: ActionBackend, @unchecked Sendable {
             throw PlatformError("application \"\(name)\" not found")
         }
         let cfg = NSWorkspace.OpenConfiguration()
+        try gate.check()
         cfg.activates = true
         _ = try await NSWorkspace.shared.openApplication(at: url, configuration: cfg)
     }

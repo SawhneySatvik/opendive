@@ -12,7 +12,7 @@
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSMicrophoneUsageDescription</key><string>OpenDive listens only while you hold the talk key, to transcribe voice commands on this Mac. Audio is never saved.</string>
+    <key>NSMicrophoneUsageDescription</key><string>OpenDive transcribes commands on this Mac when you press the talk key, use the microphone or start a timed hands-free session. Audio is never saved.</string>
     <key>NSSpeechRecognitionUsageDescription</key><string>OpenDive transcribes your voice commands on this Mac.</string>
 </dict>
 </plist>

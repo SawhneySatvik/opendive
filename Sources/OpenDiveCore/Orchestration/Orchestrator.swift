@@ -253,6 +253,24 @@ public actor Orchestrator {
                         continue
                     }
                     emptySteps = 0
+                    // A rule can propose an input action in Assist. Guide to
+                    // the first visible target instead of letting a denied input repeat.
+                    if grant.mode == .assist, let first = actions.first, case .deterministic = first.source, !first.kind.isReadOnly {
+                        let rect: CGRect?
+                        switch first.target {
+                        case .element(let element): rect = element.frame
+                        case .point(let p): rect = CGRect(x: p.x - 16, y: p.y - 16, width: 32, height: 32)
+                        case .none: rect = nil
+                        }
+                        guard let rect else {
+                            if case .activateApp(let app) = first.kind { return finish(.completed, "Open \(app) yourself to continue.") }
+                            return finish(.failed, "No visible control to point to.")
+                        }
+                        let mark = Annotation(shape: .highlight, rect: rect, text: "Next step")
+                        let guide = ProposedAction(kind: .annotate(mark), source: first.source)
+                        _ = try await executeBatch([guide], state: state, history: &history)
+                        return finish(.completed, "Highlighted the next control. You decide when to use it.")
+                    }
                     let (batchOutcomes, executedAny, newState) = try await executeBatch(actions, state: state, history: &history)
                     if let d = userDeclined {
                         return finish(.cancelled, "You declined: \(d). Nothing further was done.")
@@ -517,10 +535,15 @@ public actor Orchestrator {
 
     private func confirm(_ r: ConfirmationRequest) async -> Bool {
         let surface = self.surface
+        let authority = self.authority
+        let generation = authority.generation
         return await withTaskGroup(of: Bool?.self) { g in
             g.addTask { await surface.requestConfirmation(r) }
             g.addTask {
-                try? await Task.sleep(nanoseconds: Durations.ns(ms: r.timeoutSeconds * 1000))
+                let end = ContinuousClock.now.advanced(by: .seconds(r.timeoutSeconds))
+                while !Task.isCancelled && authority.isValid(generation) && ContinuousClock.now < end {
+                    try? await Task.sleep(for: min(.milliseconds(20), ContinuousClock.now.duration(to: end)))
+                }
                 return nil
             }
             let first = await g.next() ?? nil
@@ -687,7 +710,7 @@ public actor Orchestrator {
         emit(.taskFinished(outcome: outcome, durationMs: report.durationMs, actions: report.actionsExecuted,
                            modelCalls: report.modelCalls, costUSD: report.costUSD, summary: summary))
         let s = surface
-        Task { await s.clearAnnotations() }
+        if grant.mode != .assist || outcome != .completed { Task { await s.clearAnnotations() } }
         return report
     }
 

@@ -80,6 +80,8 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     func hide() {
         guard let p = panel, visible else { return }
+        if AppModel.shared.voice.deadline != nil { AppModel.shared.voice.cancel() }
+        AppModel.shared.cancelPreview()
         visible = false
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = AppModel.shared.theme.reduceMotion ? 0.01 : 0.14

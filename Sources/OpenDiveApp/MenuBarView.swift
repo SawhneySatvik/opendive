@@ -6,9 +6,11 @@ struct MenuBarIcon: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     var body: some View {
-        Image(systemName: icon)
-            .symbolEffect(.pulse, isActive: model.isRunning || model.voice.listening)
+        Image(systemName: model.voice.listening ? CompanionState.listening.symbol : model.companion.symbol)
+            .accessibilityLabel("OpenDive, \(model.companion.label)")
+            .symbolEffect(.pulse, isActive: !model.theme.reduceMotion && (model.isRunning || model.voice.listening))
             .task {
+                guard !CommandLine.arguments.contains(where: { $0.hasPrefix("--snapshot=") }) else { return }
                 HotkeyBinder.apply(model)
                 model.applyAppearance()
                 if !model.settings.onboardingComplete {
@@ -17,119 +19,219 @@ struct MenuBarIcon: View {
                 }
             }
     }
-    var icon: String {
-        if model.voice.listening { return "waveform.circle.fill" }
-        if model.pausedReason != nil && model.isRunning { return "pause.circle.fill" }
-        if model.isRunning { return "bolt.circle.fill" }
-        return "circle.hexagongrid.circle"
-    }
 }
 
 struct MenuBarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
+    @FocusState private var asking: Bool
 
     var body: some View {
         @Bindable var model = model
-        let theme = model.theme
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                AgentOrb(active: model.isRunning, listening: model.voice.listening).frame(width: 28, height: 28)
+                AgentOrb(active: model.isRunning, listening: model.voice.listening, state: model.companion).frame(width: 32, height: 32)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("OpenDive").font(.system(size: 14, weight: .semibold, design: .rounded))
-                    Text(status).font(.system(size: 11)).foregroundStyle(.secondary).contentTransition(.interpolate)
+                    Text("OpenDive").font(.system(size: 16, weight: .semibold, design: .rounded))
+                    Text(model.companion.label).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if model.settings.privacy.localOnly { Chip(icon: "lock.fill", text: "Local", tint: Theme.success) }
+                if model.settings.privacy.localOnly { Chip(icon: "lock.fill", text: "Local only", tint: Theme.success) }
+                Button { PanelController.shared.show() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                    .buttonStyle(.borderless).accessibilityLabel("Open command bar")
             }
-
-            Button { PanelController.shared.show() } label: {
-                HStack {
-                    Image(systemName: "sparkle.magnifyingglass")
-                    Text("Ask OpenDive…")
-                    Spacer()
-                    Text(HotkeyCenter.Hotkey(model.settings.hotkeys.summon)?.description ?? "").foregroundStyle(.secondary).font(.system(size: 11, design: .rounded))
-                }
-                .padding(.horizontal, 10).frame(height: 32)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.07)))
+            HStack(spacing: 7) {
+                TextField(model.isRunning ? "Answer or correct…" : "Ask OpenDive…", text: $model.input)
+                    .textFieldStyle(.plain).focused($asking).onSubmit { model.submit() }
+                    .accessibilityLabel("Instruction")
+                MicButton()
+                Button { model.submit() } label: {
+                    Image(systemName: "arrow.up.circle.fill").font(.title2)
+                }.buttonStyle(.plain).foregroundStyle(model.theme.primary)
+                    .disabled(model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel("Submit instruction")
             }
-            .buttonStyle(.plain)
-
-            if model.isRunning {
-                HStack {
-                    Button { model.stop() } label: { Label("Stop", systemImage: "stop.fill").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent).tint(Theme.danger).controlSize(.large)
-                    if model.pausedReason != nil {
-                        Button { model.resume() } label: { Label("Resume", systemImage: "play.fill").frame(maxWidth: .infinity) }.controlSize(.large)
-                    } else {
-                        Button { model.runtime.pause() } label: { Label("Pause", systemImage: "pause.fill").frame(maxWidth: .infinity) }.controlSize(.large)
-                    }
-                }
+            .disabled(model.confirmation != nil || model.preview != nil)
+            .padding(.horizontal, 10).frame(height: 44)
+            .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12))
+            if let end = model.voice.deadline {
+                ListeningIndicator(deadline: end)
+            } else if model.settings.voice.enabled && !model.voice.listening && model.confirmation == nil && model.preview == nil {
+                Button { model.startListening(handsFree: true) } label: {
+                    Label("Start hands-free · \(model.settings.voice.handsFreeSeconds)s", systemImage: "waveform")
+                }.buttonStyle(.borderless).font(.callout)
             }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Mode").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
-                Picker("", selection: $model.mode) {
-                    ForEach(InteractionMode.allCases, id: \.self) { m in Image(systemName: m.icon).help(m.title).tag(m) }
-                }
-                .pickerStyle(.segmented).labelsHidden().disabled(model.isRunning)
-                Text(model.mode.explanation).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let error = model.previewError ?? model.voice.error { Text(error).foregroundStyle(.red).font(.caption) }
+            if let plan = model.preview { PreviewCard(plan: plan) }
+            if let pending = model.confirmation { ConfirmationCard(pending: pending) }
+            if !model.annotations.isEmpty {
+                Button("Clear guidance") { model.clearAnnotations(); OverlayController.shared.hideIfIdle() }
             }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Acts on").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
-                Picker("", selection: $model.target) {
-                    Text("Practice desktop").tag(ControlTarget.sandbox)
-                    Text("This Mac").tag(ControlTarget.live)
-                }
-                .pickerStyle(.segmented).labelsHidden().disabled(model.isRunning)
-                if model.target == .live {
-                    let missing = model.runtime.missingLivePermissions(mode: model.mode)
-                    if !missing.isEmpty {
-                        Button { openSettings(); NSApp.activate() } label: {
-                            Label("Needs \(missing.map(\.title).joined(separator: " and "))", systemImage: "exclamationmark.triangle.fill")
-                                .font(.system(size: 11)).foregroundStyle(Theme.warning)
-                        }.buttonStyle(.plain)
-                    }
-                }
+            if model.isRunning { liveTask }
+            else if model.preview == nil, let summary = model.summary { lastTask(summary) }
+            else if !model.notes.isEmpty { Text(model.notes.last ?? "").font(.caption).foregroundStyle(.secondary) }
+            if model.confirmation == nil && model.preview == nil {
+                modes
+                models
             }
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Models").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
-                let lines = model.suiteSummary
-                if lines.isEmpty {
-                    Text("No models ready — rules only. Add a key or start a local server.").font(.system(size: 11)).foregroundStyle(.secondary)
-                } else {
-                    ForEach(lines, id: \.self) { Text($0).font(.system(size: 11)).lineLimit(1) }
-                }
-                Text(String(format: "Spent today: $%.2f of $%.2f", model.spend.dayUSD, model.settings.budget.dailyUSD))
-                    .font(.system(size: 10)).foregroundStyle(.tertiary)
-            }
-
             Divider()
-            HStack(spacing: 14) {
+            HStack(spacing: 15) {
                 Button { openWindow(id: "sandbox"); NSApp.activate() } label: { Label("Practice", systemImage: "square.dashed") }
-                Button { openWindow(id: "inspector"); NSApp.activate() } label: { Label("Inspector", systemImage: "waveform.path.ecg") }
+                Button { inspect() } label: { Label("Inspector", systemImage: "waveform.path.ecg") }
+                Menu {
+                    ForEach(model.history, id: \.self) { text in
+                        Button(String(text.prefix(70))) { model.input = text; asking = true }
+                    }
+                    Divider()
+                    Button("Clear recents") { model.clearHistory() }
+                } label: { Image(systemName: "clock.arrow.circlepath") }
+                    .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Recent instructions")
+                    .disabled(model.isRunning || model.history.isEmpty)
                 Spacer()
-                Button { openSettings(); NSApp.activate() } label: { Image(systemName: "gearshape") }.help("Settings")
-                Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }.help("Quit OpenDive")
-            }
-            .buttonStyle(.borderless)
-            .font(.system(size: 12))
+                Button { openSettings(); NSApp.activate() } label: { Image(systemName: "gearshape") }.accessibilityLabel("Settings")
+                Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }.accessibilityLabel("Quit OpenDive")
+            }.buttonStyle(.borderless).font(.callout)
         }
-        .padding(14)
-        .frame(width: 320)
-        .environment(\.theme, theme)
-        .tint(theme.primary)
+        .padding(16).frame(width: 392)
+        .background(.background)
+        .environment(\.theme, model.theme).tint(model.theme.primary)
+        .onAppear { asking = model.confirmation == nil && model.preview == nil }
     }
 
-    var status: String {
-        if model.voice.listening { return "Listening…" }
-        if model.isRunning, let p = model.pausedReason { return p }
-        if model.isRunning { return "Acting — \(model.phase.rawValue)" }
-        if let s = model.summary { return "Last task: \(s.outcome.rawValue)" }
-        return "Ready"
+    private func inspect() { openWindow(id: "inspector"); NSApp.activate() }
+
+    private var modes: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 8) {
+            Picker("Target", selection: $model.target) {
+                Text("Practice desktop").tag(ControlTarget.sandbox)
+                Text("This Mac").tag(ControlTarget.live)
+            }.pickerStyle(.segmented).labelsHidden()
+            if model.target == .live && !model.runtime.missingLivePermissions(mode: model.mode).isEmpty {
+                Button("Review live permissions") { openSettings(); NSApp.activate() }.buttonStyle(.link)
+            }
+            LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 6) {
+                ForEach(InteractionMode.allCases, id: \.self) { mode in
+                    let selected = mode == model.mode
+                    Button { model.mode = mode } label: {
+                        HStack {
+                            Label(mode.title, systemImage: mode.icon)
+                            Spacer()
+                            if selected { Image(systemName: "checkmark") }
+                        }.font(.callout.weight(.medium)).padding(.horizontal, 10).frame(height: 31)
+                        .background(selected ? model.theme.primary.opacity(0.18) : Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+                    }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            Text(model.mode.explanation).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }.disabled(model.isRunning || model.voice.listening)
+    }
+
+    private var liveTask: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(model.instruction).lineLimit(2).fontWeight(.medium)
+                Spacer()
+                Text(model.startedAt, style: .timer).font(.caption).monospacedDigit()
+            }
+            HStack {
+                ForEach(["Look", "Decide", "Act", "Check"], id: \.self) { name in
+                    let active = name == stage
+                    Text(name).font(.caption.bold()).frame(maxWidth: .infinity)
+                        .padding(.vertical, 5).background(active ? model.theme.primary.opacity(0.22) : Color.clear, in: Capsule())
+                        .accessibilityValue(active ? "Current" : "")
+                }
+            }
+            Text(model.modelLabel ?? model.routeLabel ?? model.settings.execution.architecture.title).font(.caption).foregroundStyle(.secondary)
+            ForEach(model.activity.filter { $0.kind == .action }.suffix(2)) { item in
+                Label(item.title, systemImage: item.icon).lineLimit(1).font(.caption)
+            }
+            if model.phase == .waiting && model.confirmation == nil { Text(model.streamingMessage ?? "Waiting for your answer").font(.callout) }
+            HStack {
+                if model.confirmation == nil {
+                    if model.pausedReason != nil { Button("Resume") { model.resume() } }
+                    else { Button("Pause") { model.runtime.pause() } }
+                }
+                Spacer()
+                Button("Stop") { model.stop() }.buttonStyle(.borderedProminent).tint(Theme.danger).keyboardShortcut(".", modifiers: .command)
+            }
+        }.padding(11).background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var stage: String {
+        switch model.phase {
+        case .observing: "Look"
+        case .executing: "Act"
+        case .verifying: "Check"
+        default: "Decide"
+        }
+    }
+
+    private func lastTask(_ s: TaskSummaryInfo) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(model.instruction).fontWeight(.medium).lineLimit(2)
+            Text(s.text).lineLimit(2).font(.callout)
+            let cost = s.costKnown ? String(format: "$%.4f", s.costUSD) : "Cost unknown"
+            Text("\(s.durationMs / 1000, specifier: "%.1f")s · \(s.actions) actions · \(s.modelCalls) calls · \(cost)")
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            HStack {
+                Button("Run again") { model.start(model.instruction) }
+                Button("Inspect") { inspect() }
+            }
+        }.padding(11).frame(maxWidth: .infinity, alignment: .leading)
+            .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var models: some View {
+        let today = model.isRunning ? model.spend.dayUSD + model.taskCost : model.spend.dayUSD
+        let limit = model.settings.budget.dailyUSD
+        return VStack(spacing: 6) {
+            HStack {
+                Text("Models").fontWeight(.semibold)
+                Spacer()
+                Text("Frames \(model.framesSent) sent · \(model.framesSkipped) skipped").font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(ModelRole.allCases) { role in
+                HStack {
+                    Text(role.title).font(.callout)
+                    Spacer()
+                    Menu {
+                        Button("Unassigned") { model.settings.roles[role] = nil }
+                        ForEach(model.settings.providers.filter { $0.enabled && $0.connectionIssue(model.settings.privacy, images: role == .localVision || role == .computerUse) == nil }) { e in
+                            ForEach(e.models.filter { CapabilityNegotiation.eligible(e, $0, for: role) }, id: \.self) { id in
+                                Button("\(e.name) · \(id)") { model.settings.roles[role] = ModelRef(provider: e.id, model: id) }
+                            }
+                        }
+                        Divider()
+                        Button("Configure models…") { openSettings(); NSApp.activate() }
+                    } label: { Text(readiness(role)).lineLimit(1) }
+                    .menuStyle(.borderlessButton).frame(maxWidth: 205).accessibilityLabel("Switch \(role.title) model")
+                    .disabled(model.isRunning)
+                }
+            }
+            ProgressView(value: min(today, max(0, limit)), total: max(0.001, limit))
+                .accessibilityLabel("Daily spend").padding(.top, 3)
+            HStack {
+                Text(String(format: "$%.2f of $%.2f today", today, limit))
+                Spacer()
+                Text(model.settings.execution.architecture.title)
+            }.font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func readiness(_ role: ModelRole) -> String {
+        guard let ref = model.settings.roles[role] else { return "Unassigned" }
+        guard let e = model.settings.provider(ref.provider), e.enabled else { return "Disabled" }
+        if e.connectionIssue(model.settings.privacy, images: role == .localVision || role == .computerUse) != nil { return "Blocked" }
+        let status = model.providerStatus[e.id]
+        if e.needsKey && status?.hasKey != true { return "Add key · \(e.name)" }
+        if status?.reachable == false { return "Unavailable · \(e.name)" }
+        if !CapabilityNegotiation.eligible(e, ref.model, for: role) { return "Incompatible" }
+        if e.isLocal && e.kind != .appleOnDevice && status?.discovered.contains(where: { $0.id == ref.model }) != true {
+            return "Unverified · \(ref.model)"
+        }
+        return "\(e.isLocal ? "Ready" : "Configured") · \(ref.model)"
     }
 }
 

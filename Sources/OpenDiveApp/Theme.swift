@@ -132,7 +132,7 @@ extension InteractionMode {
     var explanation: String {
         switch self {
         case .assist: return "Shows you where to click with on-screen annotations. Never touches the mouse or keyboard."
-        case .copilot: return "Acts with you watching. Your input pauses it; consequential actions ask first."
+        case .copilot: return "Your input pauses the task. Risky actions need your approval."
         case .autonomous: return "Completes the task on its own within the apps you allowed. Consequential actions still ask."
         case .research: return "Copilot plus full telemetry: routing scores, latencies and the inspector."
         }
