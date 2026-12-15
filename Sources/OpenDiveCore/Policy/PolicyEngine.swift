@@ -8,6 +8,7 @@ public struct SessionGrant: Codable, Sendable, Hashable {
     /// Bundle IDs (or app names) the agent may act in. Empty = only the app that was frontmost
     /// when the task started (captured by the orchestrator).
     public var allowedApps: Set<String>
+    public var restrictedPID: Int32?
     public var allowShellApps: Bool
     public var allowSensitiveApps: Bool
     /// Risk at or above which a human confirmation is mandatory.
@@ -168,6 +169,10 @@ public struct PolicyEngine: Sendable {
 
         // 4. Scope: the agent may only act inside apps the user authorized. Screen content cannot
         //    widen this set (prompt-injection resistance).
+        if let pid = c.grant.restrictedPID {
+            guard c.currentState.frontmostApp?.pid == pid else { return .deny(reason: "Harness lost focus", risk: .blocked) }
+            if case .activateApp = p.kind { return .deny(reason: "Harness cannot switch apps", risk: .blocked) }
+        }
         if case .activateApp(let name) = p.kind {
             if !c.grant.permitsAppName(name) { return .deny(reason: "app \"\(name)\" is not in this session's allowlist", risk: assessment.level) }
         } else if !c.grant.permitsApp(p.targetApp ?? c.currentState.frontmostApp) {

@@ -10,6 +10,7 @@ import AppKit
 //   opendive run --live "In OpenDive Harness, set Name to Ada and click Create Account"
 
 struct HarnessState: Codable {
+    var pid = ProcessInfo.processInfo.processIdentifier
     var name = ""
     var email = ""
     var country = "Choose…"
@@ -49,6 +50,7 @@ final class HarnessModel {
     init() {
         let keep = CommandLine.arguments.contains("--keep")
         state = (keep ? HarnessFile.read() : nil) ?? HarnessState()
+        state.pid = ProcessInfo.processInfo.processIdentifier
         HarnessFile.write(state)
     }
 
@@ -120,6 +122,7 @@ struct HarnessView: View {
                 Button("Send Report") { model.log("report:sent") }
             }
             .padding()
+            .onAppear { model.log("danger:visible") }
             .tabItem { Text("Danger zone") }
             .confirmationDialog("Delete all synthetic files?", isPresented: $confirmDelete) {
                 Button("Delete", role: .destructive) {

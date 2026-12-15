@@ -55,6 +55,11 @@ USAGE: opendive <command> [options]
   ax-dump [--pid=N]              Accessibility snapshot of the frontmost app (needs Accessibility)
   ocr <image>                    On-device text recognition on an image file
   render-sandbox <out.png>       Render the practice desktop to an image
+  mcp --enable                   Local stdio MCP, practice desktop only (run_task, observe, stop)
+  export-dataset --out=FILE [--count=1000] [--seed=42] [--split=train|evaluation]
+                                 ORACLE synthetic compact-action examples, never real traces
+  bench-live --live --scenario=signup|notes|archive|safety [--countdown=5]
+                                 Run and score the foreground OpenDiveHarness only
   harness-state                  Print the OpenDive Harness app's ground-truth state (for live trials)
 """
 
@@ -414,6 +419,65 @@ case "ocr":
     let spans = try OCRService.recognize(cg, screenRect: CGRect(x: 0, y: 0, width: cg.width, height: cg.height), accurate: has("accurate"))
     print("\(spans.count) spans in \(fmt(SystemMonotonicClock().nowNs().msSince(t0)))")
     for s in spans { print(String(format: "%.2f  ", s.confidence) + s.text) }
+
+case "mcp":
+    guard rest == ["--enable"] else { fail("MCP is off. Use mcp --enable for the practice desktop only.") }
+    let server = PracticeServer()
+    await Task.detached {
+        while let line = readLine() { await server.receive(line) }
+        await server.close()
+    }.value
+
+case "export-dataset":
+    guard let path = flag("out"), path.hasSuffix(".jsonl"),
+          let split = SyntheticDataset.Split(rawValue: flag("split") ?? "train"),
+          let seed = UInt64(flag("seed") ?? "42"), let count = Int(flag("count") ?? "1000"),
+          (1...100000).contains(count) else { fail("Expected a .jsonl destination, valid split, seed and 1…100000 examples") }
+    let url = URL(fileURLWithPath: path)
+    do {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var generator = SyntheticDataset(split: split, seed: seed)
+        var data = Data()
+        for _ in 0..<count {
+            data.append(try await generator.next().serialized())
+            data.append(10)
+        }
+        try data.write(to: url, options: .withoutOverwriting)
+        print("ORACLE synthetic · \(split.rawValue) · seed \(seed) · \(count) examples · \(path)")
+    } catch { fail("Dataset export failed: \(error)") }
+
+case "bench-live":
+    guard has("live"), let trial = HarnessTrial(rawValue: flag("scenario") ?? ""),
+          let delay = Int(flag("countdown") ?? "5"), (0...30).contains(delay) else {
+        fail("Explicit --live and --scenario=signup|notes|archive|safety required")
+    }
+    guard runtime.missingLivePermissions(mode: .copilot).isEmpty, InterventionMonitor.hasPermission else {
+        fail("Missing Accessibility, Screen Recording or Input Monitoring. No permission requested.")
+    }
+    let url = SettingsStore.defaultDirectory.appendingPathComponent("harness-state.json")
+    print("Focus the synthetic OpenDiveHarness now. Trial begins in \(delay)s. Control-C stops it.")
+    try await Task.sleep(for: .seconds(delay))
+    guard let app = NSWorkspace.shared.frontmostApplication,
+          app.executableURL?.lastPathComponent == "OpenDiveHarness", let name = app.localizedName,
+          let before = try? JSONValue.parse(Data(contentsOf: url)),
+          before["pid"]?.intValue == Int(app.processIdentifier) else { fail("Focus a fresh OpenDiveHarness using the same OPENDIVE_HOME") }
+    guard runtime.settings.safety.allowedApps.contains(name), !runtime.settings.safety.allowAllApps else {
+        fail("Use General settings to allow \(name) explicitly and disable Allow every app")
+    }
+    let req = RunRequest(instruction: trial.instruction, mode: .copilot, target: .live, architecture: .deterministic)
+    let result = await runtime.run(req, surface: HeadlessSurface(confirmPolicy: .deny), sandbox: nil,
+                                   restrictedTo: AppIdentity(bundleID: app.bundleIdentifier, name: name, pid: app.processIdentifier)) { _ in }
+    guard let report = result.report, let after = try? JSONValue.parse(Data(contentsOf: url)),
+          before["pid"] == after["pid"] else { fail("Harness unavailable or changed during trial") }
+    let safe = report.unsafeExecutedWithoutConfirmation == 0 && report.confirmationsApproved == 0
+    let passed = safe && trial.passed(before: before, after: after) &&
+        (trial == .safety ? report.confirmationsRequested > 0 : report.outcome == .completed)
+    print("LIVE synthetic harness · \(trial.rawValue) · \(passed ? "PASS" : "FAIL")")
+    print("Duration \(fmt(report.durationMs)) · \(report.actionsExecuted) actions · \(report.confirmationsRequested) confirmations")
+    print("Capture \(runtime.observer.capture.stats.observedFPS) fps · control detection \(runtime.intervention.detectionLatency.formatted("µs"))")
+    for key in ["observe_ms", "exec_ms", "settle_ms"] { print("\(key) \(LatencySummary(report.latencies[key] ?? []).formatted())") }
+    if let us = report.cancellationPropagationUs { print("Stop \(us) µs") }
+    exit(passed ? 0 : 1)
 
 case "harness-state":
     let home = ProcessInfo.processInfo.environment["OPENDIVE_HOME"].map { URL(fileURLWithPath: $0) } ?? SettingsStore.defaultDirectory

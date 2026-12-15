@@ -87,7 +87,13 @@ public final class ScreenCaptureEngine: NSObject, SCStreamOutput, SCStreamDelega
         try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         try await s.startCapture()
         let info = Displays.current().first { $0.id == d.displayID }
-        lock.withLock { stream = s; display = info; detector.reset(); firstFrameNs = nil }
+        lock.withLock {
+            stream = s; display = info; detector.reset(); firstFrameNs = nil
+            delivered = 0; complete = 0; idle = 0; changeCount = 0
+            processingMs = RingBuffer(capacity: 2048)
+            latencyMs = RingBuffer(capacity: 2048)
+            changes = RingBuffer(capacity: 1024)
+        }
     }
 
     public func stop() async {

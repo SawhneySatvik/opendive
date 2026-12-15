@@ -87,7 +87,7 @@ public final class AgentRuntime: @unchecked Sendable {
     // MARK: Run
 
     public func run(_ req: RunRequest, surface: any InteractionSurface, sandbox: SimDesktop?,
-                    onEvent: @escaping @Sendable (AgentEvent) -> Void) async -> RunResult {
+                    restrictedTo app: AppIdentity? = nil, onEvent: @escaping @Sendable (AgentEvent) -> Void) async -> RunResult {
         let s = settings
         let suite = self.suite(s)
         ledger.beginTask()
@@ -120,8 +120,14 @@ public final class AgentRuntime: @unchecked Sendable {
         authority.grant()
         var options = StrategyFactory.options(s)
         if req.target == .live { options.revalidateFreshness = true }
+        var grant = StrategyFactory.grant(s, mode: req.mode, target: req.target)
+        if let app {
+            grant.allowedApps = [app.name]
+            grant.restrictedPID = app.pid
+            grant.allowShellApps = false
+        }
         let orch = Orchestrator(observer: observer, backend: backend, surface: surface, authority: authority,
-                                grant: StrategyFactory.grant(s, mode: req.mode, target: req.target), options: options)
+                                grant: grant, options: options)
         orch.bus.addSink(onEvent)
         if s.privacy.keepTraces {
             let ts = lock.withLock { () -> TraceStore? in
