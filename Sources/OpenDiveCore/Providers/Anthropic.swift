@@ -109,6 +109,12 @@ enum AnthropicWire {
     }
 }
 
+/// Scoped to one inference, through the guarded session. Only completed tool
+/// blocks may enter the orchestrator. No partial JSON is an executable action.
+enum CompletedTool {
+    @TaskLocal static var receive: (@Sendable (ComputerCall) async throws -> Void)?
+}
+
 /// Assembles a streamed Messages API response into content blocks (kept verbatim for replay).
 struct AnthropicStreamAssembler {
     var blocks: [Int: [String: JSONValue]] = [:]
@@ -246,9 +252,31 @@ public final class AnthropicComputerUseSession: ComputerUseSession, @unchecked S
             for try await l in lines { bodyText += l }
             throw ProviderError.http(status: resp.statusCode, body: bodyText)
         }
+        var closed = Set<Int>()
+        var delivered = Set<String>()
         for try await line in lines {
             try Task.checkCancellation()
-            for ev in dec.feedCompact(line) { try asm.consume(ev, nowNs: clock.nowNs()) }
+            for ev in dec.feedCompact(line) {
+                guard let v = try? JSONValue.parse(ev.data) else { throw ProviderError.invalidResponse("Invalid stream event") }
+                let type = v["type"]?.stringValue ?? ev.event ?? ""
+                if let i = v["index"]?.intValue, closed.contains(i) {
+                    throw ProviderError.invalidResponse("A closed tool block changed")
+                }
+                try asm.consume(ev, nowNs: clock.nowNs())
+                if asm.errorMessage != nil { throw ProviderError.invalidResponse("Provider ended the stream with an error") }
+                guard type == "content_block_stop", let index = v["index"]?.intValue else { continue }
+                closed.insert(index)
+                guard let block = asm.blocks[index], block["type"]?.stringValue == "tool_use" else { continue }
+                guard let id = block["id"]?.stringValue, !id.isEmpty, delivered.insert(id).inserted,
+                      let name = block["name"]?.stringValue, let input = block["input"], input.objectValue != nil else {
+                    throw ProviderError.invalidResponse("Incomplete or duplicate tool call")
+                }
+                let action = AnthropicWire.action(name: name, input: input)
+                try await CompletedTool.receive?(ComputerCall(id: id, action: action))
+            }
+        }
+        guard asm.blocks.keys.allSatisfy(closed.contains), asm.stopReason != nil else {
+            throw ProviderError.invalidResponse("Incomplete computer-use stream")
         }
         if let ev = dec.flush() { try asm.consume(ev, nowNs: clock.nowNs()) }
         if let err = asm.errorMessage { throw ProviderError.invalidResponse(err) }

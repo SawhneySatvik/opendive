@@ -150,9 +150,15 @@ public actor Orchestrator {
             }
             scanForInjection(state)
 
-            let ctx = StrategyContext(task: task, observer: observer, mode: grant.mode,
+            var ctx = StrategyContext(task: task, observer: observer, mode: grant.mode,
                                       events: { [weak self] k in await self?.emit(k) },
                                       modelCall: { [weak self] r in await self?.recordModelCall(r) })
+            if grant.mode != .assist && options.revalidateFreshness {
+                ctx.streamAction = { [weak self] action in
+                    guard let self else { throw CancellationError() }
+                    try await self.consume(action)
+                }
+            }
             try await strategy.begin(ctx)
 
             var outcomes: [ActionOutcome] = []
@@ -193,11 +199,17 @@ public actor Orchestrator {
                                           stepIndex: report.steps, notes: notes)
                 notes = []
                 let plannedGeneration = authority.generation
+                stream = StreamProgress(observation: state, generation: plannedGeneration)
                 let step: StrategyStep
                 do {
                     step = try await inference { try await strategy.next(input) }
                     guard authority.isValid(plannedGeneration), corrections.withLock({ $0.isEmpty }) else { continue }
                 } catch {
+                    if let stream, !stream.proposals.isEmpty {
+                        // Retrying a partially executed request could replay a side effect.
+                        if userDeclined != nil { return finish(.cancelled, "You declined the action. No further actions taken.") }
+                        return finish(authority.isActive ? .failed : .cancelled, "Stream interrupted after a tool call. No retry.")
+                    }
                     if !authority.isActive {
                         if case .paused = authority.status { continue }
                         return finish(.cancelled, stopReason())
@@ -271,7 +283,18 @@ public actor Orchestrator {
                         _ = try await executeBatch([guide], state: state, history: &history)
                         return finish(.completed, "Highlighted the next control. You decide when to use it.")
                     }
-                    let (batchOutcomes, executedAny, newState) = try await executeBatch(actions, state: state, history: &history)
+                    let (batchOutcomes, executedAny, newState): ([ActionOutcome], Bool, DesktopState?)
+                    if let stream, !stream.proposals.isEmpty {
+                        guard actions.map(\.callID) == stream.proposals.map(\.callID) else {
+                            return finish(.failed, "Stream and final tool IDs differed")
+                        }
+                        history += stream.history
+                        lastBatch = stream.proposals
+                        (batchOutcomes, executedAny, newState) = (stream.outcomes, stream.executed, stream.latest)
+                    } else {
+                        (batchOutcomes, executedAny, newState) = try await executeBatch(actions, state: state, history: &history)
+                    }
+                    stream = nil
                     if let d = userDeclined {
                         return finish(.cancelled, "You declined: \(d). Nothing further was done.")
                     }
@@ -311,6 +334,36 @@ public actor Orchestrator {
         }
     }
 
+    private struct StreamProgress {
+        let observation: DesktopState
+        let generation: UInt64
+        var proposals: [ActionProposal] = []
+        var outcomes: [ActionOutcome] = []
+        var history: [HistoryEntry] = []
+        var latest: DesktopState?
+        var executed = false
+        var broken = false
+    }
+
+    private var stream: StreamProgress?
+
+    /// The transport awaits each completed block. It can buffer bytes while the
+    /// same freshness, policy, confirmation and execution path handles a proposal.
+    private func consume(_ action: ProposedAction) async throws {
+        try Task.checkCancellation()
+        guard var progress = stream, corrections.withLock({ $0.isEmpty }) else { throw CancellationError() }
+        try authority.check(progress.generation)
+        let (results, executed, state) = try await executeBatch([action], state: progress.observation,
+            history: &progress.history, prefix: progress.proposals, blocked: progress.broken)
+        progress.proposals += lastBatch
+        progress.outcomes += results
+        progress.executed = progress.executed || executed
+        progress.latest = state ?? progress.latest
+        if results.contains(where: { !$0.succeeded }) { progress.broken = true }
+        stream = progress
+        if userDeclined != nil { throw CancelledError(reason: "Confirmation declined") }
+    }
+
     private var lastBatch: [ActionProposal] = []
     /// Signatures of actions the user declined or the policy denied in this task: never re-asked.
     private var deniedSignatures: [String: Int] = [:]
@@ -322,20 +375,20 @@ public actor Orchestrator {
     // MARK: - Batch execution
 
     private func executeBatch(_ actions: [ProposedAction], state: DesktopState,
-                              history: inout [HistoryEntry]) async throws -> ([ActionOutcome], Bool, DesktopState?) {
-        let batchID = UUID()
+                              history: inout [HistoryEntry], prefix: [ActionProposal] = [], blocked: Bool = false) async throws -> ([ActionOutcome], Bool, DesktopState?) {
+        let batchID = prefix.first?.batchID ?? UUID()
         let gen = authority.generation
         let proposals: [ActionProposal] = actions.enumerated().map { i, a in
             ActionProposal(sessionID: sessionID, taskID: currentTaskID ?? UUID(), generation: gen, observationVersion: state.version,
                            kind: a.kind, target: a.target, targetApp: state.frontmostApp, postconditions: a.postconditions,
                            claimedRisk: a.claimedRisk, confidence: a.confidence, rationale: a.rationale, source: a.source,
-                           callID: a.callID, batchID: batchID, batchIndex: i)
+                           callID: a.callID, batchID: batchID, batchIndex: prefix.count + i)
         }
         lastBatch = proposals
         for p in proposals { emit(.proposal(p)) }
 
         var outcomes: [ActionOutcome] = []
-        var broken: String?
+        var broken: String? = blocked ? "Earlier streamed action failed" : nil
         var current = state
         var executedAny = false
         var lastExecEnd: UInt64 = clock.nowNs()
@@ -348,13 +401,14 @@ public actor Orchestrator {
             }
             // An identical action repeated back-to-back in one batch is a model glitch, not intent
             // (a deliberate double-click is one action with count 2). Never press a button twice by accident.
-            if i > 0, proposals[i - 1].loopSignature == p.loopSignature, p.kind.isNonRepeatable {
+            let previous = i > 0 ? proposals[i - 1] : prefix.last
+            if previous?.loopSignature == p.loopSignature, p.kind.isNonRepeatable {
                 outcomes.append(ActionOutcome(proposalID: p.id, callID: p.callID, kindName: p.kind.name,
                                               status: .skipped("duplicate of the previous action in this batch")))
                 emit(.message("skipped a duplicated \(p.kind.name) in the same batch"))
                 continue
             }
-            if i >= options.maxBatchSize {
+            if prefix.count + i >= options.maxBatchSize {
                 outcomes.append(ActionOutcome(proposalID: p.id, callID: p.callID, kindName: p.kind.name,
                                               status: .skipped("batch limit \(options.maxBatchSize)")))
                 broken = "batch limit"
@@ -369,7 +423,7 @@ public actor Orchestrator {
             if options.revalidateFreshness && !p.kind.isReadOnly {
                 transition(.validating)
                 let tf = clock.nowNs()
-                let (ok, reason, fresh) = try await freshness(p, observed: current, afterInBatchExecution: executedAny)
+                let (ok, reason, fresh) = try await freshness(p, observed: current, afterInBatchExecution: executedAny || !prefix.isEmpty)
                 report.latencies["freshness_ms", default: []].append(clock.nowNs().msSince(tf))
                 if let fresh { current = fresh }
                 if !ok {

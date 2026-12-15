@@ -337,6 +337,20 @@ public final class ComputerUseStrategy: AgentStrategy, @unchecked Sendable {
         guard let ctx = lock.withLock({ ctx }), let session = lock.withLock({ session }) else {
             throw ProviderError.invalidResponse("strategy not started")
         }
+        return try await CompletedTool.$receive.withValue({ [weak self] call in
+            guard let self, let deliver = ctx.streamAction else { return }
+            let partial = ComputerTurn(calls: [call], text: "", finished: false, stopReason: nil,
+                                       usage: ModelUsage(), latency: ModelLatency(totalMs: 0))
+            guard case .act(let actions, _) = self.translate(partial, update: false), let action = actions.first else {
+                throw ProviderError.unsupported("Unrecognized streaming action")
+            }
+            try await deliver(action)
+        }) {
+            try await self.runTurn(input, context: ctx, session: session)
+        }
+    }
+
+    private func runTurn(_ input: StrategyInput, context ctx: StrategyContext, session: any ComputerUseSession) async throws -> StrategyStep {
         let turn: ComputerTurn
         if !lock.withLock({ started }) {
             let img = try await shot(ctx)
@@ -388,13 +402,19 @@ public final class ComputerUseStrategy: AgentStrategy, @unchecked Sendable {
             }
             await ctx.events(.modelRequest(provider: model.descriptor.provider, model: model.descriptor.model,
                                      images: results.compactMap(\.image).count, inputChars: results.compactMap(\.text).joined().count))
-            let acks = lock.withLock { safetyApproved ? pendingSafety : [] }
+            let acks = lock.withLock {
+                safetyApproved && !input.outcomes.isEmpty && input.outcomes.allSatisfy(\.succeeded) ? pendingSafety : []
+            }
             turn = try await session.next(results: results, corrections: input.corrections, acknowledgedSafetyChecks: acks)
         }
         await ctx.modelCall(ModelCallRecord(provider: model.descriptor.provider, model: model.descriptor.model, usage: turn.usage,
                                       latency: turn.latency, route: .visualRemote))
         if turn.finished { return .done(summary: turn.text.isEmpty ? "done" : String(turn.text.suffix(300))) }
 
+        return translate(turn, update: true)
+    }
+
+    private func translate(_ turn: ComputerTurn, update: Bool) -> StrategyStep {
         let sp = lock.withLock { space } ?? ImageSpace(imageSize: CGSize(width: 1, height: 1), screenRect: .zero)
         var actions: [ProposedAction] = []
         var errs: [String: String] = [:]
@@ -404,7 +424,7 @@ public final class ComputerUseStrategy: AgentStrategy, @unchecked Sendable {
         func add(_ k: ActionKind, _ t: ActionTarget, _ id: String) {
             actions.append(ProposedAction(kind: k, target: t, rationale: String(turn.text.prefix(200)), confidence: 0.8,
                                           claimedRisk: risk, callID: id, source: src))
-            if let p = t.point { lock.withLock { lastPoint = p } }
+            if update, let p = t.point { lock.withLock { lastPoint = p } }
         }
         for c in turn.calls {
             switch c.action {
@@ -425,10 +445,10 @@ public final class ComputerUseStrategy: AgentStrategy, @unchecked Sendable {
             case .unsupported(let n): errs[c.id] = "unsupported action \(n) in this runtime"
             }
         }
-        lock.withLock {
+        if update { lock.withLock {
             pendingErrors = errs; screenshotCalls = shots; cursorCalls = cursors
-            pendingSafety = turn.pendingSafetyChecks; safetyApproved = !turn.pendingSafetyChecks.isEmpty
-        }
+            pendingSafety = turn.pendingSafetyChecks; safetyApproved = !turn.pendingSafetyChecks.isEmpty && actions.contains { !$0.kind.isReadOnly }
+        } }
         return .act(actions, note: String(turn.text.prefix(240)))
     }
 }
