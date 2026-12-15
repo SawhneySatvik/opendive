@@ -115,12 +115,14 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
     public let mode: Mode
     public let route: ExecutionRoute
     let preferredLongEdge: Int
+    let compact: Bool
     private var ctx: StrategyContext?
     private var space: ImageSpace?
     private var taskOverride: String?
     private let lock = NSLock()
 
-    public init(model: any StructuredModel, mode: Mode, route: ExecutionRoute, preferredLongEdge: Int = 1280) {
+    public init(model: any StructuredModel, mode: Mode, route: ExecutionRoute, preferredLongEdge: Int = 1280, compact: Bool = false) {
+        self.compact = compact && mode == .semantic && model.descriptor.isLocal
         self.model = model
         self.mode = mode
         self.route = route
@@ -149,30 +151,45 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
         }
         let task = lock.withLock { taskOverride } ?? ctx.task.instruction
         var text = "TASK (from the user): \(task)\n"
-        if let sub = lock.withLock({ taskOverride }), sub != ctx.task.instruction { text = "OVERALL TASK: \(ctx.task.instruction)\nCURRENT STEP: \(sub)\n" }
+        if let sub = lock.withLock({ taskOverride }), sub != ctx.task.instruction { text = "OVERALL TASK: \(ctx.task.instruction)\nCURRENT STEP: \(StateRenderer.untrusted(sub))\n" }
         for c in input.corrections { text += "USER CORRECTION (authoritative, overrides earlier plan): \(c)\n" }
         text += "\nActions so far:\n\(StateRenderer.history(input.history))\n"
         if !input.outcomes.isEmpty {
-            text += "Last batch results: " + input.outcomes.map { "\($0.kindName)=\(describe($0.status))" }.joined(separator: ", ") + "\n"
+            text += StateRenderer.untrusted("Last batch results: " + input.outcomes.map { "\($0.kindName)=\(describe($0.status))" }.joined(separator: ", ")) + "\n"
         }
-        for n in input.notes { text += "NOTE: \(n)\n" }
+        for n in input.notes { text += "NOTE: \(StateRenderer.untrusted(n))\n" }
         text += "\nCurrent screen:\n" + StateRenderer.render(input.state, includeFrames: mode == .visual, space: sp)
         if mode == .visual, let sp { text += "\nThe screenshot is \(Int(sp.imageSize.width))x\(Int(sp.imageSize.height)) pixels; x,y are screenshot pixels." }
 
-        let req = StructuredRequest(system: Prompts.structuredSystem(visual: mode == .visual, assist: assist),
+        let useCompact = compact && !assist && lock.withLock { taskOverride == nil }
+        let req = useCompact ? CompactActions.request(task: task, input: input) : StructuredRequest(system: Prompts.structuredSystem(visual: mode == .visual, assist: assist),
                                     messages: [ChatMessage(role: .user, text: text, images: images)],
                                     schemaName: "agent_step", schema: Prompts.actionSchema, maxTokens: 1500)
+        let requestEvent = AgentEventKind.modelRequest(provider: model.descriptor.provider, model: model.descriptor.model,
+                                                      images: images.count, inputChars: req.messages.first?.text.count ?? 0)
+        await ctx.events(requestEvent)
         var resp: StructuredResponse
         do {
             resp = try await model.generate(req)
-        } catch ProviderError.invalidResponse(let m) {
+        } catch ProviderError.invalidResponse {
+            await ctx.events(.invalidModelReply)
+            try Task.checkCancellation()
             // One repair attempt with the parse error fed back.
             var r2 = req
-            r2.messages.append(ChatMessage(role: .user, text: "Your previous reply was invalid (\(m.prefix(120))). Reply with valid JSON only."))
-            resp = try await model.generate(r2)
+            r2.messages.append(ChatMessage(role: .user, text: "Your previous reply was invalid. Reply with valid JSON only."))
+            await ctx.events(requestEvent)
+            do { resp = try await model.generate(r2) }
+            catch ProviderError.invalidResponse(let error) {
+                await ctx.events(.invalidModelReply)
+                throw ProviderError.invalidResponse(error)
+            }
         }
-        ctx.modelCall(ModelCallRecord(provider: model.descriptor.provider, model: model.descriptor.model, usage: resp.usage,
+        await ctx.modelCall(ModelCallRecord(provider: model.descriptor.provider, model: model.descriptor.model, usage: resp.usage,
                                       latency: resp.latency, route: route))
+        if useCompact {
+            return CompactActions.translate(resp.value, state: input.state,
+                                            source: .model(provider: model.descriptor.provider, model: model.descriptor.model))
+        }
         return Self.translate(resp.value, state: input.state, space: sp, source: .model(provider: model.descriptor.provider, model: model.descriptor.model))
     }
 
@@ -292,6 +309,7 @@ public final class ComputerUseStrategy: AgentStrategy, @unchecked Sendable {
     private var lastPoint: CGPoint?
     private var pendingSafety: [String] = []
     private var safetyApproved = false
+    private var previousFrame: Data?
     private var started = false
     private let lock = NSLock()
 
@@ -319,9 +337,10 @@ public final class ComputerUseStrategy: AgentStrategy, @unchecked Sendable {
         let turn: ComputerTurn
         if !lock.withLock({ started }) {
             let img = try await shot(ctx)
-            lock.withLock { started = true }
+            lock.withLock { started = true; previousFrame = img.data }
+            await ctx.events(.modelRequest(provider: model.descriptor.provider, model: model.descriptor.model, images: 1, inputChars: ctx.task.instruction.count))
             turn = try await session.start(task: ctx.task.instruction, screenshot: img,
-                                           context: "Frontmost app: \(input.state.frontmostApp?.name ?? "unknown"). " + input.notes.joined(separator: " "))
+                                           context: StateRenderer.untrusted("Frontmost app: \(input.state.frontmostApp?.name ?? "unknown"). " + input.notes.joined(separator: " ")))
         } else {
             var results: [ComputerCallResult] = []
             let (errs, shots, cursors) = lock.withLock { (pendingErrors, screenshotCalls, cursorCalls) }
@@ -350,12 +369,26 @@ public final class ComputerUseStrategy: AgentStrategy, @unchecked Sendable {
             }
             if options.autoAttachFrame, executedSomething, !results.contains(where: { $0.image != nil }),
                let i = results.lastIndex(where: { if case .ok = $0.status { return true }; return false }) {
-                results[i].image = try await shot(ctx)
+                let image = try await shot(ctx)
+                // Stateless visual requests and providers requiring a screenshot always get one.
+                if model.descriptor.provider == "anthropic", lock.withLock({ previousFrame == image.data }) {
+                    await ctx.events(.frameSkipped)
+                    results[i].text = (results[i].text ?? "") + " Screen unchanged."
+                } else {
+                    results[i].image = image
+                }
             }
+            if let frame = results.compactMap(\.image).last { lock.withLock { previousFrame = frame.data } }
+            for i in results.indices {
+                if let text = results[i].text { results[i].text = StateRenderer.untrusted(text) }
+                if case .error(let text) = results[i].status { results[i].status = .error(StateRenderer.untrusted(text)) }
+            }
+            await ctx.events(.modelRequest(provider: model.descriptor.provider, model: model.descriptor.model,
+                                     images: results.compactMap(\.image).count, inputChars: results.compactMap(\.text).joined().count))
             let acks = lock.withLock { safetyApproved ? pendingSafety : [] }
             turn = try await session.next(results: results, corrections: input.corrections, acknowledgedSafetyChecks: acks)
         }
-        ctx.modelCall(ModelCallRecord(provider: model.descriptor.provider, model: model.descriptor.model, usage: turn.usage,
+        await ctx.modelCall(ModelCallRecord(provider: model.descriptor.provider, model: model.descriptor.model, usage: turn.usage,
                                       latency: turn.latency, route: .visualRemote))
         if turn.finished { return .done(summary: turn.text.isEmpty ? "done" : String(turn.text.suffix(300))) }
 

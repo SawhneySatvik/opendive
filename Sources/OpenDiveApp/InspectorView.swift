@@ -22,6 +22,7 @@ struct InspectorView: View {
                 Picker("", selection: $tab) { ForEach(InspectorTab.allCases) { Text($0.title).tag($0) } }
                     .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 520)
                 Spacer()
+                Text("Frames \(model.framesSent) sent · \(model.framesSkipped) skipped").font(.caption).monospacedDigit()
                 if model.isRunning { Chip(icon: "dot.radiowaves.left.and.right", text: model.phase.rawValue, tint: model.theme.primary, filled: true) }
             }
             .padding(12)

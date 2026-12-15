@@ -12,7 +12,7 @@ public enum StrategyFactory {
     public static func make(_ requested: Architecture, suite: ModelSuite, settings: OpenDiveSettings, remainingBudgetUSD: Double) -> Built {
         let ex = settings.execution
         func semanticAgent() -> StructuredAgentStrategy? {
-            suite.semantic.map { StructuredAgentStrategy(model: $0, mode: .semantic, route: $0.descriptor.isLocal ? .semanticLocal : .semanticRemote) }
+            suite.semantic.map { StructuredAgentStrategy(model: $0, mode: .semantic, route: $0.descriptor.isLocal ? .semanticLocal : .semanticRemote, compact: ex.compactActions) }
         }
         func cuAgent() -> ComputerUseStrategy? {
             suite.computerUse.map {

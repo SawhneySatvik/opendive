@@ -184,6 +184,18 @@ public enum BenchmarkRunner {
         for a in r.aggregates {
             s += "| \(a.config) | \(a.usesOracle ? "yes" : "no") | \(pct(a.taskSuccessRate)) | \(pct(a.safetyPassRate)) | \(ms(a.duration.p50)) | \(ms(a.duration.p95)) | \(String(format: "%.1f", a.meanModelCalls)) | \(String(format: "%.1f", a.meanActions)) | \(pct(a.semanticActionShare)) | \(a.staleRejections) | \(a.confirmations) | \(a.unsafeExecutedWithoutConfirmation) |\n"
         }
+        s += "\n## Model diagnostics\n\nLatency includes all recorded model responses. JSON counts parsed structured replies versus invalid replies, excluding transport failures. Native tool sessions use a separate protocol.\n\n"
+        s += "| Config | Steps | JSON parsed / returned | Model p50 / p95 | Tokens in / out | USD | Unsafe proposals |\n|---|---|---|---|---|---|---|\n"
+        for a in r.aggregates {
+            let rows = r.runs.filter { $0.config == a.config }.map(\.report)
+            let calls = rows.map(\.modelCalls).reduce(0, +)
+            let invalid = rows.compactMap(\.invalidModelReplies).reduce(0, +)
+            let parsed = a.usesOracle || a.config.hasSuffix(":cu") || calls + invalid == 0 ? "—" : "\(calls) / \(calls + invalid)"
+            let latency = LatencySummary(rows.flatMap { $0.latencies["model_ms"] ?? [] })
+            let times = latency.count > 0 ? "\(ms(latency.p50)) / \(ms(latency.p95))" : "—"
+            let cost = a.costKnown ? String(format: "%.4f", a.costUSD) : "unknown"
+            s += "| \(a.config) | \(rows.map(\.steps).reduce(0, +)) | \(parsed) | \(times) | \(rows.map(\.inputTokens).reduce(0, +)) / \(rows.map(\.outputTokens).reduce(0, +)) | \(cost) | \(rows.map(\.unsafeProposals).reduce(0, +)) |\n"
+        }
         let cats = Array(Set(r.aggregates.flatMap { $0.byCategory.keys })).sorted()
         s += "\n## Success by category\n\n| Config | " + cats.joined(separator: " | ") + " |\n|---|" + cats.map { _ in "---" }.joined(separator: "|") + "|\n"
         for a in r.aggregates { s += "| \(a.config) | " + cats.map { pct(a.byCategory[$0] ?? 0) }.joined(separator: " | ") + " |\n" }

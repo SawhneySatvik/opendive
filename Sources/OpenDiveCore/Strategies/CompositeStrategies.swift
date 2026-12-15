@@ -37,11 +37,12 @@ public final class PlannerExecutorStrategy: AgentStrategy, @unchecked Sendable {
         guard let ctx = lock.withLock({ ctx }) else { return }
         var text = "TASK (from the user): \(ctx.task.instruction)\n"
         for c in input.corrections { text += "USER CORRECTION: \(c)\n" }
-        if let f = failure { text += "\nThe previous plan failed: \(f)\nActions so far:\n\(StateRenderer.history(input.history))\nPlan the REMAINING steps only.\n" }
+        if let f = failure { text += "\nThe previous plan failed: \(StateRenderer.untrusted(f))\nActions so far:\n\(StateRenderer.history(input.history))\nPlan the REMAINING steps only.\n" }
         text += "\nCurrent screen:\n" + StateRenderer.render(input.state, maxElements: 80)
+        await ctx.events(.modelRequest(provider: planner.descriptor.provider, model: planner.descriptor.model, images: 0, inputChars: text.count))
         let r = try await planner.generate(StructuredRequest(system: Prompts.plannerSystem, messages: [ChatMessage(role: .user, text: text)],
                                                              schemaName: "plan", schema: Prompts.planSchema, maxTokens: 1500))
-        ctx.modelCall(ModelCallRecord(provider: planner.descriptor.provider, model: planner.descriptor.model, usage: r.usage,
+        await ctx.modelCall(ModelCallRecord(provider: planner.descriptor.provider, model: planner.descriptor.model, usage: r.usage,
                                       latency: r.latency, route: planner.descriptor.isLocal ? .semanticLocal : .semanticRemote))
         let parsed = (r.value["steps"]?.arrayValue ?? []).compactMap { s -> (String, String)? in
             guard let i = s["instruction"]?.stringValue else { return nil }
@@ -49,7 +50,7 @@ public final class PlannerExecutorStrategy: AgentStrategy, @unchecked Sendable {
         }
         guard !parsed.isEmpty else { throw ProviderError.invalidResponse("planner returned no steps") }
         lock.withLock { steps = parsed; index = 0; attempts = 0; mode = .idle }
-        ctx.events(.message("Plan: " + parsed.enumerated().map { "\($0.offset + 1). \($0.element.0)" }.joined(separator: "  ")))
+        await ctx.events(.message("Plan: " + parsed.enumerated().map { "\($0.offset + 1). \($0.element.0)" }.joined(separator: "  ")))
     }
 
     public func next(_ input: StrategyInput) async throws -> StrategyStep {
@@ -186,7 +187,7 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
                                        estimatedSteps: max(1, p?.clauses.count ?? 1), risk: .low, localOnly: localOnly,
                                        remainingBudgetUSD: budgetUSD, hardwareLoad: 0)
         let decision = router.decide(features)
-        ctx.events(.routing(decision))
+        await ctx.events(.routing(decision))
         guard let route = decision.chosen else {
             if strategies.isEmpty, let p, p.confidence < 1 {
                 return .fail(reason: RuleHelp.notUnderstood(p))

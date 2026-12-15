@@ -193,6 +193,29 @@ public enum IntentParser {
         if ["stop", "cancel", "halt", "abort", "never mind", "nevermind", "stop it", "stop now"].contains(lower) { return [.stop] }
         if let k = shortcutLexicon[lower], let combo = KeyCombo.parse(k) { return [.key(combo, repeatCount: 1)] }
 
+        if let m = match(c, #"^(?:(?:switch|go) to (?:the )?)?(next|previous|prev) tab$"#) {
+            let mods: [KeyModifier] = m[1].lowercased() == "next" ? [.control] : [.control, .shift]
+            return [.key(KeyCombo(key: "tab", modifiers: mods), repeatCount: 1)]
+        }
+        if let m = match(c, #"^(?:switch|go) to tab ([1-8])$"#) {
+            return [.key(KeyCombo(key: m[1], modifiers: [.command]), repeatCount: 1)]
+        }
+        if let m = match(c, #"^(?:open|launch|start) (?:the )?app(?:lication)? (.+)$"#) {
+            return [.openApp(unquote(m[1]))]
+        }
+        if let m = match(c, #"^scroll (?:to (?:the )?)?(top|bottom)$"#) {
+            return [.key(KeyCombo(key: m[1].lowercased() == "top" ? "home" : "end"), repeatCount: 1)]
+        }
+        if let m = match(c, #"^scroll (up|down) (?:a |one )?page$"#) {
+            return [.key(KeyCombo(key: m[1].lowercased() == "up" ? "pageup" : "pagedown"), repeatCount: 1)]
+        }
+        if let m = match(c, #"^search(?: for)? (.+)$"#) {
+            let (query, app) = splitAppSuffix(m[1])
+            guard !unquote(query).isEmpty, !query.lowercased().contains(" and ") else { return nil }
+            // Only fill a visible, named search control. Never submit a possibly unrelated field.
+            return (app.map { [.openApp($0)] } ?? []) + [.setField(field: "Search", value: unquote(query))]
+        }
+
         if let m = match(c, "^wait(?:\\s+for)?\\s+(\\d+(?:\\.\\d+)?)\\s*(?:s|sec|secs|seconds?)?$") { return [.wait(Double(m[1]) ?? 1)] }
         if let m = match(c, "^scroll\\s+(up|down|left|right)(?:\\s+(\\d+)(?:\\s+times)?)?(?:\\s+(?:in|on)\\s+(?:the\\s+)?(.+))?$") {
             return [.scroll(direction: m[1].lowercased(), amount: Int(m[2]) ?? 5, target: m[3].isEmpty ? nil : m[3])]
@@ -296,8 +319,9 @@ public enum DeterministicGrounder {
             return GroundingResult(actions: [ProposedAction(kind: .keyPress(combo, repeatCount: n), rationale: "key \(combo)", source: src)],
                                    confidence: 1, note: "key")
         case .openApp(let name):
+            let candidates = knownApps.filter { $0.lowercased().hasPrefix(name.lowercased()) && name.count >= 3 }
             if let app = knownApps.first(where: { $0.caseInsensitiveCompare(name) == .orderedSame })
-                ?? knownApps.first(where: { $0.lowercased().hasPrefix(name.lowercased()) && name.count >= 3 }) {
+                ?? (candidates.count == 1 ? candidates.first : nil) {
                 return GroundingResult(actions: [ProposedAction(kind: .activateApp(app), rationale: "open \(app)",
                                                                 postconditions: [.frontmostApp(app)], source: src)],
                                        confidence: 1, note: "app")
@@ -365,7 +389,10 @@ public enum DeterministicGrounder {
                                    confidence: min(conf(a), conf(b)), note: "drag")
         case .scroll(let dir, let amount, let target):
             var point = state.focusedWindow.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) }
-            if let t = target, let m = find(t), let c = m.element.center { point = c }
+            if let t = target {
+                guard let center = find(t)?.element.center else { return nil }
+                point = center
+            }
             let (dx, dy): (Int, Int) = switch dir {
             case "up": (0, -amount)
             case "left": (-amount, 0)

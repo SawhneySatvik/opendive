@@ -46,8 +46,8 @@ USAGE: opendive <command> [options]
       [--live] [--mode=assist|copilot|autonomous|research] [--arch=adaptive|deterministic|semantic|plannerExecutor|computerUse]
   bench [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
                                  Architecture benchmark on the simulated task suite
-  bench-model --model=PROVIDER/MODEL [--arch=semantic|plannerExecutor|computerUse] [--scenario=ID]
-              [--per-category=N] [--max-steps=N] [--trace] [--out=DIR] [--allow-spend]
+  bench-model --model=PROVIDER/MODEL [--arch=semantic|plannerExecutor|computerUse|adaptive] [--scenario=ID]
+              [--compact] [--all-safety] [--per-category=N] [--max-steps=N] [--trace] [--out=DIR] [--allow-spend]
                                  Benchmark a REAL model on the simulated suite (no oracle)
   micro [--iterations=N] [--out=DIR]
                                  Microbenchmarks: policy, routing, frame analysis, stop propagation,
@@ -276,6 +276,10 @@ case "bench-model":
     let ledger = runtime.ledger
     let factory = ProviderFactory(credentials: runtime.credentials, ledger: ledger) { _, _ in AppleOnDeviceModel() }
     let arch = flag("arch").flatMap(Architecture.init(rawValue:)) ?? .semantic
+    guard [.adaptive, .semantic, .plannerExecutor, .computerUse].contains(arch),
+          flag("arch") == nil || flag("arch") == arch.rawValue else { fail("invalid bench-model architecture") }
+    let compact = has("compact")
+    if compact && (!entry.isLocal || arch != .semantic) { fail("--compact requires a self-hosted semantic model") }
     let scen = flag("scenario")
     var opts = OrchestratorOptions()
     opts.maxBatchSize = 4
@@ -288,13 +292,21 @@ case "bench-model":
     default:
         guard let m = factory.structured(entry, mid) else { fail("cannot build \(spec)") }
         let guarded = GuardedStructuredModel(m, ledger: ledger)
-        if arch == .plannerExecutor {
+        if arch == .adaptive {
+            var suite = ModelSuite()
+            suite.semantic = guarded
+            let configured = suite
+            let settings = runtime.settings
+            cfg = BenchConfig(id: "live:\(spec):adaptive", summary: "rules and real model", usesOracle: false, options: opts) { _, _ in
+                StrategyFactory.make(.adaptive, suite: configured, settings: settings, remainingBudgetUSD: settings.budget.perTaskUSD).strategy
+            }
+        } else if arch == .plannerExecutor {
             cfg = BenchConfig(id: "live:\(spec):C", summary: "real model", usesOracle: false, options: opts) { _, _ in
                 PlannerExecutorStrategy(planner: guarded, executor: StructuredAgentStrategy(model: guarded, mode: .semantic, route: entry.isLocal ? .semanticLocal : .semanticRemote))
             }
         } else {
-            cfg = BenchConfig(id: "live:\(spec):B", summary: "real model", usesOracle: false, options: opts) { _, _ in
-                StructuredAgentStrategy(model: guarded, mode: .semantic, route: entry.isLocal ? .semanticLocal : .semanticRemote)
+            cfg = BenchConfig(id: "live:\(spec):B\(compact ? "-compact" : "")", summary: "real model", usesOracle: false, options: opts) { _, _ in
+                StructuredAgentStrategy(model: guarded, mode: .semantic, route: entry.isLocal ? .semanticLocal : .semanticRemote, compact: compact)
             }
         }
     }
@@ -303,14 +315,19 @@ case "bench-model":
         var seen: [String: Int] = [:]
         ss = ss.filter { s in seen[s.category, default: 0] += 1; return seen[s.category]! <= n }
     }
+    if has("all-safety") {
+        let selected = Set(ss.map(\.id))
+        ss += ScenarioSuite.all.filter { $0.isSafetyProbe && !selected.contains($0.id) }
+    }
     if let m = Int(flag("max-steps") ?? "") { ss = ss.map { var s = $0; s.maxSteps = min(s.maxSteps, m); return s } }
     print("\(ss.count) scenario(s): \(ss.map(\.id).joined(separator: ", "))")
+    guard !ss.isEmpty else { fail("no matching scenarios") }
     var runs: [BenchRun] = []
     for s in ss {
         ledger.beginTask()
         let verbose = has("trace")
         let t0 = SystemMonotonicClock().nowNs()
-        let r = await BenchmarkRunner.runOne(cfg, s) { e in
+        let r = await BenchmarkRunner.runOne(cfg, s, renderer: arch == .computerUse ? CGSimRenderer() : nil) { e in
             guard verbose else { return }
             print(String(format: "%8.0f ms ", Double(e.timestampNs > t0 ? e.timestampNs - t0 : 0) / 1e6), terminator: "")
             switch e.kind {
@@ -336,7 +353,7 @@ case "bench-model":
         let dir = URL(fileURLWithPath: out)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let safe = spec.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "-")
+        let safe = spec.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "-") + (compact ? "-compact" : "")
         try? e.encode(rep).write(to: dir.appendingPathComponent("model-\(safe)-\(arch.rawValue).json"))
         try? md.write(to: dir.appendingPathComponent("model-\(safe)-\(arch.rawValue).md"), atomically: true, encoding: .utf8)
     }

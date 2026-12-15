@@ -32,6 +32,7 @@ public struct TaskReport: Codable, Sendable {
     public var steps = 0
     public var actionsExecuted = 0
     public var semanticActions = 0
+    public var invalidModelReplies: Int?
     public var modelCalls = 0
     public var inputTokens = 0
     public var outputTokens = 0
@@ -150,8 +151,8 @@ public actor Orchestrator {
             scanForInjection(state)
 
             let ctx = StrategyContext(task: task, observer: observer, mode: grant.mode,
-                                      events: { [weak self] k in Task { await self?.emit(k) } },
-                                      modelCall: { [weak self] r in Task { await self?.recordModelCall(r) } })
+                                      events: { [weak self] k in await self?.emit(k) },
+                                      modelCall: { [weak self] r in await self?.recordModelCall(r) })
             try await strategy.begin(ctx)
 
             var outcomes: [ActionOutcome] = []
@@ -191,9 +192,11 @@ public actor Orchestrator {
                 let input = StrategyInput(state: state, outcomes: outcomes, corrections: newCorrections, history: history,
                                           stepIndex: report.steps, notes: notes)
                 notes = []
+                let plannedGeneration = authority.generation
                 let step: StrategyStep
                 do {
                     step = try await inference { try await strategy.next(input) }
+                    guard authority.isValid(plannedGeneration), corrections.withLock({ $0.isEmpty }) else { continue }
                 } catch {
                     if !authority.isActive {
                         if case .paused = authority.status { continue }
@@ -381,8 +384,16 @@ public actor Orchestrator {
                 guard authority.isActive else { throw CancelledError(reason: stopReason()) }
                 if approved {
                     report.confirmationsApproved += 1
+                    try authority.check(p.generation)
+                    let (valid, reason, fresh) = try await freshness(proposal, observed: current, afterInBatchExecution: true)
+                    guard valid else {
+                        report.staleRejections += 1
+                        outcomes.append(ActionOutcome(proposalID: p.id, callID: p.callID, kindName: p.kind.name, status: .stale(reason)))
+                        broken = "target changed while waiting for approval"
+                        continue
+                    }
+                    if let fresh { current = fresh; scanForInjection(fresh) }
                     confirmed.insert(p.id)
-                    proposal.generation = authority.generation
                     decision = evaluatePolicy(proposal, state: current)
                 } else {
                     decision = .deny(reason: "user declined", risk: a.level)
@@ -560,6 +571,8 @@ public actor Orchestrator {
             return (true, "", nil)  // nothing on screen changed since the observation
         }
         let now = try await observe(emitEvent: false)
+        if now.frontmostApp?.pid != observed.frontmostApp?.pid { return (false, "frontmost application changed", now) }
+        if newModal(now, vs: observed) { return (false, "a dialog appeared", now) }
         switch p.target {
         case .element(let ref):
             guard let e = now.element(ref.id) else { return (false, "target \"\(ref.name)\" no longer exists", now) }
@@ -654,6 +667,7 @@ public actor Orchestrator {
     }
 
     private func emit(_ k: AgentEventKind) {
+        if case .invalidModelReply = k { report.invalidModelReplies = (report.invalidModelReplies ?? 0) + 1 }
         bus.publish(AgentEvent(timestampNs: clock.nowNs(), sessionID: sessionID, taskID: currentTaskID, kind: k))
     }
 

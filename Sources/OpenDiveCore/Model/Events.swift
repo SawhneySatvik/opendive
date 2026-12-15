@@ -23,6 +23,8 @@ public enum AgentEventKind: Codable, Sendable {
     case phase(from: TaskPhase, to: TaskPhase)
     case observation(version: UInt64, elements: Int, ocrSpans: Int, coverage: Double, latencyMs: Double, sources: [String])
     case routing(RoutingDecision)
+    case frameSkipped
+    case invalidModelReply
     case modelRequest(provider: String, model: String, images: Int, inputChars: Int)
     case modelResponse(provider: String, model: String, latencyMs: Double, firstTokenMs: Double?, inputTokens: Int,
                        outputTokens: Int, cachedTokens: Int, costUSD: Double, proposals: Int, stopReason: String?)
@@ -61,6 +63,8 @@ public struct AgentEvent: Codable, Sendable {
         case .phase: return "phase"
         case .observation: return "observation"
         case .routing: return "routing"
+        case .frameSkipped: return "frame_skipped"
+        case .invalidModelReply: return "invalid_model_reply"
         case .modelRequest: return "model_request"
         case .modelResponse: return "model_response"
         case .proposal: return "proposal"

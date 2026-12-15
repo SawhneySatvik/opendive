@@ -78,6 +78,8 @@ final class AppModel {
     var modelLabel: String?
     var perceptionMs: Double?
     var lastModelMs: Double?
+    var framesSent = 0
+    var framesSkipped = 0
     var taskCost = 0.0
     var streamingMessage: String?
     var timeline: [TimedEvent] = []
@@ -288,6 +290,8 @@ final class AppModel {
         notes = []
         routeLabel = nil
         modelLabel = nil
+        framesSent = 0
+        framesSkipped = 0
         taskCost = 0
         timeline = []
         routing = []
@@ -453,7 +457,10 @@ final class AppModel {
                 routeLabel = EventText.route(r)
                 appendActivity(ActivityItem(kind: .route, icon: "arrow.triangle.branch", title: "Route: \(EventText.route(r))", detail: d.explanation, status: .neutral))
             }
+        case .frameSkipped: framesSkipped += 1
+        case .invalidModelReply: break
         case .modelRequest(let provider, let model, let images, _):
+            framesSent += images
             modelLabel = "\(provider) · \(model)"
             updateActivity(where: { $0.kind == .thinking && $0.status == .running }) { $0.status = .neutral }
             appendActivity(ActivityItem(kind: .thinking, icon: "sparkles", title: images > 0 ? "Looking at the screen…" : "Thinking…",
@@ -599,6 +606,8 @@ enum EventText {
         case .phase(let f, let t): return "\(f.rawValue) → \(t.rawValue)"
         case .observation(let v, let n, let o, let c, let l, let s): return "v\(v) · \(n) elements · \(o) OCR · coverage \(Int(c * 100))% · \(String(format: "%.1f", l)) ms · \(s.joined(separator: "+"))"
         case .routing(let d): return d.explanation
+        case .frameSkipped: return "Identical frame skipped"
+        case .invalidModelReply: return "Invalid structured response"
         case .modelRequest(let p, let m, let i, let c): return "\(p)/\(m) · \(i) image(s) · \(c) chars"
         case .modelResponse(_, let m, let l, _, let it, let ot, let ct, let cost, _, _): return "\(m) · \(Int(l)) ms · in \(it) (cached \(ct)) · out \(ot) · $\(String(format: "%.4f", cost))"
         case .proposal(let p): return ActionText.describe(p).1

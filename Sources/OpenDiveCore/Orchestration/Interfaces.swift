@@ -137,8 +137,8 @@ public struct StrategyContext: Sendable {
     public var task: TaskSpec
     public var observer: any DesktopObserver
     public var mode: InteractionMode
-    public var events: @Sendable (AgentEventKind) -> Void
-    public var modelCall: @Sendable (ModelCallRecord) -> Void
+    public var events: @Sendable (AgentEventKind) async -> Void
+    public var modelCall: @Sendable (ModelCallRecord) async -> Void
 }
 
 /// An intelligence architecture (A–E). Strategies propose; the orchestrator validates, executes,
