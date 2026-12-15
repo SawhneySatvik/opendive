@@ -48,27 +48,37 @@ public final class CancellationAuthority: Sendable {
     /// resuming requires re-observation.
     @discardableResult
     public func pause(reason: String) -> UInt64 {
-        let current = status
-        if case .stopped = current { return generation }
-        return transition(to: .paused(reason: reason))
+        transition(to: .paused(reason: reason), onlyIf: {
+            if case .stopped = $0 { return false }
+            return true
+        }) ?? generation
     }
 
-    /// Resumes a paused session (explicit user action). A stopped session cannot be resumed.
+    /// A concurrent stop must win even if the UI already started a resume.
     @discardableResult
     public func resume() -> UInt64? {
-        guard case .paused = status else { return nil }
-        return transition(to: .active)
+        transition(to: .active, onlyIf: {
+            if case .paused = $0 { return true }
+            return false
+        })
     }
 
     private func transition(to s: AuthorityState) -> UInt64 {
+        transition(to: s, onlyIf: { _ in true })!
+    }
+
+    private func transition(to s: AuthorityState, onlyIf allowed: (AuthorityState) -> Bool) -> UInt64? {
         let now = clock.nowNs()
-        let (gen, handlers): (UInt64, [@Sendable (AuthorityState, UInt64) -> Void]) = state.withLock { st in
+        typealias Handler = @Sendable (AuthorityState, UInt64) -> Void
+        let result: (UInt64, [Handler])? = state.withLock { st in
+            guard allowed(st.status) else { return nil }
             st.generation &+= 1
             st.status = s
             if case .stopped = s { st.lastStopNs = now }
             if case .paused = s { st.lastStopNs = now }
             return (st.generation, Array(st.handlers.values))
         }
+        guard let (gen, handlers) = result else { return nil }
         for h in handlers { h(s, gen) }
         return gen
     }

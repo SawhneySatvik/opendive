@@ -4,6 +4,15 @@ import Foundation
 
 @Suite("Settings, registry & spending")
 struct ConfigurationTests {
+    @Test func neverSaveCredentialsInEndpointFields() {
+        var s = OpenDiveSettings()
+        s.providers[0].baseURL = "https://user:pass@example.com"
+        #expect(throws: PlatformError.self) { try s.encoded() }
+        s.providers[0].baseURL = "https://example.com"
+        s.providers[0].trustedServerURL = "https://example.com/v1?api_key=test"
+        #expect(throws: PlatformError.self) { try s.encoded() }
+    }
+
     @Test func safeDefaultsAndLANTrust() throws {
         var s = try OpenDiveSettings.decode(Data("{}".utf8))
         #expect(!s.voice.speakReplies && !s.privacy.keepHistory && !s.safety.previewForms && !s.execution.compactActions)

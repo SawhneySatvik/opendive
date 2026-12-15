@@ -105,6 +105,31 @@ struct CancellationTests {
         #expect(g2 != nil && a.isActive)
     }
 
+    @Test func stopDuringPauseOrResumeIsTerminal() {
+        final class InterleavingClock: MonotonicClock {
+            let hook = Mutex<(@Sendable () -> Void)?>(nil)
+            func nowNs() -> UInt64 {
+                let callback = hook.withLock { value in
+                    defer { value = nil }
+                    return value
+                }
+                callback?()
+                return 1
+            }
+        }
+        let clock = InterleavingClock()
+        let authority = CancellationAuthority(clock: clock)
+        authority.grant()
+        clock.hook.withLock { $0 = { authority.stop(reason: "esc") } }
+        authority.pause(reason: "input")
+        #expect(authority.status == .stopped(reason: "esc"))
+        authority.grant()
+        authority.pause(reason: "input")
+        clock.hook.withLock { $0 = { authority.stop(reason: "esc") } }
+        #expect(authority.resume() == nil)
+        #expect(authority.status == .stopped(reason: "esc"))
+    }
+
     @Test func handlersFireSynchronously() {
         let a = CancellationAuthority()
         let fired = Mutex(false)

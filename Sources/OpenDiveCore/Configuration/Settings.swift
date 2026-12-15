@@ -276,6 +276,14 @@ public struct OpenDiveSettings: Codable, Sendable, Hashable {
     }
 
     public func encoded() throws -> Data {
+        for p in providers where p.kind != .appleOnDevice {
+            for value in [p.baseURL, p.trustedServerURL].compactMap({ $0 }) where !value.isEmpty {
+                guard let u = URLComponents(string: value), u.user == nil, u.password == nil,
+                      u.query == nil, u.fragment == nil else {
+                    throw PlatformError("Remove credentials and query parameters from the provider URL before saving.")
+                }
+            }
+        }
         let e = JSONEncoder()
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try e.encode(self)
