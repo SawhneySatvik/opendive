@@ -84,6 +84,10 @@ The model benchmark requires that model on your local server. ORACLE runs use kn
 
 For MCP, start the CLI with `mcp --enable`. The stdio tools `run_task`, `observe` and `stop` use a fresh practice desktop and deny requests for confirmation. No live input or network listener is exposed.
 
+## Deploy the website
+
+Import this repository in Vercel and leave the root directory at the repository root. [vercel.json](vercel.json) rebuilds the ten pages, checks local links and assets, and publishes the static files in `dist/`. The website needs no model keys or other environment variables.
+
 ## Contribute
 
 Run `swift build`, `swift test`, `python3 scripts/test-mcp.py` and `python3 scripts/check-site.py`. Edit fragments in `site/src/` and regenerate with `python3 scripts/build-site.py`. Open `site/index.html` locally. Use `scripts/export-demo.sh` with FFmpeg to regenerate the native demo. Use invented examples in bug reports. For sensitive issues, contact the [maintainer](https://github.com/SawhneySatvik) privately before posting details.
