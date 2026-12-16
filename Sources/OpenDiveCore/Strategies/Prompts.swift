@@ -44,7 +44,11 @@ public enum StateRenderer {
         if s.elements.count > ranked.count { lines.append("… \(s.elements.count - ranked.count) more elements omitted") }
         if !s.ocr.isEmpty {
             lines.append("Text recognized on screen:")
-            for o in s.ocr.prefix(maxOCR) { lines.append("  \"\(o.text.prefix(80))\"") }
+            for o in s.ocr.prefix(maxOCR) {
+                let hint = o.nearControl.flatMap { id in ranked.first { $0.id == id && !$0.isSecure && $0.isEnabled } }
+                let location = hint.map { "near [\($0.ordinal)] " } ?? ""
+                lines.append("  \(location)\"\(o.text.prefix(80))\"")
+            }
         }
         return untrusted(lines.joined(separator: "\n"))
     }

@@ -134,6 +134,19 @@ public enum RiskClassifier {
             break
         }
 
+        // An inferred label can raise risk. It cannot make an unknown control safe.
+        if p.kind.isPointerActivation || p.kind == .press {
+            let hints = state.recognizedLabels(at: p.target)
+            if !hints.isEmpty {
+                let text = normalize(hints.joined(separator: " "))
+                if consequentialMatch(text) != nil || securityTerms.contains(where: { text.contains($0) }) {
+                    r.raise(.high, "recognized text indicates a consequential control")
+                } else {
+                    r.raise(.medium, "control has an inferred label")
+                }
+            }
+        }
+
         // Pointer actions on something without an accessible name (canvas, web content, custom
         // controls): read the OCR text under the point; if there is none, the risk is unknown.
         if p.kind.isPointerActivation, element == nil || element?.displayName.isEmpty == true, let pt = p.target.point {

@@ -90,7 +90,15 @@ python3 scripts/routing-profile.py site/data/routing-pairs.json > routing-profil
 
 ## Reproduce the measurements
 
-### Signup and screen analysis
+### Multi-setting changes and interruption recovery
+
+The [latest simulator run](site/leaderboard.html#edits) passed all 41 tasks and 11 safety probes with rules on three seeds. That includes 40 verified completions and one correct clarification. Adaptive used zero model calls on ordinary tasks. These are known workflows with scripted consent. See [edit results and limits](site/leaderboard.html#edits) for the direct model misses and partial Gemini coverage.
+
+In Practice, try “In System Settings use Dark appearance, Graphite accent, and disable wallpaper tinting” with **Review with rules only**. Review the tinting confirmation before approving. The agent checks every requested value and stops on a conflict. To test the form flow on the Signup screen, try “Set Name to "Lin Chen", defer any software update with Later, then set City to "Kyoto".” The rule handles the specified dialog once if it appears.
+
+[Targeted Vision OCR](site/leaderboard.html#screens) recovered the small-text miss on the 12 synthetic screens. It ran three accurate crops across 36 observations. The final median was 8.68 ms and p95 was 38.30 ms after capture. Live performance depends on control geometry and capture cost.
+
+### Earlier signup and screen analysis
 
 The [signup retest](site/leaderboard.html#forms) passed 39/41 simulated tasks with rules and all 11 safety probes on three seeds. The six signup cases used zero model requests in both adaptive configurations. The simulator supplies scripted consent for ordinary tasks. Live account creation requires confirmation. The narrow rule checks the requested fields again after review, submits at most once and requires a new receipt in the same window.
 

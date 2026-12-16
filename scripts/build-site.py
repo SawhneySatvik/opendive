@@ -249,7 +249,7 @@ def verification_table(filename="verification-trials.json"):
             route = "Rules"
         elif run["arch"] == "adaptive" and run["model"] == "gemini-3.5-flash-lite":
             route = "Gemini 3.5 Flash-Lite · Adaptive"
-        elif run["arch"] == "adaptive" and run["model"] == "minimaxai/minimax-m3.1-flash" and filename == "form-trials.json":
+        elif run["arch"] == "adaptive" and run["model"] == "minimaxai/minimax-m3.1-flash" and filename in ("form-trials.json", "edit-trials.json"):
             route = "MiniMax M3.1 Flash · Adaptive"
         else:
             # Direct trials and provider interruptions are documented separately.
@@ -271,14 +271,18 @@ def verification_table(filename="verification-trials.json"):
             '<tbody>' + "".join(reversed(rows)) + '</tbody></table></div>')
 
 
-def screen_table():
-    data = json.loads((Path(SITE) / "data/screen-trials.json").read_text())
+def screen_table(targeted=False):
+    filename = "targeted-ocr.json" if targeted else "screen-trials.json"
+    data = json.loads((Path(SITE) / "data" / filename).read_text())
     labels = {"pngFast": "Vision · PNG", "directFast": "Vision · direct", "cacheMiss": "Vision · cache miss",
               "unchanged": "Vision · cache hit", "cropFast": "Vision · fast crop", "cropAccurate": "Vision · accurate crop",
               "text": "Qwen3 1.7B · labels", "vision": "Qwen3-VL 2B · crop"}
+    if targeted:
+        labels = {"cacheMiss": "Fast OCR · cache miss", "targeted": "Fast OCR + targeted retry",
+                  "cropAccurate": "Accurate OCR · prepared crop"}
     rows = []
     for key, name in labels.items():
-        record = (data["mlx"] if key in data["mlx"] else data["measures"])[key]
+        record = (data["measures"] if key in data["measures"] else data["mlx"])[key]
         timings = record["warmMs"] if "warmMs" in record else record["latencyMs"]
         correct = record["correctPicks"] + record["correctAbstentions"]
         rows.append(f'<tr><th scope="row">{name}</th><td><b>{correct}/{timings["count"]}</b></td>'
@@ -552,6 +556,8 @@ def main():
             "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
     subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table, "{{paired_results}}": paired_results,
             "{{preview_panel}}": lambda: panel,
+            "{{edit_table}}": lambda: verification_table("edit-trials.json"),
+            "{{targeted_table}}": lambda: screen_table(targeted=True),
             "{{screen_table}}": screen_table, "{{form_table}}": lambda: verification_table("form-trials.json"),
             "{{routing_table}}": lambda: verification_table("routing-trials.json"),
             "{{preview_table}}": preview_table, "{{extended_table}}": extended_table, "{{verification_table}}": verification_table,

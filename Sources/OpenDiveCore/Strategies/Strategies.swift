@@ -26,7 +26,7 @@ public final class DeterministicStrategy: AgentStrategy, @unchecked Sendable {
     }
 
     public func next(_ input: StrategyInput) async throws -> StrategyStep {
-        if let step = input.signupStep ?? input.transferStep {
+        if let step = input.editStep ?? input.signupStep ?? input.transferStep {
             if reviewed, case .act(let actions, _) = step,
                case .deterministic("signup-deferral") = actions.first?.source {
                 return .fail(reason: "An unexpected dialog interrupted the reviewed plan.")

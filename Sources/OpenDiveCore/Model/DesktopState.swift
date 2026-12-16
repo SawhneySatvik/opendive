@@ -139,6 +139,8 @@ public struct UIElementSnapshot: Codable, Sendable, Hashable, Identifiable {
 }
 
 public struct OCRSpan: Codable, Sendable, Hashable {
+    /// Untrusted spatial hint only. Never used as a source of action authority.
+    public var nearControl: ElementID?
     public var text: String
     public var frame: CGRect
     public var confidence: Double
@@ -218,6 +220,20 @@ public struct DesktopState: Codable, Sendable {
     public func element(ordinal: Int) -> UIElementSnapshot? { elements.first { $0.ordinal == ordinal } }
 
     public var focusedElement: UIElementSnapshot? { elements.first { $0.isFocused } }
+
+    /// OCR associations are only evidence for risk and revalidation.
+    /// They never resolve an action target or replace an Accessibility name.
+    func recognizedLabels(at target: ActionTarget) -> [String] {
+        guard !ocr.isEmpty else { return [] }
+        let id: ElementID?
+        switch target {
+        case .element(let ref): id = ref.id
+        case .point(let point): id = hitTest(point)?.id
+        case .none: return []
+        }
+        guard let id else { return [] }
+        return ocr.filter { $0.nearControl == id }.map(\.text)
+    }
 
     /// Topmost element whose frame contains a point (deepest wins, then later in document order).
     /// The element a click at `p` would reach: frontmost window first, then the deepest element.

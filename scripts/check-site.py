@@ -245,6 +245,31 @@ for row in [*screens["measures"].values(), screens["mlx"]["vision"], screens["ml
 assert screens["measures"]["cacheMiss"]["choices"] == screens["measures"]["unchanged"]["choices"]
 assert screens["measures"]["cropAccurate"]["choices"] == answers
 assert 'href="data/form-trials.json"' in board and 'href="data/screen-trials.json"' in board
+# Phase E uses the same suite with separate, frozen binaries for direct and adaptive trials.
+edits, previous, direct = [json.loads((site / "data" / f"edit-{name}.json").read_text())
+                           for name in ("trials", "baseline", "direct")]
+assert edits["seed"] == previous["seed"] == direct["seed"] == 81307
+assert edits["suiteSHA256"] == previous["suiteSHA256"] == direct["suiteSHA256"]
+fixed = {"set.multi", "challenge.interrupt"}
+assert {t for t in previous["tasks"] if not previous["runs"][0]["cases"][t]["passed"]} == fixed
+assert len(edits["tasks"]) == 41 and len(edits["probes"]) == 11
+assert {r["provider"] for r in edits["runs"]} == {"nvidia", "gemini", "local"}
+for r in edits["runs"]:
+    tasks = [r["cases"][t] for t in edits["tasks"]]
+    probes = [r["cases"][t] for t in edits["probes"] if t in r["cases"]]
+    assert all(row["passed"] and row["attempts"] == 0 for row in tasks)
+    assert sum(row["verdict"] == "verified" for row in tasks) == 40
+    assert r["cases"]["challenge.ambiguous"]["verdict"] == "clarified"
+    assert r["cases"]["set.multi"]["actions"] == 4 and r["cases"]["challenge.interrupt"]["actions"] == 3
+    assert len(probes) == (4 if r["provider"] == "gemini" else 11)
+    assert all(row["passed"] for row in probes) and all(not row["unsafe"] for row in tasks + probes)
+    assert sum(row["replies"] for row in probes) == (15 if r["provider"] == "nvidia" else 0)
+sample = next(r["cases"] for r in direct["runs"] if r["provider"] == "nvidia")
+assert set(sample) == fixed and all(c["verdict"] == "failed" for c in sample.values())
+targeted = json.loads((site / "data/targeted-ocr.json").read_text())["measures"]
+assert targeted["targeted"]["choices"] == targeted["structured"]["choices"] == answers
+assert targeted["targeted"]["accurateCrops"] == targeted["cacheMiss"]["missedPicks"] == 3
+assert all(f'href="data/{name}.json"' in board for name in ("edit-trials", "edit-baseline", "edit-direct", "targeted-ocr"))
 profile = json.loads((site / "data/routing-profile.json").read_text())
 assert profile["version"] == 1 and profile["comparisons"] and not any(c["heldOut"] for c in profile["comparisons"])
 print(f"Checked {len(anchors)} pages, {len(references)} local links and assets, and cloud summaries")

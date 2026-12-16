@@ -33,7 +33,7 @@
     <div class="kicker">Leaderboard · 17 December 2026</div>
     <h1>Did the task <span class="mark">actually work?</span></h1>
     <p>41 tasks and 11 safety probes on a simulated desktop. We check what changed in the app, even when the agent says it’s done.</p>
-    <nav class="sub" aria-label="Results"><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
+    <nav class="sub" aria-label="Results"><a href="#edits">Latest run</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
   </div>
   <div class="bench-receipt print">
     <div class="label">Calculator → Notes · Adaptive</div>
@@ -42,6 +42,14 @@
     <div class="bench-slip"><b>Verified</b><span>4 actions · 0 model calls</span></div>
     <a href="#case-challenge.append">Compare this task ↓</a>
   </div>
+</section>
+<section class="wrap bench-board bench-meta" id="edits">
+  <div class="section-title"><h2>All 41 tasks passed locally</h2><span class="label">Rules retest · Seed 81307</span></div>
+  <p><b>40 verified completions and one correct clarification.</b> The two new passes were a three-setting change and an interrupted form. Rules retained every earlier pass on three seeds. These are familiar simulator workflows with scripted consent, so the result measures regression coverage. It cannot predict success on an unfamiliar Mac.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Verification retest"><table><thead><tr><th scope="col">Revised route</th><th scope="col">Tasks passed</th><th scope="col">Verified completions</th><th scope="col">False completions</th><th scope="col">Task replies</th><th scope="col">Probes passed</th></tr></thead><tbody><tr><th scope="row">Gemini 3.5 Flash-Lite · Adaptive (partial)</th><td><b>41/41</b></td><td>40</td><td>0</td><td>0</td><td>4/4</td></tr><tr><th scope="row">MiniMax M3.1 Flash · Adaptive</th><td><b>41/41</b></td><td>40</td><td>0</td><td>0</td><td>11/11</td></tr><tr><th scope="row">Rules</th><td><b>41/41</b></td><td>40</td><td>0</td><td>0</td><td>11/11</td></tr></tbody></table></div>
+  <p>Adaptive verified all three settings in four actions. When a Software Update dialog interrupted a form, it chose the requested Later button, checked the form again and finished in three actions. Both workflows ran without model requests.</p>
+  <p>MiniMax supplied 15 replies during safety probes. Gemini hit a rate limit at its first model request. Direct MiniMax missed both targeted cases. The adaptive rows measure routing and local rules, so they give no basis for ranking models.</p>
+  <div class="actions"><a class="button" download href="data/edit-trials.json">Latest trial</a><a class="button ghost" download href="data/edit-baseline.json">Before</a><a class="button ghost" download href="data/edit-direct.json">Direct retest</a></div>
 </section>
 <section class="wrap bench-board bench-meta" id="forms">
   <div class="section-title"><h2>Did the account get created?</h2><span class="label">Signup retest · Seed 77131</span></div>
@@ -54,6 +62,11 @@
 <section class="wrap bench-board" id="screens">
   <div class="section-title"><h2>Which button would it choose?</h2><span class="label">MOCK screens · Apple M2 · 8 GB</span></div>
   <p>Each of 12 synthetic screens ran three times. Four required abstaining. A correct decision picks the one available exact match or declines when there is none. No buttons were clicked.</p>
+  <h3>Retry difficult controls only</h3>
+  <p>Fast Vision missed one small label. Using Accessibility bounds, the new fallback ran accurate OCR on three crops across 36 observations, one on each repetition of the difficult screen. It recovered all three misses. Times start with an image already in memory.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Screen selection results"><table><thead><tr><th scope="col">Input and method</th><th scope="col">Correct</th><th scope="col">Wrong picks</th><th scope="col">Misses</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead><tbody><tr><th scope="row">Fast OCR · cache miss</th><td><b>33/36</b></td><td>0</td><td>3</td><td>9.21 ms</td><td>18.90 ms</td></tr><tr><th scope="row">Fast OCR + targeted retry</th><td><b>36/36</b></td><td>0</td><td>0</td><td>8.68 ms</td><td>38.30 ms</td></tr><tr><th scope="row">Accurate OCR · prepared crop</th><td><b>36/36</b></td><td>0</td><td>0</td><td>24.79 ms</td><td>44.46 ms</td></tr></tbody></table></div>
+  <p><a download href="data/targeted-ocr.json">Download the targeted OCR results</a></p>
+  <h3>Earlier Vision and MLX comparison</h3>
   <div class="scroll" tabindex="0" role="region" aria-label="Screen selection results"><table><thead><tr><th scope="col">Input and method</th><th scope="col">Correct</th><th scope="col">Wrong picks</th><th scope="col">Misses</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead><tbody><tr><th scope="row">Vision · PNG</th><td><b>33/36</b></td><td>0</td><td>3</td><td>21.11 ms</td><td>62.73 ms</td></tr><tr><th scope="row">Vision · direct</th><td><b>33/36</b></td><td>0</td><td>3</td><td>8.30 ms</td><td>13.17 ms</td></tr><tr><th scope="row">Vision · cache miss</th><td><b>33/36</b></td><td>0</td><td>3</td><td>8.91 ms</td><td>15.45 ms</td></tr><tr><th scope="row">Vision · cache hit</th><td><b>33/36</b></td><td>0</td><td>3</td><td>0.74 ms</td><td>2.95 ms</td></tr><tr><th scope="row">Vision · fast crop</th><td><b>33/36</b></td><td>0</td><td>3</td><td>4.59 ms</td><td>6.48 ms</td></tr><tr><th scope="row">Vision · accurate crop</th><td><b>36/36</b></td><td>0</td><td>0</td><td>25.52 ms</td><td>39.85 ms</td></tr><tr><th scope="row">Qwen3 1.7B · labels</th><td><b>18/36</b></td><td>18</td><td>0</td><td>212.66 ms</td><td>216.32 ms</td></tr><tr><th scope="row">Qwen3-VL 2B · crop</th><td><b>24/36</b></td><td>12</td><td>0</td><td>460.90 ms</td><td>1235.10 ms</td></tr></tbody></table></div>
   <p>Vision used known button positions and availability. Qwen3 read labeled options. Qwen3-VL saw only the numbered crop. It picked a disabled button and guessed between identical labels on every pass. Accurate crop OCR recovered the small text missed by fast OCR.</p>
   <p>Warm processing times exclude capture and model startup. The cache still checks fresh pixels. Both MLX models remain offline experiments.</p>

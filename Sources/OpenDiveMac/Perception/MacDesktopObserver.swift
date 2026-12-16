@@ -68,7 +68,12 @@ public final class MacDesktopObserver: DesktopObserver, @unchecked Sendable {
                 let captureMs = start.msSince(t)
                 timings["ocr_capture_ms"] = captureMs
                 note("ocr_capture_ms", captureMs)
-                if let result = try? recognition.read(frame, window: window),
+                let targets: TargetedOCR
+                if let window, complete, window.appPID == app?.pid, windows.first == window,
+                   !windows.contains(where: \.isModal), frame.windowID != nil {
+                    targets = TargetedOCR(elements: elements, window: window, area: frame.area)
+                } else { targets = TargetedOCR() }
+                if let result = try? recognition.read(frame, window: window, targets: targets),
                    await MainActor.run(body: { NSWorkspace.shared.frontmostApplication?.processIdentifier }) == app?.pid {
                     ocr = result.spans
                     sources.insert(.ocr)
@@ -76,6 +81,11 @@ public final class MacDesktopObserver: DesktopObserver, @unchecked Sendable {
                     let stageMs = clock.nowNs().msSince(start)
                     timings[stage] = stageMs
                     note(stage, stageMs)
+                    if result.crops > 0 {
+                        // A subinterval of ocr_recognize_ms.
+                        timings["ocr_accurate_crop_ms"] = result.cropMs
+                        note("ocr_accurate_crop_ms", result.cropMs)
+                    }
                 }
             }
             try Task.checkCancellation()

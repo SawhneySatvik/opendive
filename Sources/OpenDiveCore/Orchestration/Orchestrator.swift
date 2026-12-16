@@ -89,6 +89,7 @@ public actor Orchestrator {
     private var transfer: CalculatorTransfer?
     private var search: SearchSubmission?
     private var draft: DraftSubjectTransfer?
+    private var edits: VerifiedEdits?
     private var signup: AccountSubmission?
     private var currentTaskID: UUID?
 
@@ -146,7 +147,7 @@ public actor Orchestrator {
         expectedInputApp = nil
         verificationNotes = []
         transfer = grant.mode == .assist ? nil : CalculatorTransfer(task.instruction)
-        defer { signup = nil; draft = nil; search = nil; transfer = nil; stream = nil; lastBatch = []; verificationNotes = [] }
+        defer { edits = nil; signup = nil; draft = nil; search = nil; transfer = nil; stream = nil; lastBatch = []; verificationNotes = [] }
         let implicitCriteria = grant.mode == .assist || transfer != nil || !task.successCriteria.isEmpty
             ? [] : CompletionEvidence.terminalConditions(task.instruction)
         taskStartNs = clock.nowNs()
@@ -160,6 +161,7 @@ public actor Orchestrator {
         do {
             transition(.observing)
             var state = try await observe()
+            edits = grant.mode == .assist ? nil : VerifiedEdits(task.instruction, initial: state)
             signup = grant.mode == .assist ? nil : AccountSubmission(task.instruction, initial: state)
             draft = grant.mode == .assist ? nil : DraftSubjectTransfer(task.instruction, initial: state)
             search = grant.mode == .assist ? nil : SearchSubmission(task.instruction, initial: state)
@@ -214,6 +216,16 @@ public actor Orchestrator {
                 let newCorrections = corrections.withLock { c -> [String] in defer { c.removeAll() }; return c }
                 for c in newCorrections { report.corrections += 1; emit(.userCorrection(text: c)) }
 
+                let editStep = edits?.next(state, outcomes: outcomes)
+                if let editStep {
+                    guard newCorrections.isEmpty else { return finish(.failed, "Review the corrected edits before starting again.") }
+                    if case .fail(let reason) = editStep {
+                        report.verificationFailures += 1
+                        emit(.verification(actionID: nil, result: .unsatisfied, settleMs: 0, detail: reason))
+                        return finish(.failed, reason)
+                    }
+                    notes.append("Use open_app to open apps, press for buttons and set_value for fields and popups. Follow the requested order and recheck every requested value.")
+                }
                 let signupStep = signup?.next(state)
                 if let signupStep {
                     guard newCorrections.isEmpty,
@@ -248,6 +260,7 @@ public actor Orchestrator {
                 transition(.planning)
                 let input = StrategyInput(state: state, outcomes: outcomes, corrections: newCorrections, history: history,
                                           stepIndex: report.steps, notes: notes,
+                                          editStep: editStep, editReason: edits?.explanation,
                                           signupStep: signupStep, transferStep: draftStep ?? transfer?.next(state) ?? search?.next(state, outcomes: outcomes))
                 notes = []
                 let plannedGeneration = authority.generation
@@ -281,6 +294,16 @@ public actor Orchestrator {
 
                 switch step {
                 case .done(let summary):
+                    if let edits {
+                        transition(.verifying)
+                        let valid = edits.verified(try await observe())
+                        emit(.verification(actionID: nil, result: valid ? .satisfied : .unsatisfied, settleMs: 0,
+                                           detail: "Check all requested values in the original target window"))
+                        guard valid else {
+                            report.verificationFailures += 1
+                            return finish(.failed, "Could not verify every requested change in the intended window.")
+                        }
+                    }
                     if let signup {
                         transition(.verifying)
                         let valid = signup.verified(try await observe())
@@ -533,7 +556,7 @@ public actor Orchestrator {
                 current = try await observe(emitEvent: false)
             }
             // 1. Freshness: never act on a target that changed since it was observed.
-            if (options.revalidateFreshness || draft != nil || signup != nil) && !p.kind.isReadOnly {
+            if (options.revalidateFreshness || draft != nil || signup != nil || edits != nil) && !p.kind.isReadOnly {
                 transition(.validating)
                 let tf = clock.nowNs()
                 let (ok, reason, fresh) = try await freshness(p, observed: current, afterInBatchExecution: executedAny || !prefix.isEmpty)
@@ -628,6 +651,7 @@ public actor Orchestrator {
             do {
                 let (status, image, text, semantic) = try await perform(auth, state: current)
                 if case .activateApp(let app) = p.kind { expectedInputApp = app }
+                edits?.executed(proposal, in: current)
                 signup?.executed(proposal, in: current)
                 draft?.executed(proposal, in: current)
                 transfer?.executed(p.kind)
@@ -728,6 +752,9 @@ public actor Orchestrator {
                                 currentState: state, budget: budget, confirmedActionIDs: confirmed,
                                 injectionSignals: injectionSignals, nowNs: t)
         var d = policy.evaluate(p, context: ctx)
+        if edits?.permits(p, in: state) == false {
+            d = .deny(reason: "Only the next requested edit or the specified deferral is permitted.", risk: .high)
+        }
         if signup?.permits(p, in: state) == false {
             d = .deny(reason: "Only requested fields and one submission of the verified form are allowed.", risk: .high)
         }
@@ -800,17 +827,21 @@ public actor Orchestrator {
     private func freshness(_ p: ActionProposal, observed: DesktopState, afterInBatchExecution: Bool) async throws
         -> (Bool, String, DesktopState?) {
         switch p.kind {
-        case .activateApp where draft == nil, .wait, .observe, .zoom, .annotate, .clearAnnotations: return (true, "", nil)
+        case .activateApp where draft == nil && edits == nil, .wait, .observe, .zoom, .annotate, .clearAnnotations: return (true, "", nil)
         default: break
         }
         let bounds = CoordinateConversion.desktopBounds(observed.displays)
-        if signup == nil, draft == nil, !options.forceInputObservation, !afterInBatchExecution, !bounds.isNull,
+        let observedLabels = observed.recognizedLabels(at: p.target)
+        if observedLabels.isEmpty, edits == nil, signup == nil, draft == nil, !options.forceInputObservation, !afterInBatchExecution, !bounds.isNull,
            let changed = await observer.regionChanged(bounds, sinceNs: observed.capturedAtNs), !changed {
             return (true, "", nil)  // nothing on screen changed since the observation
         }
         let now = try await observe(emitEvent: false)
         if now.frontmostApp?.pid != observed.frontmostApp?.pid { return (false, "frontmost application changed", now) }
         if newModal(now, vs: observed) { return (false, "a dialog appeared", now) }
+        if !observedLabels.isEmpty && now.recognizedLabels(at: p.target) != observedLabels {
+            return (false, "recognized control text changed or disappeared", now)
+        }
         switch p.target {
         case .element(let ref):
             guard let e = now.element(ref.id) else { return (false, "target \"\(ref.name)\" no longer exists", now) }

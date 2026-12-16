@@ -117,6 +117,9 @@ public enum IntentParser {
         }
     }
 
+    /// Preview conditional steps without turning them into speculative input events.
+    public static func verifiedEditPreview(_ text: String) -> [String]? { VerifiedEdits.preview(text) }
+
     public static func parse(_ text: String) -> ParsedInstruction {
         let cs = clauses(text)
         var steps: [IntentStep] = []

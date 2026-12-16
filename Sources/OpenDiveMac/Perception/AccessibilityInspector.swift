@@ -81,7 +81,7 @@ public final class AccessibilityInspector: @unchecked Sendable {
             let isFocused = bool(11) ?? (focusedElement.map { CFEqual($0, el) } ?? false)
             let snap = UIElementSnapshot(
                 id: id, ordinal: ordinal, role: role, subrole: subrole, title: title, label: label,
-                value: secure ? nil : str(4), help: str(5), placeholder: str(6), identifier: str(7), frame: frame,
+                value: secure ? nil : (arr[4] as? String ?? str(4)), help: str(5), placeholder: str(6), identifier: str(7), frame: frame,
                 actions: (actions as? [String]) ?? [], isEnabled: bool(10) ?? true, isFocused: isFocused,
                 isSelected: bool(12) ?? false, isSecure: secure, depth: depth, parent: parent, pid: pid, window: zIndex)
             ordinal += 1

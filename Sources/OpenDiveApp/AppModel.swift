@@ -397,14 +397,13 @@ final class AppModel {
         previewError = nil
         if previewOnce || (settings.safety.previewForms && mode != .assist) {
             voice.cancel()
-            let parsed = IntentParser.parse(instruction)
-            guard parsed.confidence == 1, !parsed.steps.contains(.stop) else {
+            guard let steps = IntentText.review(instruction) else {
                 previewError = "Cannot preview this command with rules. No actions taken."
                 input = instruction
                 return
             }
             let timeout = min(300, max(1, settings.safety.confirmationTimeoutSeconds))
-            preview = CommandPreview(instruction: instruction, steps: parsed.steps.map(IntentText.describe),
+            preview = CommandPreview(instruction: instruction, steps: steps,
                                      mode: mode, target: target, expires: Date().addingTimeInterval(timeout))
             previewTimer = Task { [weak self] in
                 do { try await Task.sleep(for: .seconds(timeout)) } catch { return }

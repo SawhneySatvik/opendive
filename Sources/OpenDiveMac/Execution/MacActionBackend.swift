@@ -37,6 +37,11 @@ public final class MacActionBackend: ActionBackend, @unchecked Sendable {
         case .setValue(let v):
             guard case .element(let ref) = p.target else { throw PlatformError("set value needs an element") }
             if ax.isSettable(ref.id), (try? ax.setValue(ref.id, v)) != nil { return BackendReport(semantic: true, detail: "") }
+            // Never synthesize Select All and type into a popup or slider when
+            // AX rejects a requested value. Focus may still belong to the app.
+            guard UIElementSnapshot.editableRoles.contains(ref.role) else {
+                throw PlatformError("This control does not support direct value changes.")
+            }
             // Fallback: focus, select all, type.
             try await click(p.target, button: .left, count: 1, modifiers: [], gate: gate, cursor: cursor)
             try await key(KeyCombo(key: "a", modifiers: [.command]), gate: gate)

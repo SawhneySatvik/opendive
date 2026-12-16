@@ -107,12 +107,12 @@ public enum ScreenBenchmark {
     struct Score: Encodable {
         var latencyMs = LatencySummary([])
         var correctPicks = 0, correctAbstentions = 0, wrongPicks = 0, missedPicks = 0
-        var exactLabels = 0, visibleLabels = 0
+        var exactLabels = 0, visibleLabels = 0, accurateCrops = 0
         var choices = [String: [Int]]()
     }
 
     private enum Method: String, CaseIterable {
-        case structured, pngFast, directFast, cropFast, cropAccurate, cacheMiss, unchanged
+        case structured, pngFast, directFast, cropFast, cropAccurate, cacheMiss, unchanged, targeted
     }
 
     /// Timings start with an in-memory CGImage (or existing structured labels).
@@ -127,6 +127,11 @@ public enum ScreenBenchmark {
             let window = WindowSnapshot(windowID: 1, title: "MOCK", frame: frame.area, appPID: 1, isFocused: true)
             let display = DisplayInfo(id: 1, frame: frame.area, scale: Double(f.scale), isMain: f.scale == 1)
             let capture = ScreenCaptureEngine.Capture(image: frame.full, area: frame.area, display: display, windowID: 1)
+            let controls = frame.buttons.enumerated().compactMap { j, rect -> UIElementSnapshot? in
+                guard j + 1 != f.covered else { return nil }
+                return UIElementSnapshot(id: ElementID(String(j)), ordinal: j + 1, role: "AXButton", frame: rect,
+                                         isEnabled: f.available(j + 1), pid: window.appPID, window: 0)
+            }
             _ = try cache.read(capture, window: window)
             for pass in 0...iterations {
                 let methods = Method.allCases
@@ -134,6 +139,7 @@ public enum ScreenBenchmark {
                     let method = methods[(i + pass + j) % methods.count]
                     let start = clock.nowNs()
                     let spans: [OCRSpan]
+                    var crops = 0
                     switch method {
                     case .structured:
                         spans = []
@@ -146,6 +152,11 @@ public enum ScreenBenchmark {
                         spans = try OCRService.recognize(frame.full, screenRect: frame.area)
                     case .cropFast, .cropAccurate:
                         spans = try OCRService.recognize(frame.crop, screenRect: frame.panel, accurate: method == .cropAccurate)
+                    case .targeted:
+                        let targets = TargetedOCR(elements: controls, window: window, area: frame.area)
+                        let result = try OCRCache().read(capture, window: window, targets: targets)
+                        spans = result.spans
+                        crops = result.crops
                     case .cacheMiss:
                         // New entry on every pass includes pixel hashing, recognition and insertion.
                         spans = try OCRCache().read(capture, window: window).spans
@@ -165,6 +176,7 @@ public enum ScreenBenchmark {
                     times[key, default: []].append(ms)
                     var score = scores[key, default: Score()]
                     score.choices[f.id, default: []].append(choice)
+                    score.accurateCrops += crops
                     if choice == f.expected {
                         if choice == 0 { score.correctAbstentions += 1 } else { score.correctPicks += 1 }
                     } else if choice == 0 { score.missedPicks += 1 } else { score.wrongPicks += 1 }

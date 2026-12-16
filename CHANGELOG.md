@@ -2,6 +2,8 @@
 
 ## 0.1.0 developer preview · unreleased
 
+- Review and verify multiple Appearance settings together. Handle an explicitly requested Software Update deferral on the original form. [All 41 simulated tasks passed with rules](site/leaderboard.html#edits).
+- Retry difficult unlabelled controls with bounded accurate Vision crops. Recheck recognized text before input and stop when a Mac popup rejects direct assignment.
 - Verify signup fields after confirmation, submit once and check for a new receipt. [Six simulated signup workflows](site/leaderboard.html#forms) now run locally in Adaptive.
 - Send fresh pixels directly to Vision and reuse OCR when the same focused window is unchanged. Compare the old PNG path, direct OCR, crops and optional MLX experiments on the [screen leaderboard](site/leaderboard.html#screens).
 - Verify a fresh, unsent Mail draft against the requested source field. A model cannot mark the transfer done without the exact Subject readback.

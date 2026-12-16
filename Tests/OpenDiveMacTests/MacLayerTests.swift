@@ -150,10 +150,10 @@ extension MacLayerTests {
             let image = try #require(context.makeImage())
             let display = DisplayInfo(id: 2, frame: rect, scale: scale, isMain: false)
             let capture = ScreenCaptureEngine.Capture(image: image, area: area ?? rect, display: display, windowID: id)
-            let result = try cache.read(capture, window: focus ?? window) { _, region in
+            let result = try cache.read(capture, window: focus ?? window, recognize: { _, region in
                 calls += 1
                 return [OCRSpan(text: "MOCK \(calls)", frame: region, confidence: 1)]
-            }
+            })
             #expect(result.spans.first?.text == "MOCK \(calls)")
             #expect(result.spans.first?.frame == area ?? rect)
             return result.hit

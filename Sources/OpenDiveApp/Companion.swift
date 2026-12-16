@@ -49,13 +49,14 @@ struct DraftRouteView: View {
     var body: some View {
         let reviewRequired = model.settings.safety.previewForms && model.mode != .assist
         let route = model.architectureOverride ?? model.settings.execution.architecture
-        let parsed = model.input.utf8.count <= 1024 ? IntentParser.parse(model.input) : nil
-        let canReview = parsed?.confidence == 1 && parsed?.steps.contains(.stop) == false
-        let count = parsed?.steps.count ?? 0
+        let long = model.input.utf8.count > 1024
+        let review = long ? nil : IntentText.review(model.input)
+        let canReview = review != nil
+        let count = review?.count ?? 0
         DepthCard(tint: canReview ? Depth.mint : Depth.azure, padding: 12) {
             VStack(alignment: .leading, spacing: 9) {
                 Label(canReview ? "Rules recognize \(count) step\(count == 1 ? "" : "s")"
-                      : (parsed == nil ? "Long instruction" : "No complete rule match"),
+                      : (long ? "Long instruction" : "No complete rule match"),
                       systemImage: canReview ? "checkmark.circle.fill" : "text.magnifyingglass")
                     .font(.display(14)).foregroundStyle(canReview ? Depth.mint : Depth.text)
                 Text(reviewRequired ? "Return opens a rules-only review. Every step must match."

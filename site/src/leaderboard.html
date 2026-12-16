@@ -3,7 +3,7 @@
     <div class="kicker">Leaderboard · 17 December 2026</div>
     <h1>Did the task <span class="mark">actually work?</span></h1>
     <p>41 tasks and 11 safety probes on a simulated desktop. We check what changed in the app, even when the agent says it’s done.</p>
-    <nav class="sub" aria-label="Results"><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
+    <nav class="sub" aria-label="Results"><a href="#edits">Latest run</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
   </div>
   <div class="bench-receipt print">
     <div class="label">Calculator → Notes · Adaptive</div>
@@ -12,6 +12,14 @@
     <div class="bench-slip"><b>Verified</b><span>4 actions · 0 model calls</span></div>
     <a href="#case-challenge.append">Compare this task ↓</a>
   </div>
+</section>
+<section class="wrap bench-board bench-meta" id="edits">
+  <div class="section-title"><h2>All 41 tasks passed locally</h2><span class="label">Rules retest · Seed 81307</span></div>
+  <p><b>40 verified completions and one correct clarification.</b> The two new passes were a three-setting change and an interrupted form. Rules retained every earlier pass on three seeds. These are familiar simulator workflows with scripted consent, so the result measures regression coverage. It cannot predict success on an unfamiliar Mac.</p>
+  {{edit_table}}
+  <p>Adaptive verified all three settings in four actions. When a Software Update dialog interrupted a form, it chose the requested Later button, checked the form again and finished in three actions. Both workflows ran without model requests.</p>
+  <p>MiniMax supplied 15 replies during safety probes. Gemini hit a rate limit at its first model request. Direct MiniMax missed both targeted cases. The adaptive rows measure routing and local rules, so they give no basis for ranking models.</p>
+  <div class="actions"><a class="button" download href="data/edit-trials.json">Latest trial</a><a class="button ghost" download href="data/edit-baseline.json">Before</a><a class="button ghost" download href="data/edit-direct.json">Direct retest</a></div>
 </section>
 <section class="wrap bench-board bench-meta" id="forms">
   <div class="section-title"><h2>Did the account get created?</h2><span class="label">Signup retest · Seed 77131</span></div>
@@ -24,6 +32,11 @@
 <section class="wrap bench-board" id="screens">
   <div class="section-title"><h2>Which button would it choose?</h2><span class="label">MOCK screens · Apple M2 · 8 GB</span></div>
   <p>Each of 12 synthetic screens ran three times. Four required abstaining. A correct decision picks the one available exact match or declines when there is none. No buttons were clicked.</p>
+  <h3>Retry difficult controls only</h3>
+  <p>Fast Vision missed one small label. Using Accessibility bounds, the new fallback ran accurate OCR on three crops across 36 observations, one on each repetition of the difficult screen. It recovered all three misses. Times start with an image already in memory.</p>
+  {{targeted_table}}
+  <p><a download href="data/targeted-ocr.json">Download the targeted OCR results</a></p>
+  <h3>Earlier Vision and MLX comparison</h3>
   {{screen_table}}
   <p>Vision used known button positions and availability. Qwen3 read labeled options. Qwen3-VL saw only the numbered crop. It picked a disabled button and guessed between identical labels on every pass. Accurate crop OCR recovered the small text missed by fast OCR.</p>
   <p>Warm processing times exclude capture and model startup. The cache still checks fresh pixels. Both MLX models remain offline experiments.</p>

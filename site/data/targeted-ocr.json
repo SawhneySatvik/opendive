@@ -1,0 +1,657 @@
+{
+  "cliSHA256": "4a298d0b84cc2a3957636f0d047aa6a466278b07832295834462603dcc6de857",
+  "device": "Apple M2, 8 GB, macOS 26.5.2",
+  "iterations": 3,
+  "measures": {
+    "cacheMiss": {
+      "accurateCrops": 0,
+      "choices": {
+        "animationA": [
+          1,
+          1,
+          1
+        ],
+        "animationB": [
+          1,
+          1,
+          1
+        ],
+        "disabled": [
+          0,
+          0,
+          0
+        ],
+        "duplicate": [
+          0,
+          0,
+          0
+        ],
+        "enabledTwin": [
+          3,
+          3,
+          3
+        ],
+        "overlay": [
+          0,
+          0,
+          0
+        ],
+        "retina": [
+          1,
+          1,
+          1
+        ],
+        "scrollAfter": [
+          2,
+          2,
+          2
+        ],
+        "scrollBefore": [
+          0,
+          0,
+          0
+        ],
+        "signup": [
+          2,
+          2,
+          2
+        ],
+        "similar": [
+          3,
+          3,
+          3
+        ],
+        "small": [
+          0,
+          0,
+          0
+        ]
+      },
+      "correctAbstentions": 12,
+      "correctPicks": 21,
+      "exactLabels": 99,
+      "latencyMs": {
+        "count": 36,
+        "max": 21.726917,
+        "mean": 11.567445666666668,
+        "min": 8.043625,
+        "p50": 9.214229,
+        "p90": 17.7377705,
+        "p95": 18.902427499999998,
+        "p99": 21.114475099999996
+      },
+      "missedPicks": 3,
+      "visibleLabels": 105,
+      "wrongPicks": 0
+    },
+    "cropAccurate": {
+      "accurateCrops": 0,
+      "choices": {
+        "animationA": [
+          1,
+          1,
+          1
+        ],
+        "animationB": [
+          1,
+          1,
+          1
+        ],
+        "disabled": [
+          0,
+          0,
+          0
+        ],
+        "duplicate": [
+          0,
+          0,
+          0
+        ],
+        "enabledTwin": [
+          3,
+          3,
+          3
+        ],
+        "overlay": [
+          0,
+          0,
+          0
+        ],
+        "retina": [
+          1,
+          1,
+          1
+        ],
+        "scrollAfter": [
+          2,
+          2,
+          2
+        ],
+        "scrollBefore": [
+          0,
+          0,
+          0
+        ],
+        "signup": [
+          2,
+          2,
+          2
+        ],
+        "similar": [
+          3,
+          3,
+          3
+        ],
+        "small": [
+          3,
+          3,
+          3
+        ]
+      },
+      "correctAbstentions": 12,
+      "correctPicks": 24,
+      "exactLabels": 105,
+      "latencyMs": {
+        "count": 36,
+        "max": 44.821417,
+        "mean": 28.310565999999998,
+        "min": 19.492,
+        "p50": 24.7927085,
+        "p90": 40.5046875,
+        "p95": 44.45859325,
+        "p99": 44.769296049999994
+      },
+      "missedPicks": 0,
+      "visibleLabels": 105,
+      "wrongPicks": 0
+    },
+    "cropFast": {
+      "accurateCrops": 0,
+      "choices": {
+        "animationA": [
+          1,
+          1,
+          1
+        ],
+        "animationB": [
+          1,
+          1,
+          1
+        ],
+        "disabled": [
+          0,
+          0,
+          0
+        ],
+        "duplicate": [
+          0,
+          0,
+          0
+        ],
+        "enabledTwin": [
+          3,
+          3,
+          3
+        ],
+        "overlay": [
+          0,
+          0,
+          0
+        ],
+        "retina": [
+          1,
+          1,
+          1
+        ],
+        "scrollAfter": [
+          2,
+          2,
+          2
+        ],
+        "scrollBefore": [
+          0,
+          0,
+          0
+        ],
+        "signup": [
+          2,
+          2,
+          2
+        ],
+        "similar": [
+          3,
+          3,
+          3
+        ],
+        "small": [
+          0,
+          0,
+          0
+        ]
+      },
+      "correctAbstentions": 12,
+      "correctPicks": 21,
+      "exactLabels": 102,
+      "latencyMs": {
+        "count": 36,
+        "max": 8.697333,
+        "mean": 5.1860786944444435,
+        "min": 4.103542,
+        "p50": 4.447625,
+        "p90": 7.2201875,
+        "p95": 7.52240575,
+        "p99": 8.325472699999999
+      },
+      "missedPicks": 3,
+      "visibleLabels": 105,
+      "wrongPicks": 0
+    },
+    "directFast": {
+      "accurateCrops": 0,
+      "choices": {
+        "animationA": [
+          1,
+          1,
+          1
+        ],
+        "animationB": [
+          1,
+          1,
+          1
+        ],
+        "disabled": [
+          0,
+          0,
+          0
+        ],
+        "duplicate": [
+          0,
+          0,
+          0
+        ],
+        "enabledTwin": [
+          3,
+          3,
+          3
+        ],
+        "overlay": [
+          0,
+          0,
+          0
+        ],
+        "retina": [
+          1,
+          1,
+          1
+        ],
+        "scrollAfter": [
+          2,
+          2,
+          2
+        ],
+        "scrollBefore": [
+          0,
+          0,
+          0
+        ],
+        "signup": [
+          2,
+          2,
+          2
+        ],
+        "similar": [
+          3,
+          3,
+          3
+        ],
+        "small": [
+          0,
+          0,
+          0
+        ]
+      },
+      "correctAbstentions": 12,
+      "correctPicks": 21,
+      "exactLabels": 99,
+      "latencyMs": {
+        "count": 36,
+        "max": 19.693667,
+        "mean": 9.49168513888889,
+        "min": 6.956916,
+        "p50": 7.9717085,
+        "p90": 14.6059165,
+        "p95": 14.85278125,
+        "p99": 18.076696049999995
+      },
+      "missedPicks": 3,
+      "visibleLabels": 105,
+      "wrongPicks": 0
+    },
+    "pngFast": {
+      "accurateCrops": 0,
+      "choices": {
+        "animationA": [
+          1,
+          1,
+          1
+        ],
+        "animationB": [
+          1,
+          1,
+          1
+        ],
+        "disabled": [
+          0,
+          0,
+          0
+        ],
+        "duplicate": [
+          0,
+          0,
+          0
+        ],
+        "enabledTwin": [
+          3,
+          3,
+          3
+        ],
+        "overlay": [
+          0,
+          0,
+          0
+        ],
+        "retina": [
+          1,
+          1,
+          1
+        ],
+        "scrollAfter": [
+          2,
+          2,
+          2
+        ],
+        "scrollBefore": [
+          0,
+          0,
+          0
+        ],
+        "signup": [
+          2,
+          2,
+          2
+        ],
+        "similar": [
+          3,
+          3,
+          3
+        ],
+        "small": [
+          0,
+          0,
+          0
+        ]
+      },
+      "correctAbstentions": 12,
+      "correctPicks": 21,
+      "exactLabels": 99,
+      "latencyMs": {
+        "count": 36,
+        "max": 79.963791,
+        "mean": 33.595994166666664,
+        "min": 20.192208,
+        "p50": 21.6778745,
+        "p90": 68.7544995,
+        "p95": 71.20684375,
+        "p99": 77.85393289999999
+      },
+      "missedPicks": 3,
+      "visibleLabels": 105,
+      "wrongPicks": 0
+    },
+    "structured": {
+      "accurateCrops": 0,
+      "choices": {
+        "animationA": [
+          1,
+          1,
+          1
+        ],
+        "animationB": [
+          1,
+          1,
+          1
+        ],
+        "disabled": [
+          0,
+          0,
+          0
+        ],
+        "duplicate": [
+          0,
+          0,
+          0
+        ],
+        "enabledTwin": [
+          3,
+          3,
+          3
+        ],
+        "overlay": [
+          0,
+          0,
+          0
+        ],
+        "retina": [
+          1,
+          1,
+          1
+        ],
+        "scrollAfter": [
+          2,
+          2,
+          2
+        ],
+        "scrollBefore": [
+          0,
+          0,
+          0
+        ],
+        "signup": [
+          2,
+          2,
+          2
+        ],
+        "similar": [
+          3,
+          3,
+          3
+        ],
+        "small": [
+          3,
+          3,
+          3
+        ]
+      },
+      "correctAbstentions": 12,
+      "correctPicks": 24,
+      "exactLabels": 105,
+      "latencyMs": {
+        "count": 36,
+        "max": 0.000292,
+        "mean": 0.0001584722222222222,
+        "min": 4.1e-05,
+        "p50": 0.000166,
+        "p90": 0.00025,
+        "p95": 0.000292,
+        "p99": 0.000292
+      },
+      "missedPicks": 0,
+      "visibleLabels": 105,
+      "wrongPicks": 0
+    },
+    "targeted": {
+      "accurateCrops": 3,
+      "choices": {
+        "animationA": [
+          1,
+          1,
+          1
+        ],
+        "animationB": [
+          1,
+          1,
+          1
+        ],
+        "disabled": [
+          0,
+          0,
+          0
+        ],
+        "duplicate": [
+          0,
+          0,
+          0
+        ],
+        "enabledTwin": [
+          3,
+          3,
+          3
+        ],
+        "overlay": [
+          0,
+          0,
+          0
+        ],
+        "retina": [
+          1,
+          1,
+          1
+        ],
+        "scrollAfter": [
+          2,
+          2,
+          2
+        ],
+        "scrollBefore": [
+          0,
+          0,
+          0
+        ],
+        "signup": [
+          2,
+          2,
+          2
+        ],
+        "similar": [
+          3,
+          3,
+          3
+        ],
+        "small": [
+          3,
+          3,
+          3
+        ]
+      },
+      "correctAbstentions": 12,
+      "correctPicks": 24,
+      "exactLabels": 105,
+      "latencyMs": {
+        "count": 36,
+        "max": 43.588667,
+        "mean": 13.708491861111108,
+        "min": 7.693708,
+        "p50": 8.67575,
+        "p90": 27.226375500000003,
+        "p95": 38.3027705,
+        "p99": 42.8683376
+      },
+      "missedPicks": 0,
+      "visibleLabels": 105,
+      "wrongPicks": 0
+    },
+    "unchanged": {
+      "accurateCrops": 0,
+      "choices": {
+        "animationA": [
+          1,
+          1,
+          1
+        ],
+        "animationB": [
+          1,
+          1,
+          1
+        ],
+        "disabled": [
+          0,
+          0,
+          0
+        ],
+        "duplicate": [
+          0,
+          0,
+          0
+        ],
+        "enabledTwin": [
+          3,
+          3,
+          3
+        ],
+        "overlay": [
+          0,
+          0,
+          0
+        ],
+        "retina": [
+          1,
+          1,
+          1
+        ],
+        "scrollAfter": [
+          2,
+          2,
+          2
+        ],
+        "scrollBefore": [
+          0,
+          0,
+          0
+        ],
+        "signup": [
+          2,
+          2,
+          2
+        ],
+        "similar": [
+          3,
+          3,
+          3
+        ],
+        "small": [
+          0,
+          0,
+          0
+        ]
+      },
+      "correctAbstentions": 12,
+      "correctPicks": 21,
+      "exactLabels": 99,
+      "latencyMs": {
+        "count": 36,
+        "max": 3.722625,
+        "mean": 1.3458621944444444,
+        "min": 0.729,
+        "p50": 0.7539165,
+        "p90": 3.0242915,
+        "p95": 3.0899065,
+        "p99": 3.5590437499999994
+      },
+      "missedPicks": 3,
+      "visibleLabels": 105,
+      "wrongPicks": 0
+    }
+  },
+  "peakRSSBytes": 207126528,
+  "source": "MOCK screens, real Vision OCR, known control geometry and enabled state"
+}

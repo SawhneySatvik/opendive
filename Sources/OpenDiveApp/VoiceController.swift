@@ -309,6 +309,13 @@ struct Waveform: View {
 }
 
 enum IntentText {
+    static func review(_ instruction: String) -> [String]? {
+        if let edits = IntentParser.verifiedEditPreview(instruction) { return edits }
+        let parsed = IntentParser.parse(instruction)
+        guard parsed.confidence == 1, !parsed.steps.contains(.stop) else { return nil }
+        return parsed.steps.map(describe)
+    }
+
     static func describe(_ s: IntentStep) -> String {
         switch s {
         case .openApp(let a): return "Open \(a)"

@@ -37,6 +37,7 @@ final class OCRCache: Sendable {
         let width, height, stride, depth: Int
         let bitmap: UInt32
         let color: String?
+        let targets: TargetedOCR
         let digest: SHA256.Digest
     }
 
@@ -45,21 +46,28 @@ final class OCRCache: Sendable {
     func clear() { last.withLock { $0 = nil } }
 
     func read(_ frame: ScreenCaptureEngine.Capture, window: WindowSnapshot?,
-              recognize: (CGImage, CGRect) throws -> [OCRSpan] = { try OCRService.recognize($0, screenRect: $1) })
-        throws -> (spans: [OCRSpan], hit: Bool) {
+              targets: TargetedOCR = TargetedOCR(),
+              recognize: (CGImage, CGRect) throws -> [OCRSpan] = { try OCRService.recognize($0, screenRect: $1) },
+              accurate: (CGImage, CGRect) throws -> [OCRSpan] = { try OCRService.recognize($0, screenRect: $1, accurate: true) })
+        throws -> (spans: [OCRSpan], hit: Bool, crops: Int, cropMs: Double) {
         let image = frame.image
         guard let window, window.isFocused, let id = frame.windowID, window.windowID == nil || window.windowID == id,
               let bytes = image.dataProvider?.data else {
             clear()
-            return (try recognize(image, frame.area), false)
+            return (try recognize(image, frame.area), false, 0, 0)
         }
         let key = Key(window: window, id: id, display: frame.display, area: frame.area,
                       width: image.width, height: image.height, stride: image.bytesPerRow, depth: image.bitsPerPixel,
                       bitmap: image.bitmapInfo.rawValue, color: image.colorSpace?.name as String?,
-                      digest: SHA256.hash(data: bytes as Data))
-        if let cached = last.withLock({ $0?.0 == key ? $0?.1 : nil }) { return (cached, true) }
-        let spans = try recognize(image, frame.area)
-        last.withLock { $0 = (key, spans) }
-        return (spans, false)
+                      targets: targets, digest: SHA256.hash(data: bytes as Data))
+        if let cached = last.withLock({ $0?.0 == key ? $0?.1 : nil }) { return (cached, true, 0, 0) }
+        let fast = try recognize(image, frame.area)
+        try Task.checkCancellation()
+        let clock = SystemMonotonicClock()
+        let start = clock.nowNs()
+        let result = try targets.refine(fast, image: image, area: frame.area, accurate: accurate)
+        let ms = clock.nowNs().msSince(start)
+        last.withLock { $0 = (key, result.spans) }
+        return (result.spans, false, result.crops, ms)
     }
 }
