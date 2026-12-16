@@ -634,7 +634,7 @@ struct AppSurface: InteractionSurface {
     func willExecute(_ p: ActionProposal, at point: CGPoint?, glideMs: Double) async {
         await MainActor.run { AppModel.shared.agentWillAct(p, point: point, glideMs: glideMs) }
         // In the sandbox the "real" action is instantaneous: let the cursor arrive first.
-        if sandboxPacing, point != nil { try? await Task.sleep(nanoseconds: UInt64((glideMs + 90) * 1_000_000)) }
+        if sandboxPacing, point != nil { try? await Task.sleep(nanoseconds: UInt64((glideMs + (CommandLine.arguments.contains("--demo") ? 850 : 90)) * 1_000_000)) }
     }
 
     func annotate(_ a: Annotation) async { await MainActor.run { AppModel.shared.addAnnotation(a) } }

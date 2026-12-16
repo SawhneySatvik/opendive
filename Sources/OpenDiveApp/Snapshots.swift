@@ -16,6 +16,10 @@ enum Snapshots {
             let m = AppModel.shared
             m.settings.onboardingComplete = true
             try? await Task.sleep(nanoseconds: 300_000_000)
+            if CommandLine.arguments.contains("--demo") {
+                await demo(m, dir: dir)
+                exit(0)
+            }
             shot(CommandBarView(), "01-command-idle", width: 680, dir: dir)
             shot(MenuBarView(), "02-menubar", width: 392, dir: dir)
             shot(MenuBarView(), "menu-light", width: 392, dir: dir, light: true)
@@ -68,6 +72,54 @@ enum Snapshots {
         }
     }
 
+    /// Export only this SwiftUI hierarchy, never pixels from the user's desktop.
+    static func demo(_ m: AppModel, dir: URL) async {
+        let command = "Open Signup, set Name to Ada Lovelace, set Email to ada@example.com and click Create Account"
+        m.target = .sandbox
+        m.mode = .copilot
+        m.architectureOverride = .deterministic
+        m.settings.safety.previewForms = false
+        m.settings.privacy.keepHistory = false
+        m.settings.voice.speakReplies = false
+        let content = VStack(spacing: 0) {
+            DemoBanner(command: command)
+            SandboxView()
+        }.environment(m).environment(\.theme, m.theme).frame(width: 960, height: 680).background(Color.black)
+        let host = NSHostingView(rootView: content)
+        host.frame = CGRect(x: 0, y: 0, width: 960, height: 680)
+        let win = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        win.appearance = NSAppearance(named: .darkAqua)
+        win.contentView = host
+        let start = Date()
+        var started = false, frame = 0, last = 0.0
+        var finish: Date?
+        var sequence = "ffconcat version 1.0\n"
+        while Date().timeIntervalSince(start) < 20 {
+            if !started && Date().timeIntervalSince(start) > 1 {
+                m.start(command)
+                started = true
+            }
+            if started && !m.isRunning && finish == nil { finish = Date() }
+            host.layoutSubtreeIfNeeded()
+            let time = Date().timeIntervalSince(start)
+            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: rep)
+                let file = String(format: "frame-%04d.jpg", frame)
+                let image = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.92])
+                try? image?.write(to: dir.appendingPathComponent(file))
+                if frame > 0 { sequence += "duration \(time - last)\n" }
+                sequence += "file '\(file)'\n"
+                last = time
+                frame += 1
+            }
+            if let finish, Date().timeIntervalSince(finish) > 2 { break }
+            try? await Task.sleep(for: .milliseconds(60))
+        }
+        guard m.summary?.outcome == .completed, frame > 4 else { print("Practice demo failed"); exit(1) }
+        try? sequence.write(to: dir.appendingPathComponent("frames.ffconcat"), atomically: true, encoding: .utf8)
+        print("Practice desktop · \(frame) frames · \(last) seconds")
+    }
+
     static func shot<V: View>(_ view: V, _ name: String, width: CGFloat, height: CGFloat? = nil, dir: URL, light: Bool = false) {
         let m = AppModel.shared
         let content = ZStack(alignment: .top) {
@@ -87,5 +139,21 @@ enum Snapshots {
         host.cacheDisplay(in: host.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(name + ".png"))
         win.contentView = nil
+    }
+}
+
+private struct DemoBanner: View {
+    @Environment(AppModel.self) private var model
+    let command: String
+    var body: some View {
+        HStack(spacing: 15) {
+            AgentOrb(active: model.isRunning, listening: false, state: model.companion).frame(width: 38, height: 38)
+            VStack(alignment: .leading, spacing: 5) {
+                Text("OpenDive   /   Practice run   /   Rules only").font(.callout.bold()).foregroundStyle(.cyan)
+                Text(command).font(.system(size: 15, weight: .medium))
+            }
+            Spacer()
+            Label(model.companion.label, systemImage: model.companion.symbol).font(.headline)
+        }.padding(20).foregroundStyle(.white)
     }
 }
