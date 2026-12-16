@@ -10,7 +10,7 @@
 <meta property="og:description" content="An open-source desktop assistant. Type or say a task. Follow the cursor and review requests before sensitive steps.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="assets/films/poster.jpg">
-<meta property="og:image:alt" content="OpenDive voice demonstration over a lake at sunset">
+<meta property="og:image:alt" content="A cursor that listens. The OpenDive pointer with a golden Lens and sound waves.">
 <link rel="icon" type="image/svg+xml" href="assets/lens.svg">
 <script>try{const t=localStorage.getItem("od-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
@@ -34,17 +34,23 @@
   <div class="side">
     <div class="kicker">Open-source desktop assistant</div>
     <p>Type a command or say it out loud. OpenDive moves its own cursor, shows what it is about to click or type, and asks for approval before sensitive steps like sending a message.</p>
-    <div class="actions"><a class="button" href="download.html">Get OpenDive</a><a class="button ghost" href="demo.html">Watch the demos</a></div>
+    <div class="actions"><a class="button" href="download.html">Get OpenDive</a><a class="button ghost" href="#film" data-play-film>Watch the film</a></div>
     <small>macOS 26+ today · Windows and Linux planned</small>
   </div>
   <div class="dots" aria-hidden="true"></div>
 </section>
-<section class="wrap film">
+<section class="wrap film" id="film">
   <figure>
-    <div class="print"><video id="film" controls muted loop playsinline data-loop preload="metadata" width="1280" height="720" poster="assets/films/voice-demo.jpg" src="assets/films/voice-short.mp4"
-      aria-label="Silent preview of a voice instruction to draft a message, the transcript and the finished draft."></video></div>
-    <figcaption><span>Workflow preview · <a href="demo.html#voice">Hear the command and spoken reply</a></span></figcaption>
+    <div class="print">
+      <video controls playsinline preload="metadata" width="1920" height="1080" poster="assets/films/poster.jpg" src="assets/films/opendive-launch.mp4"
+        aria-label="A cursor that listens. OpenDive’s animated launch film about voice commands, model choice, approvals and stopping with Escape.">
+        <track kind="captions" src="assets/films/opendive-launch.vtt" srclang="en" label="English" default>
+      </video>
+    </div>
+    <figcaption><span>A cursor that listens · 23 s · Launch film</span></figcaption>
   </figure>
+  <details class="transcript"><summary>Read the launch transcript</summary><p>What if your cursor could listen?</p><p>Tell OpenDive what you need.</p><p>It reads the screen, finds the right buttons,</p><p>and does the clicking and typing for you.</p><p>Simple commands run locally.</p><p>For the tricky stuff, you pick the model.</p><p>Before it sends an email, it asks.</p><p>Want to take over?</p><p>Tap Escape twice.
+[Two key taps]</p><p>OpenDive. Open source, and yours to run.</p></details>
 </section>
 
 <section class="wrap cursor-band">

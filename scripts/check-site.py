@@ -64,7 +64,12 @@ assert len(anchors) == 10
 demo = (site / "demo.html").read_text()
 assert demo.count('kind="captions"') == 2
 assert demo.count('<details class="transcript">') == 2
-for name, cues in (("opendive-launch", 5), ("voice-demo", 2)):
+for page in ("index", "demo"):
+    html = (site / f"{page}.html").read_text()
+    player = re.search(r'<video\b[^>]*src="assets/films/opendive-launch.mp4"[^>]*>', html)
+    assert player and "controls" in player[0] and not re.search(r"\b(muted|autoplay|loop)\b", player[0]), page
+    assert 'src="assets/films/opendive-launch.vtt"' in html and "Read the launch transcript" in html
+for name, cues in (("opendive-launch", 10), ("voice-demo", 2)):
     assert (site / f"assets/films/{name}.vtt").read_text().count("-->") == cues
 for run in json.loads((site / "data/cloud-benchmarks.json").read_text()):
     assert run["tasks"] > 0 and 0 <= run["taskSuccess"] <= 1

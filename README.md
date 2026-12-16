@@ -4,7 +4,7 @@
 
 OpenDive is open source. Bring your own API key, run a local model or start with rules. The developer preview runs on macOS 26. Windows and Linux are planned.
 
-[Install from source](#try-the-developer-preview) · [Voice demo](site/assets/films/voice-demo.mp4) · [Launch film](site/assets/films/opendive-launch.mp4) · [What leaves your device](PRIVACY.md)
+[Install from source](#try-the-developer-preview) · [Watch the launch film](https://opendive.satviksawhney.in/#film) · [Voice demo](site/assets/films/voice-demo.mp4) · [What leaves your device](PRIVACY.md)
 
 OpenDive starts on a simulated desktop. Try opening a form or drafting a message without an API key or permission to control real apps. A native Swift process reads the interface, chooses a step, checks the target and applies a safety policy before each action. Live control is experimental.
 

@@ -105,7 +105,7 @@ def page(name, body):
 <meta property="og:description" content="{html.escape(desc)}">
 <meta property="og:type" content="website">
 <meta property="og:image" content="assets/films/poster.jpg">
-<meta property="og:image:alt" content="OpenDive voice demonstration over a lake at sunset">
+<meta property="og:image:alt" content="A cursor that listens. The OpenDive pointer with a golden Lens and sound waves.">
 <link rel="icon" type="image/svg+xml" href="assets/lens.svg">
 <script>try{{const t=localStorage.getItem("od-theme");if(t)document.documentElement.dataset.theme=t}}catch(e){{}}</script>
 <link rel="stylesheet" href="style.css">
@@ -239,14 +239,17 @@ def category_table():
 
 
 def transcript(name, title):
-    # Each spoken line is a single English WebVTT cue with a speaker label.
+    # Only the multi-speaker track needs speaker labels.
     with open(os.path.join(SITE, "assets", "films", name + ".vtt"), encoding="utf-8") as stream:
         blocks = stream.read().strip().split("\n\n")[1:]
     lines = []
     for block in blocks:
         _, words = block.split("\n", 1)
-        speaker, line = words.split(" · ", 1)
-        lines.append(f"<p><b>{html.escape(speaker)}</b> “{html.escape(line)}”</p>")
+        speaker, separator, line = words.partition(" · ")
+        if separator:
+            lines.append(f"<p><b>{html.escape(speaker)}</b> “{html.escape(line)}”</p>")
+        else:
+            lines.append(f"<p>{html.escape(words)}</p>")
     return (f'<details class="transcript"><summary>{html.escape(title)}</summary>'
             + "".join(lines) + "</details>")
 
@@ -259,8 +262,11 @@ def main():
         if not os.path.isdir(args.refresh_data):
             parser.error("Expected a directory of benchmark runs")
         refresh_cloud(args.refresh_data)
+    with open(os.path.join(SITE, "src", "launch.html"), encoding="utf-8") as stream:
+        film = stream.read().strip().replace(
+            "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
     subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table,
-            "{{launch_transcript}}": lambda: transcript("opendive-launch", "Read the launch transcript"),
+            "{{launch_film}}": lambda: film,
             "{{voice_transcript}}": lambda: transcript("voice-demo", "Read the voice demo transcript"),
             "{{repo}}": lambda: REPO}
     for name in PAGES:

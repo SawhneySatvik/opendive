@@ -1,4 +1,4 @@
-// Theme and silent looping films.
+// Theme and film controls.
 const root = document.documentElement
 const themeButton = document.querySelector("#theme")
 function currentTheme() {
@@ -14,6 +14,12 @@ if (themeButton) {
     label()
   })
 }
+
+// Keep the anchor jump and native controls if playback is unavailable.
+document.querySelector("[data-play-film]")?.addEventListener("click", event => {
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  document.querySelector("#film video")?.play().catch(() => {})
+})
 
 // Native controls work without JavaScript. Never restart a manually paused movie.
 const reduce = matchMedia("(prefers-reduced-motion: reduce)")
