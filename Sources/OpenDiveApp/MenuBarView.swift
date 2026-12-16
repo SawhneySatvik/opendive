@@ -74,7 +74,7 @@ struct MenuBarView: View {
         HStack(spacing: 12) {
             Lens(state: model.companion, level: model.voice.levels.last ?? 0).frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text("OpenDive").font(.system(size: 14, weight: .semibold))
+                Text("OpenDive").font(.display(14))
                 HStack(spacing: 5) {
                     Circle().fill(model.companion.color).frame(width: 6, height: 6)
                     Text(statusLine).font(.system(size: 11.5)).foregroundStyle(Depth.text2).lineLimit(1)
@@ -544,7 +544,7 @@ struct SuggestionsCard: View {
         let items = practice ? Array(ScenarioSuite.practiceExamples.prefix(4)) : Array(model.history.prefix(4))
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text(practice ? "Try in the practice desktop" : "Recent").font(.system(size: 11.5, weight: .medium))
+                Text(practice ? "Try in the practice desktop" : "Recent").label(10)
                     .foregroundStyle(Depth.text2).padding(.leading, 4).padding(.bottom, 2)
                 ForEach(items, id: \.self) { s in SuggestionRow(text: s) { model.input = s; model.submit() } }
             }
@@ -630,7 +630,7 @@ struct OnboardingView: View {
     var welcome: some View {
         VStack(spacing: 18) {
             Lens(state: .thinking).frame(width: 92, height: 92).padding(.bottom, 4)
-            Text("Say it. Your Mac does it.").font(.system(size: 30, weight: .bold)).tracking(-0.4)
+            Text("Say it. Your Mac does it.").font(.display(28)).tracking(-0.6).multilineTextAlignment(.center)
             Text("Ask in words or out loud. OpenDive shows each step as it works, and asks before anything you can't undo.")
                 .font(.system(size: 14.5)).foregroundStyle(Depth.text2).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 470)
@@ -707,7 +707,7 @@ struct OnboardingView: View {
     var ready: some View {
         VStack(spacing: 16) {
             Lens(state: .done).frame(width: 72, height: 72)
-            Text("You're set").font(.system(size: 26, weight: .bold))
+            Text("You're set").font(.display(24)).tracking(-0.4)
             Text("Press \(HotkeyCenter.Hotkey(model.settings.hotkeys.summon)?.description ?? "⌥Space") anywhere to open the command bar. Hold \(HotkeyCenter.Hotkey(model.settings.hotkeys.pushToTalk)?.description ?? "") to talk.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             SuggestionChip(text: "Turn on Dark Mode in System Settings") {}.allowsHitTesting(false).padding(.top, 6)
@@ -723,14 +723,17 @@ struct OnboardingView: View {
     }
 }
 
-/// Calm canvas with a soft brand glow behind the onboarding content.
+/// Paper with its tooth and a printed halftone corner in the second plate behind the onboarding content.
 struct OnboardingBackdrop: View {
     @Environment(\.theme) private var theme
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         ZStack {
             Depth.canvas
-            RadialGradient(colors: [theme.primary.opacity(0.22), .clear], center: UnitPoint(x: 0.5, y: 0.12), startRadius: 0, endRadius: 360)
-            RadialGradient(colors: [theme.secondary.opacity(0.12), .clear], center: UnitPoint(x: 0.9, y: 1.0), startRadius: 0, endRadius: 320)
+            Halftone(spacing: 12, radius: 4, color: theme.secondary, fade: true).opacity(scheme == .dark ? 0.18 : 0.3)
+            Halftone(spacing: 12, radius: 3.2, color: theme.primary, fade: true).opacity(scheme == .dark ? 0.14 : 0.22)
+                .scaleEffect(x: -1, y: -1)
+            Halftone(spacing: 5, radius: 0.5, color: Depth.ink).opacity(0.06)
         }
     }
 }

@@ -58,7 +58,7 @@ struct PreviewCard: View {
                     Image(systemName: "list.number").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 24, height: 24).background(Circle().fill(Depth.azure))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Review the plan").font(.system(size: 13.5, weight: .semibold))
+                        Text("Review the plan").font(.display(14))
                         Text("\(plan.steps.count) step\(plan.steps.count == 1 ? "" : "s") · \(plan.target == .live ? "This Mac" : "Practice desktop") · \(plan.mode.title)")
                             .font(.system(size: 11.5)).foregroundStyle(Depth.text2)
                     }

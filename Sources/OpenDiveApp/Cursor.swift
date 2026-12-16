@@ -163,10 +163,10 @@ struct IntentPill: View {
         HStack(spacing: 6) {
             ZStack {
                 Circle().fill(intent.tint).frame(width: 18, height: 18)
-                Image(systemName: intent.symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(Color(light: 0xFFFFFF, dark: 0x06121A))
+                Image(systemName: intent.symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(Depth.onPlate)
                     .contentTransition(.symbolEffect(.replace))
             }
-            Text(intent.verb).font(.system(size: 12, weight: .semibold)).foregroundStyle(Depth.text)
+            Text(intent.verb).font(.system(size: 12, weight: .heavy)).foregroundStyle(Depth.text)
             if let typed = intent.typed {
                 TypedText(text: typed, startedAt: shownAt, reduceMotion: theme.reduceMotion)
             }
@@ -177,9 +177,10 @@ struct IntentPill: View {
         }
         .frame(maxWidth: 320, alignment: .leading)
         .padding(.leading, 4).padding(.trailing, 11).frame(height: 28)
-        .background(Capsule().fill(Depth.surface.opacity(0.97)))
-        .overlay(Capsule().strokeBorder(intent.tint.opacity(0.45), lineWidth: 1))
-        .shadow(color: .black.opacity(0.32), radius: 10, y: 4)
+        .background(Capsule().fill(Depth.raised))
+        .overlay(Capsule().strokeBorder(Depth.rule, lineWidth: 1.25))
+        .background(Capsule().fill(intent.tint).offset(x: 2.5, y: 2.5))
+        .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
         .fixedSize()
         .animation(theme.spring(0.32), value: intent)
         .onChange(of: intent) { _, _ in shownAt = Date() }

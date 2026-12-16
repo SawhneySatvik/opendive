@@ -240,7 +240,7 @@ enum Snapshots {
     static func shot<V: View>(_ view: V, _ name: String, width: CGFloat, height: CGFloat? = nil, dir: URL, light: Bool = false) {
         let m = AppModel.shared
         let content = ZStack(alignment: .top) {
-            LinearGradient(colors: [Color(red: 0.12, green: 0.14, blue: 0.24), Color(red: 0.22, green: 0.16, blue: 0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Color(red: 0.36, green: 0.33, blue: 0.29)
             view.environment(m).environment(\.theme, m.theme).padding(height == nil ? 24 : 0)
         }
         let host = NSHostingView(rootView: content.frame(width: width + (height == nil ? 48 : 0), height: height))

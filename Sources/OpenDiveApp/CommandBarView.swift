@@ -365,7 +365,7 @@ struct ConfirmationCard: View {
                     Image(systemName: "hand.raised.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 24, height: 24).background(Circle().fill(Depth.coral))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Allow this step?").font(.system(size: 13.5, weight: .semibold))
+                        Text("Allow this step?").font(.display(14))
                         Text(high ? "High risk: it may be hard to undo" : "Needs your OK").font(.system(size: 11.5)).foregroundStyle(Depth.text2)
                     }
                     Spacer()
@@ -418,7 +418,7 @@ struct PausedBanner: View {
             HStack(spacing: 10) {
                 Lens(state: .paused).frame(width: 22, height: 22)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("You have control").font(.system(size: 13, weight: .semibold))
+                    Text("You have control").font(.display(13))
                     Text("\(reason). OpenDive never resumes on its own.").font(.system(size: 11.5)).foregroundStyle(Depth.text2)
                 }
                 Spacer()
@@ -441,12 +441,12 @@ struct SummaryCard: View {
         }
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color(light: 0xFFFFFF, dark: 0x06121A))
+                Image(systemName: symbol).font(.system(size: 9.5, weight: .bold)).foregroundStyle(Depth.onPlate)
                     .frame(width: 20, height: 20).background(Circle().fill(color))
-                Text("\(title) in \(Format.duration(summary.durationMs))").font(.system(size: 13, weight: .semibold))
+                Text("\(title) in \(Format.duration(summary.durationMs))").font(.display(13))
                 Text("·").foregroundStyle(Depth.text3)
                 Text("\(summary.actions) step\(summary.actions == 1 ? "" : "s") · \(summary.modelCalls == 0 ? "no model calls" : "\(summary.modelCalls) model call\(summary.modelCalls == 1 ? "" : "s")") · \(Format.cost(summary.costUSD, known: summary.costKnown))")
-                    .font(.system(size: 12).monospacedDigit()).foregroundStyle(Depth.text2)
+                    .font(.data(11)).foregroundStyle(Depth.text2)
                 Spacer()
                 Chip(icon: "point.3.connected.trianglepath.dotted", text: summary.architecture.title, tint: Depth.text2)
             }
@@ -470,7 +470,7 @@ struct IdleSuggestions: View {
             let practice = model.target == .sandbox
             let items = practice ? ScenarioSuite.practiceExamples : Array(model.history.prefix(5))
             if !items.isEmpty {
-                Text(practice ? "Try in the practice desktop" : "Recent").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Depth.text2)
+                Text(practice ? "Try in the practice desktop" : "Recent").label(10)
                 FlowLayout(spacing: 6) {
                     ForEach(items, id: \.self) { s in SuggestionChip(text: s) { model.input = s; model.submit() } }
                 }

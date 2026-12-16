@@ -43,7 +43,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
                     Image(systemName: pane.icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(model.theme.primary)
-                    Text(pane.title).font(.system(size: 17, weight: .semibold))
+                    Text(pane.title).font(.display(17)).tracking(-0.3)
                     Spacer()
                 }
                 .padding(.horizontal, 24).frame(height: 52)
@@ -77,7 +77,7 @@ struct SettingsView: View {
             HStack(spacing: 9) {
                 Lens(state: .idle).frame(width: 22, height: 22)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("OpenDive").font(.system(size: 13.5, weight: .semibold))
+                    Text("OpenDive").font(.display(13.5))
                     Text("Settings").font(.system(size: 11)).foregroundStyle(Depth.text2)
                 }
             }
@@ -587,7 +587,7 @@ struct AboutPane: View {
     var body: some View {
         VStack(spacing: 14) {
             AgentOrb(active: true, listening: false).frame(width: 64, height: 64).environment(\.theme, model.theme)
-            Text("OpenDive").font(.system(size: 26, weight: .semibold, design: .rounded))
+            Text("OpenDive").font(.display(28)).tracking(-0.6)
             Text("Experimental, model-agnostic computer interaction for macOS.\nResearch software — not affiliated with any model provider.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             Text("Settings: ~/Library/Application Support/OpenDive · Keys: login Keychain").font(.system(size: 11)).foregroundStyle(.tertiary)

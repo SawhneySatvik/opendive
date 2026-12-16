@@ -29,13 +29,14 @@ extension CompanionState {
     }
 }
 
-/// The companion: a glass bead inside a ring.
+/// The companion: two riso plates, a ring and an overprinted core.
 /// One drawing at every size; state changes colour, glyph and motion.
 struct Lens: View {
     var state: CompanionState
     /// 0…1 voice level, used while listening.
     var level: Double = 0
     @Environment(\.theme) private var theme
+    @Environment(\.colorScheme) private var scheme
     @State private var shake = false
 
     var body: some View {
@@ -87,7 +88,7 @@ struct Lens: View {
             if state == .thinking && !theme.reduceMotion {
                 Circle().inset(by: s * 0.04)
                     .trim(from: 0, to: 0.28)
-                    .stroke(AngularGradient(colors: [.clear, Color.white.opacity(0.95)], center: .center, startAngle: .degrees(0), endAngle: .degrees(100)),
+                    .stroke(AngularGradient(colors: [.clear, Depth.ink.opacity(0.9)], center: .center, startAngle: .degrees(0), endAngle: .degrees(100)),
                             style: StrokeStyle(lineWidth: max(1.4, s * 0.07), lineCap: .round))
                     .rotationEffect(.degrees(time * 240))
             }
@@ -95,22 +96,22 @@ struct Lens: View {
     }
 
     private func core(_ s: CGFloat) -> some View {
-        // Explicit frames, not `inset(by:)`: offscreen renders mis-place inset gradient circles.
-        let colors = (state == .idle || state == .thinking) ? theme.gradientColors : [state.color, state.color.opacity(0.75)]
-        let d = s * 0.6
+        // Two flat plates, printed slightly out of register: the second plate peeks out below-right and
+        // overprints the first (the top plate prints over it). No glow, no specular highlight.
+        // Explicit frames, not `inset(by:)`: offscreen renders mis-place inset circles.
+        let plates = (state == .idle || state == .thinking) ? [theme.secondary, theme.primary] : [state.color, state.color]
+        let d = s * 0.56, off = s * 0.035
         return ZStack {
-            Circle().fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-            Circle().fill(RadialGradient(colors: [Color.white.opacity(0.7), Color.white.opacity(0)], center: UnitPoint(x: 0.32, y: 0.28),
-                                         startRadius: 0, endRadius: d * 0.55))
+            Circle().fill(plates[1]).frame(width: d, height: d).offset(x: off, y: off).opacity(state == .idle || state == .thinking ? 0.9 : 0)
+            Circle().fill(plates[0]).frame(width: d, height: d)
         }
-        .frame(width: d, height: d)
-        .shadow(color: state.color.opacity(state == .idle ? 0.25 : 0.55), radius: s * 0.1)
-        .opacity(state == .idle ? 0.88 : 1)
+        .frame(width: d + off, height: d + off)
+        .opacity(state == .idle ? 0.92 : 1)
     }
 
     @ViewBuilder private func glyph(_ s: CGFloat) -> some View {
         let w = max(1.4, s * 0.075)
-        let ink = Color(light: 0xFFFFFF, dark: 0x06121A)
+        let ink = Depth.onPlate
         switch state {
         case .done: LensGlyph.Check().trim(from: 0, to: 1).stroke(ink, style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
         case .paused: LensGlyph.Bars().fill(ink)

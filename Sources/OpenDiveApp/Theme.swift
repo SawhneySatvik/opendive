@@ -1,8 +1,9 @@
 import SwiftUI
 import OpenDiveCore
 
-/// "Depth" design language. Neutral layered surfaces, one brand gradient,
-/// colour reserved for state. Surfaces are drawn with our own fills (no backdrop sampling) so
+/// "Depth" design language, printed: Inkbench's ledger paper (light) and stage (dark) surfaces with the
+/// two riso plates, blue and pink, as the brand. Colour is flat spot ink, never a
+/// glow; panels sit on a misregistered second plate. Surfaces are our own fills (no backdrop sampling) so
 /// offscreen renders, films and the website match the live app.
 struct Theme {
     var accent: AccentTheme
@@ -11,15 +12,18 @@ struct Theme {
 
     var gradientColors: [Color] {
         switch accent {
-        case .aurora: return [Depth.lagoon, Depth.azure]
-        case .ocean: return [Depth.azure, Color(light: 0x4F5BD5, dark: 0x7C86FF)]
-        case .ember: return [Depth.coral, Depth.amber]
-        case .mono: return [Color(light: 0x2A3442, dark: 0xD9E1EA), Color(light: 0x5D6B7D, dark: 0x8D9AAB)]
+        case .aurora: return [Depth.blue, Depth.pink]
+        case .ocean: return [Depth.blue, Depth.azure]
+        case .ember: return [Depth.coral, Depth.highlighter]
+        case .mono: return [Depth.ink, Depth.text2]
         }
     }
+    /// The first plate: buttons, rings, focus.
     var primary: Color { gradientColors[0] }
+    /// The second plate: the misregistered offset under panels and pressed buttons.
     var secondary: Color { gradientColors[1] }
-    var gradient: LinearGradient { LinearGradient(colors: gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing) }
+    /// Spot colour: riso prints flat, so the "gradient" is the first plate alone.
+    var gradient: LinearGradient { LinearGradient(colors: [primary, primary], startPoint: .top, endPoint: .bottom) }
     var angular: AngularGradient { AngularGradient(colors: gradientColors + [gradientColors[0]], center: .center) }
 
     func spring(_ response: Double = 0.35, damping: Double = 0.86) -> Animation {
@@ -35,39 +39,91 @@ struct Theme {
 extension AccentTheme {
     var displayName: String {
         switch self {
-        case .aurora: "Lagoon"
-        case .ocean: "Azure"
-        case .ember: "Coral"
-        case .mono: "Graphite"
+        case .aurora: "Riso"
+        case .ocean: "Rule blue"
+        case .ember: "Turmeric"
+        case .mono: "Ink"
         }
     }
 }
 
-/// Design tokens. Every colour adapts to light and dark appearance.
+/// Design tokens. Every colour adapts: light is Inkbench's ledger paper, dark is its stage.
 enum Depth {
-    static let canvas = Color(light: 0xEEF2F6, dark: 0x070B12)
-    static let surface = Color(light: 0xFFFFFF, dark: 0x0F1621)
-    static let raised = Color(light: 0xF3F6F9, dark: 0x172131)
-    static let sunken = Color(light: 0xE8EDF2, dark: 0x0A111B)
-    static let hairline = Color(lightRGBA: (0x0C1420, 0.09), darkRGBA: (0xFFFFFF, 0.08))
-    static let text = Color(light: 0x0C1420, dark: 0xEAF0F6)
-    static let text2 = Color(light: 0x566375, dark: 0x97A6B8)
-    static let text3 = Color(light: 0x8794A6, dark: 0x627186)
+    static let canvas = Color(light: 0xEADFC6, dark: 0x120E0B)
+    static let surface = Color(light: 0xF3EAD7, dark: 0x1B1611)
+    static let raised = Color(light: 0xFBF5E6, dark: 0x241C14)
+    static let sunken = Color(light: 0xE6DABF, dark: 0x0F0C09)
+    static let hairline = Color(lightRGBA: (0x1B1611, 0.15), darkRGBA: (0xF3EAD7, 0.11))
+    /// The printed rule round panels and fields: ink on paper, a faint cream line on stage.
+    static let rule = Color(lightRGBA: (0x1B1611, 0.82), darkRGBA: (0xF3EAD7, 0.2))
+    static let ink = Color(light: 0x1B1611, dark: 0xF3EAD7)
+    /// Text on a filled plate.
+    static let onPlate = Color(light: 0xFBF5E6, dark: 0x17130F)
+    static let text = Color(light: 0x1B1611, dark: 0xF3EAD7)
+    static let text2 = Color(light: 0x6E5F4C, dark: 0xA8977D)
+    static let text3 = Color(light: 0x958570, dark: 0x7A6A55)
 
-    static let lagoon = Color(light: 0x0B9C8F, dark: 0x2BD9C8)
-    static let azure = Color(light: 0x1F7AE0, dark: 0x4AA8FF)
-    static let coral = Color(light: 0xE5543A, dark: 0xFF7A5C)
-    static let amber = Color(light: 0xC98500, dark: 0xFFC15A)
-    static let mint = Color(light: 0x14A66A, dark: 0x45E0A0)
-    static let rose = Color(light: 0xD7354F, dark: 0xFF5D7A)
+    /// Riso blue plate. `lagoon` is the historical name of the primary brand token.
+    static let blue = Color(light: 0x1C4FC4, dark: 0x86A2FF)
+    static let pink = Color(light: 0xE0367F, dark: 0xFF73B0)
+    static let highlighter = Color(light: 0xF0B429, dark: 0xF0B429)
+    static let lagoon = blue
+    static let azure = Color(light: 0x3D6A9A, dark: 0xA9BCCB)
+    static let coral = Color(light: 0xB4232A, dark: 0xF06A52)
+    static let amber = Color(light: 0x8A5A00, dark: 0xF0B429)
+    static let mint = Color(light: 0x1C7A3A, dark: 0x7FD196)
+    static let rose = pink
 
-    static let brand = LinearGradient(colors: [lagoon, azure], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let brand = LinearGradient(colors: [blue, blue], startPoint: .top, endPoint: .bottom)
 
     enum Radius {
-        static let panel: CGFloat = 20
-        static let card: CGFloat = 14
-        static let field: CGFloat = 12
-        static let control: CGFloat = 9
+        static let panel: CGFloat = 14
+        static let card: CGFloat = 8
+        static let field: CGFloat = 7
+        static let control: CGFloat = 6
+    }
+}
+
+extension Font {
+    /// Heavy expanded display face for titles and verdicts, the app's stand-in for a poster grotesque.
+    static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .black).width(.expanded) }
+    /// Monospaced label face; pair with `.label()` for the uppercase tracked style.
+    static func label(_ size: CGFloat = 10) -> Font { .system(size: size, weight: .semibold, design: .monospaced) }
+    /// Monospaced data: costs, timings, model ids, sizes.
+    static func data(_ size: CGFloat = 11.5) -> Font { .system(size: size, weight: .medium, design: .monospaced) }
+}
+
+extension View {
+    /// Uppercase tracked mono label, Inkbench's section-label style.
+    func label(_ size: CGFloat = 10, color: Color = Depth.text2) -> some View {
+        font(.label(size)).tracking(size * 0.12).textCase(.uppercase).foregroundStyle(color)
+    }
+}
+
+/// Riso halftone dots. `fade` grows the dots towards the top trailing corner, the printed gradient.
+struct Halftone: View {
+    var spacing: CGFloat = 7
+    var radius: CGFloat = 0.8
+    var color: Color = Depth.ink
+    var fade = false
+    var body: some View {
+        Canvas { ctx, size in
+            var path = Path()
+            let maxD = max(1, hypot(size.width, size.height) * 0.62)
+            var y: CGFloat = 0, row = 0
+            while y < size.height + spacing {
+                var x: CGFloat = row.isMultiple(of: 2) ? 0 : spacing / 2
+                while x < size.width + spacing {
+                    var r = radius
+                    if fade { r = radius * max(0, 1 - hypot(size.width - x, y) / maxD) }
+                    if r > 0.15 { path.addEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)) }
+                    x += spacing
+                }
+                y += spacing * 0.866; row += 1
+            }
+            ctx.fill(path, with: .color(color))
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -98,28 +154,29 @@ extension EnvironmentValues {
     }
 }
 
-/// Panel surface: near-opaque fill, top highlight, hairline and a soft two-layer shadow.
+/// Panel surface: paper with its tooth, a halftone corner in the second plate, a printed rule and the
+/// second plate showing a few points down and right, as if the sheet went through slightly out of register.
 struct GlassBackground: View {
     var cornerRadius: CGFloat = Depth.Radius.panel
     var shadow = true
+    var plate = true
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.theme) private var theme
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let dark = scheme == .dark
         ZStack {
-            VisualEffect(material: .hudWindow, blending: .behindWindow).clipShape(shape)
-            shape.fill(Depth.surface.opacity(0.95))
-            shape.fill(LinearGradient(colors: [Color.white.opacity(scheme == .dark ? 0.05 : 0.5), .clear],
-                                      startPoint: .top, endPoint: .center))
+            shape.fill(Depth.surface)
+            Halftone(spacing: 10, radius: 2.6, color: theme.secondary, fade: true).opacity(dark ? 0.13 : 0.24).clipShape(shape)
+            Halftone(spacing: 5, radius: 0.5, color: Depth.ink).opacity(dark ? 0.06 : 0.07).clipShape(shape)
         }
-        .overlay(shape.strokeBorder(Depth.hairline, lineWidth: 1))
-        .overlay(shape.inset(by: 1).stroke(LinearGradient(colors: [Color.white.opacity(scheme == .dark ? 0.08 : 0.7), .clear],
-                                                          startPoint: .top, endPoint: .init(x: 0.5, y: 0.18)), lineWidth: 1))
-        .shadow(color: .black.opacity(shadow ? (scheme == .dark ? 0.4 : 0.14) : 0), radius: 32, y: 18)
-        .shadow(color: .black.opacity(shadow ? (scheme == .dark ? 0.25 : 0.08) : 0), radius: 3, y: 1)
+        .overlay(shape.strokeBorder(Depth.rule, lineWidth: 1.25))
+        .background(shape.fill(theme.secondary.opacity(plate ? (dark ? 0.75 : 0.9) : 0)).offset(x: 4, y: 4))
+        .shadow(color: .black.opacity(shadow ? (dark ? 0.45 : 0.16) : 0), radius: 24, y: 14)
     }
 }
 
-/// Card inside a panel.
+/// Card inside a panel: a lighter sheet with a hairline. A tint adds a ledger margin rule down the left.
 struct DepthCard<Content: View>: View {
     var tint: Color?
     var padding: CGFloat = 12
@@ -128,10 +185,13 @@ struct DepthCard<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: Depth.Radius.card, style: .continuous)
         content
             .padding(padding)
+            .padding(.leading, tint == nil ? 0 : 3)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(shape.fill(Depth.raised))
-            .background(shape.fill(tint?.opacity(0.10) ?? .clear))
-            .overlay(shape.strokeBorder(tint?.opacity(0.35) ?? Depth.hairline, lineWidth: 1))
+            .background(shape.fill(tint?.opacity(0.07) ?? .clear))
+            .overlay(alignment: .leading) { if let tint { Rectangle().fill(tint).frame(width: 3.5) } }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(tint?.opacity(0.5) ?? Depth.hairline, lineWidth: 1))
     }
 }
 
@@ -151,7 +211,7 @@ struct VisualEffect: NSViewRepresentable {
     }
 }
 
-/// Small rounded label for modes, routes and metrics.
+/// Small printed label for modes, routes and metrics: monospaced, square-cornered.
 struct Chip: View {
     var icon: String?
     var text: String
@@ -159,29 +219,32 @@ struct Chip: View {
     var filled = false
     var body: some View {
         HStack(spacing: 4) {
-            if let icon { Image(systemName: icon).font(.system(size: 9.5, weight: .semibold)) }
-            Text(text).font(.system(size: 11, weight: .medium)).lineLimit(1).monospacedDigit()
+            if let icon { Image(systemName: icon).font(.system(size: 9, weight: .bold)) }
+            Text(text).font(.data(10.5)).lineLimit(1)
         }
-        .padding(.horizontal, 8).padding(.vertical, 3.5)
-        .foregroundStyle(filled ? Color.white : tint)
-        .background(Capsule().fill(filled ? tint : tint.opacity(0.12)))
+        .padding(.horizontal, 7).padding(.vertical, 3)
+        .foregroundStyle(filled ? Depth.onPlate : tint)
+        .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(filled ? tint : tint.opacity(0.11)))
+        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(tint.opacity(filled ? 0 : 0.28), lineWidth: 1))
     }
 }
 
-/// Keyboard shortcut drawn as keycaps.
+/// Keyboard shortcut drawn as a printed keycap with a heavier bottom edge.
 struct KeyHint: View {
     var text: String
     var body: some View {
         Text(text)
-            .font(.system(size: 10.5, weight: .medium, design: .rounded))
-            .foregroundStyle(Depth.text3)
+            .font(.data(10))
+            .foregroundStyle(Depth.text2)
             .padding(.horizontal, 5).padding(.vertical, 2)
-            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Depth.sunken))
-            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Depth.hairline))
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Depth.raised))
+            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Depth.rule.opacity(0.5)))
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Depth.rule.opacity(0.5)).offset(y: 1.5))
     }
 }
 
-/// Primary, secondary and destructive buttons in the Depth style.
+/// Buttons, printed. Primary is the first plate with the second showing below-right; pressing pulls the
+/// sheet into register (the plate slides under and the label moves 1.5 pt).
 struct DepthButtonStyle: ButtonStyle {
     enum Kind { case primary, secondary, danger, quiet }
     var kind: Kind = .secondary
@@ -191,30 +254,38 @@ struct DepthButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Depth.Radius.control, style: .continuous)
+        let pressed = configuration.isPressed
+        let lift: CGFloat = (kind == .primary || kind == .danger) && !pressed ? 2 : 0
         return configuration.label
-            .font(.system(size: compact ? 12 : 13, weight: .semibold))
+            .font(.system(size: compact ? 12 : 13, weight: .bold))
             .lineLimit(1)
             .padding(.horizontal, compact ? 10 : 14)
             .frame(height: compact ? 26 : 30)
             .foregroundStyle(foreground)
             .background {
                 switch kind {
-                case .primary: shape.fill(theme.gradient)
+                case .primary: shape.fill(theme.primary)
                 case .danger: shape.fill(Depth.coral)
-                case .secondary: shape.fill(Color.primary.opacity(configuration.isPressed ? 0.12 : 0.07)).overlay(shape.strokeBorder(Depth.hairline))
-                case .quiet: shape.fill(Color.primary.opacity(configuration.isPressed ? 0.08 : 0.001))
+                case .secondary: shape.fill(pressed ? Depth.sunken : Depth.raised).overlay(shape.strokeBorder(Depth.rule.opacity(0.55), lineWidth: 1))
+                case .quiet: shape.fill(Color.primary.opacity(pressed ? 0.08 : 0.001))
                 }
             }
-            .opacity(enabled ? (configuration.isPressed ? 0.82 : 1) : 0.45)
-            .scaleEffect(configuration.isPressed && !theme.reduceMotion ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+            .offset(x: pressed && kind != .quiet ? 1.5 : 0, y: pressed && kind != .quiet ? 1.5 : 0)
+            .background {
+                switch kind {
+                case .primary: shape.fill(theme.secondary).offset(x: lift, y: lift)
+                case .danger: shape.fill(Depth.ink).offset(x: lift, y: lift)
+                default: EmptyView()
+                }
+            }
+            .opacity(enabled ? 1 : 0.45)
+            .animation(theme.reduceMotion ? nil : .spring(response: 0.18, dampingFraction: 0.7), value: pressed)
             .contentShape(shape)
     }
 
     private var foreground: Color {
         switch kind {
-        case .primary: Color(light: 0xFFFFFF, dark: 0x04151A)
-        case .danger: .white
+        case .primary, .danger: Depth.onPlate
         case .secondary, .quiet: Depth.text
         }
     }
