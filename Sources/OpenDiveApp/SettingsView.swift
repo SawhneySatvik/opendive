@@ -70,6 +70,9 @@ struct SettingsView: View {
         .environment(\.theme, model.theme)
         .tint(model.theme.primary)
         .animation(model.theme.ease(0.18), value: pane)
+        .onChange(of: model.showModelSetup, initial: true) { _, requested in
+            if requested { pane = .models; model.showModelSetup = false }
+        }
     }
 
     private var sidebar: some View {
@@ -157,7 +160,7 @@ struct GeneralPane: View {
                     Text("Practice desktop (sandbox)").tag(ControlTarget.sandbox)
                     Text("This Mac (live)").tag(ControlTarget.live)
                 }
-                Text("The sandbox is a simulated desktop with synthetic data. Use it to try autonomous tasks before letting OpenDive act on your Mac.")
+                Text("The sandbox is a simulated desktop with sample files. Use it to try autonomous tasks before letting OpenDive act on your Mac.")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
             }
             Section {
@@ -631,7 +634,7 @@ struct AboutPane: View {
         VStack(spacing: 14) {
             AgentOrb(active: true, listening: false).frame(width: 64, height: 64).environment(\.theme, model.theme)
             Text("OpenDive").font(.display(28)).tracking(-0.6)
-            Text("Experimental, model-agnostic computer interaction for macOS.\nResearch software — not affiliated with any model provider.")
+            Text("An open-source desktop assistant for the models you choose.\nResearch software — not affiliated with any model provider.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             Text("Settings: ~/Library/Application Support/OpenDive · Keys: login Keychain").font(.system(size: 11)).foregroundStyle(.tertiary)
         }

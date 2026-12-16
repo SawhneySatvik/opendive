@@ -156,8 +156,29 @@ public enum ModelDiscovery {
         public var sizeBytes: Int64?
     }
 
-    public static func list(_ e: ProviderEntry, credentials: any CredentialStore, transport: any HTTPTransport = URLSessionTransport()) async throws -> [Found] {
-        if let issue = e.connectionIssue() { throw ProviderError.unsupported(issue) }
+    public static func validID(_ id: String) -> Bool {
+        !id.isEmpty && id.utf8.count <= 256 && !SecretHeuristics.containsSecret(id) &&
+            !id.unicodeScalars.contains { CharacterSet.whitespacesAndNewlines.union(.controlCharacters).contains($0) }
+    }
+
+    private static func ids(_ data: Data, _ response: HTTPURLResponse, key: String?) throws -> [String] {
+        guard (200..<300).contains(response.statusCode) else {
+            // Some servers echo credentials or request data in their error bodies.
+            throw ProviderError.http(status: response.statusCode, body: "Could not fetch the model list")
+        }
+        guard let rows = try JSONValue.parse(data)["data"]?.arrayValue else {
+            throw ProviderError.invalidResponse("Expected a model list")
+        }
+        let ids = rows.compactMap { $0["id"]?.stringValue }.filter { id in
+            validID(id) && !(key.map { $0.count >= 8 && id.contains($0) } ?? false)
+        }
+        return Set(ids).sorted()
+    }
+
+    public static func list(_ e: ProviderEntry, credentials: any CredentialStore, privacy: PrivacySettings = .init(),
+                            transport: any HTTPTransport = URLSessionTransport()) async throws -> [Found] {
+        guard e.enabled else { throw ProviderError.unsupported("Enable the provider first") }
+        if let issue = e.connectionIssue(privacy) { throw ProviderError.unsupported(issue) }
         switch e.kind {
         case .appleOnDevice:
             return [Found(id: "system", vision: false)]
@@ -168,22 +189,22 @@ public enum ModelDiscovery {
             r.setValue(key, forHTTPHeaderField: "x-api-key")
             r.setValue(AnthropicConfig().apiVersion, forHTTPHeaderField: "anthropic-version")
             let (d, resp, _) = try await transport.send(r)
-            try HTTPSupport.ensureOK(resp, d)
-            return (try JSONValue.parse(d)["data"]?.arrayValue ?? []).compactMap { $0["id"]?.stringValue }.map { Found(id: $0, vision: true) }
+            return try ids(d, resp, key: key).map { Found(id: $0, vision: true) }
         case .openai, .openaiCompatible:
             guard let base = URL(string: e.baseURL) else { throw ProviderError.unsupported("bad URL") }
             var r = URLRequest(url: base.appendingPathComponent("models"), timeoutInterval: e.isLocal ? 3 : 10)
-            if let k = e.credentialKey {
-                guard let key = credentials.apiKey(for: k) else { throw ProviderError.missingCredentials(e.name) }
+            let credential = e.credentialKey.flatMap(credentials.apiKey(for:))
+            if e.needsKey {
+                guard let key = credential else { throw ProviderError.missingCredentials(e.name) }
                 r.setValue("Bearer \(key)", forHTTPHeaderField: "authorization")
             }
             let (d, resp, _) = try await transport.send(r)
-            try HTTPSupport.ensureOK(resp, d)
-            var found = (try JSONValue.parse(d)["data"]?.arrayValue ?? []).compactMap { $0["id"]?.stringValue }
+            var found = try ids(d, resp, key: credential)
                 .map { Found(id: $0, vision: e.visionModels.contains($0) ? true : nil) }
             // Ollama reports capabilities (e.g. "vision") from /api/show.
             if e.isLocal, let root = ollamaRoot(base) {
                 for i in found.indices {
+                    try Task.checkCancellation()
                     var s = URLRequest(url: root.appendingPathComponent("api/show"), timeoutInterval: 3)
                     s.httpMethod = "POST"
                     s.setValue("application/json", forHTTPHeaderField: "content-type")
@@ -214,7 +235,7 @@ public enum ModelDiscovery {
             let r = try await model.generate(req)
             return (r.value["ok"]?.boolValue == true, clock.nowNs().msSince(t0), r.value["ok"]?.boolValue == true ? "ok" : "unexpected reply")
         } catch {
-            return (false, clock.nowNs().msSince(t0), "\(error)")
+            return (false, clock.nowNs().msSince(t0), "Check the endpoint, model ID, key and budget.")
         }
     }
 }

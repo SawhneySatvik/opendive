@@ -17,20 +17,15 @@ struct ModelsPane: View {
                             Text("Local only").font(.system(size: 14, weight: .semibold))
                         }
                         .toggleStyle(.switch)
-                        Text("Nothing leaves this Mac: only models served locally (Ollama, LM Studio, llama.cpp, Apple's on-device model) are used. Cloud providers are switched off.")
+                        Text("Block remote model lists, inference and cloud speech. Local servers and on-device models remain available.")
                             .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .padding(.vertical, 4)
             }
 
-            Section("Roles") {
-                ForEach(ModelRole.allCases) { role in RoleRow(role: role) }
-                if !model.suiteIssues.isEmpty {
-                    VStack(alignment: .leading, spacing: 3) {
-                        ForEach(model.suiteIssues, id: \.self) { Label($0, systemImage: "exclamationmark.circle").font(.system(size: 11)).foregroundStyle(.secondary) }
-                    }
-                }
+            Section("Choose a model for each task") {
+                TaskModelSetup()
             }
 
             Section {
@@ -57,59 +52,164 @@ struct ModelsPane: View {
     }
 }
 
-struct RoleRow: View {
-    var role: ModelRole
+/// Shared by onboarding and Settings. Changing the picker previews a route.
+struct TaskModelSetup: View {
     @Environment(AppModel.self) private var model
+    @State private var role = ModelRole.semantic
+    @State private var preferred = ""
+    @State private var selection = ""
+    @State private var manual = false
 
-    var options: [(ProviderEntry, String)] {
-        model.settings.providers.filter { $0.enabled && $0.connectionIssue(model.settings.privacy, images: role == .localVision || role == .computerUse) == nil }.flatMap { e in
-            e.models.filter { CapabilityNegotiation.eligible(e, $0, for: role) }.map { (e, $0) }
+    private var providers: [ProviderEntry] {
+        model.settings.providers.filter { e in
+            switch role {
+            case .computerUse: return !e.computerUseModels.isEmpty
+            case .localVision: return e.kind == .openaiCompatible && e.isLocal
+            default: return true
+            }
         }
     }
 
+    private var current: ModelRef? { model.settings.roles[role] }
+    private var selected: ProviderEntry? {
+        providers.first { $0.id == preferred } ?? providers.first { $0.id == current?.provider }
+            ?? providers.first { $0.enabled && (!model.settings.privacy.localOnly || $0.isOnDevice) } ?? providers.first
+    }
+
     var body: some View {
-        @Bindable var model = model
-        let current = model.settings.roles[role]
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(role.title).font(.system(size: 13, weight: .medium))
-                    Text(role.help).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                Picker("", selection: Binding(get: { current?.description ?? "" }, set: { v in
-                    if v.isEmpty { model.settings.roles[role] = nil; return }
-                    let parts = v.split(separator: "/", maxSplits: 1).map(String.init)
-                    if parts.count == 2 { model.settings.roles[role] = ModelRef(provider: parts[0], model: parts[1]) }
-                })) {
-                    Text("None").tag("")
-                    if let c = current, !options.contains(where: { $0.0.id == c.provider && $0.1 == c.model }) {
-                        Text("\(c.model) (unavailable)").tag(c.description)
-                    }
-                    ForEach(Array(model.settings.providers.enumerated()), id: \.element.id) { _, e in
-                        let ms = options.filter { $0.0.id == e.id }
-                        if !ms.isEmpty {
-                            Section(e.name) {
-                                ForEach(ms, id: \.1) { (_, m) in
-                                    Text("\(m)\(e.isOnDevice ? "  · local" : "")").tag("\(e.id)/\(m)")
-                                }
-                            }
-                        }
-                    }
-                }
-                .labelsHidden()
-                .frame(width: 250)
-                if role != .computerUse {
-                    Button("Test") { Task { await model.test(role: role) } }
-                        .disabled(current == nil)
-                        .help("Sends one tiny request (a few dozen tokens)")
-                }
+        VStack(alignment: .leading, spacing: 11) {
+            Picker("Task", selection: $role) {
+                Text("Actions").tag(ModelRole.semantic)
+                Text("Planning").tag(ModelRole.planner)
+                Text("Screen reading").tag(ModelRole.localVision)
+                Text("Computer use").tag(ModelRole.computerUse)
             }
-            if let c = current, let t = model.providerStatus[c.provider]?.test {
-                Text(t).font(.system(size: 11, design: .monospaced)).foregroundStyle(t.hasPrefix("✓") ? Theme.success : .secondary)
+            .pickerStyle(.segmented).labelsHidden().accessibilityLabel("Task type")
+            .onChange(of: role) { _, _ in preferred = ""; selection = current?.model ?? ""; manual = false }
+            Text(role.help).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let e = selected {
+                providerControls(e)
+            } else {
+                Text("Add a compatible endpoint in Settings → Models.").font(.callout)
+            }
+            Divider()
+            HStack {
+                if let current {
+                    let issue = model.roleIssue(role)
+                    Label(current.description, systemImage: issue == nil ? "checkmark.circle" : "exclamationmark.circle")
+                        .lineLimit(1).truncationMode(.middle)
+                        .accessibilityLabel("Assigned to \(role.title), \(current.description)")
+                    if let issue { Text(issue).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(issue) }
+                    Spacer()
+                    if role != .computerUse {
+                        Button("Test") { Task { await model.test(role: role) } }
+                            .disabled(issue != nil || selected?.id != current.provider || selection != current.model)
+                            .help("Sends a small sample request. Provider charges may apply.")
+                    }
+                    Button("Clear") { model.settings.roles[role] = nil }
+                } else {
+                    Text("No model assigned to this task").foregroundStyle(.secondary)
+                }
+            }.font(.callout)
+            if let current, let test = model.providerStatus[current.provider]?.test {
+                Text(test).font(.caption).foregroundStyle(.secondary)
+            }
+        }.padding(.vertical, 5)
+    }
+
+    @ViewBuilder private func providerControls(_ e: ProviderEntry) -> some View {
+        let st = model.providerStatus[e.id] ?? ProviderStatus()
+        let issue = e.connectionIssue(model.settings.privacy, images: role == .computerUse || role == .localVision)
+        let ids = e.choices(for: role, fetched: st.catalog)
+        let ready = e.enabled && issue == nil && (!e.needsKey || st.hasKey) && (e.kind != .appleOnDevice || model.appleModel.available)
+        HStack(spacing: 10) {
+            Picker("Provider", selection: Binding(get: { e.id }, set: { preferred = $0 })) {
+                ForEach(providers) { p in Text(p.name).tag(p.id) }
+            }
+            .onChange(of: e.id, initial: true) { _, _ in
+                manual = false
+                selection = current?.provider == e.id ? current?.model ?? "" : ""
+            }
+            if !e.enabled {
+                Button("Enable") {
+                    if let i = model.settings.providers.firstIndex(where: { $0.id == e.id }) {
+                        model.settings.providers[i].enabled = true
+                    }
+                }.accessibilityLabel("Enable \(e.name)")
+            } else if e.kind != .appleOnDevice {
+                Button(st.checking ? "Fetching…" : "Fetch models") { Task { await model.discover(e.id) } }
+                    .disabled(!ready || st.checking)
+                    .help("Request the model list from \(e.baseURL). No task or screen is included.")
             }
         }
-        .padding(.vertical, 2)
+        if e.kind != .appleOnDevice {
+            Text(e.baseURL).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+        }
+        if e.needsKey {
+            ProviderKeyRow(entry: e).id(e.id)
+        }
+        if let issue {
+            Label(issue, systemImage: "lock.fill").font(.caption).foregroundStyle(Theme.warning)
+        } else if !e.enabled {
+            Text("Enable this provider to fetch its models or use it for tasks.").font(.caption)
+        } else if !st.message.isEmpty && (st.reachable != nil || st.checking) {
+            Text(st.message).font(.caption).foregroundStyle(.secondary)
+        }
+        HStack {
+            if manual {
+                TextField("Model ID", text: $selection).textFieldStyle(.roundedBorder).privacySensitive()
+            } else {
+                Picker("Model", selection: $selection) {
+                    Text(ids.isEmpty ? "No compatible models" : "Choose a model").tag("")
+                    if !selection.isEmpty && !ids.contains(selection) {
+                        Text("\(selection) · unlisted").tag(selection)
+                    }
+                    Section(st.catalog == nil ? "Suggestions" : "From endpoint") {
+                        ForEach(ids, id: \.self) { id in Text(id).tag(id) }
+                    }
+                }
+            }
+            if role != .computerUse && e.kind != .appleOnDevice {
+                Button(manual ? "Use list" : "Enter ID") { manual.toggle(); selection = "" }
+            }
+            Button("Assign") {
+                model.settings.roles[role] = ModelRef(provider: e.id, model: selection)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!ready || !ModelDiscovery.validID(selection) || !CapabilityNegotiation.eligible(e, selection, for: role)
+                      || (!manual && !ids.contains(selection)) || st.checking ||
+                      (current?.provider == e.id && current?.model == selection))
+        }
+        .onChange(of: e.baseURL) { _, _ in selection = "" }
+    }
+}
+
+private struct ProviderKeyRow: View {
+    @Environment(AppModel.self) private var model
+    let entry: ProviderEntry
+    @State private var key = ""
+    @State private var confirmRemoval = false
+
+    var body: some View {
+        let status = model.providerStatus[entry.id] ?? ProviderStatus()
+        HStack {
+            SecureField(status.inKeychain ? "Saved in Keychain" : status.hasKey ? "Using environment key" : "Paste API key", text: $key)
+                .textFieldStyle(.roundedBorder).privacySensitive()
+                .accessibilityLabel("\(entry.name) API key")
+            Button(status.inKeychain ? "Replace key" : "Save to Keychain") {
+                model.saveKey(key, for: entry)
+                key = ""
+            }.disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if status.inKeychain {
+                Button("Remove", role: .destructive) { confirmRemoval = true }
+                    .confirmationDialog("Remove the \(entry.name) key from Keychain?", isPresented: $confirmRemoval) {
+                        Button("Remove key", role: .destructive) { key = ""; model.removeKey(for: entry) }
+                    }
+            }
+        }
+        .onDisappear { key = "" }
+        .onChange(of: entry.credentialKey) { _, _ in key = "" }
+        if let error = status.keyError { Text(error).font(.caption).foregroundStyle(Theme.warning) }
     }
 }
 
@@ -117,7 +217,6 @@ struct ProviderCard: View {
     var entryID: String
     @Environment(AppModel.self) private var model
     @State private var expanded = false
-    @State private var keyDraft = ""
 
     var body: some View {
         @Bindable var model = model
@@ -128,8 +227,18 @@ struct ProviderCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     if !e.note.isEmpty { Text(e.note).font(.system(size: 11)).foregroundStyle(.secondary) }
                     if e.kind != .appleOnDevice {
-                        LabeledContent("Endpoint") {
-                            TextField("https://…/v1", text: $model.settings.providers[idx].baseURL).textFieldStyle(.roundedBorder).frame(maxWidth: 320)
+                        if e.needsKey {
+                            LabeledContent("Endpoint", value: e.baseURL)
+                        } else {
+                            LabeledContent("Endpoint") {
+                                TextField("https://…/v1", text: $model.settings.providers[idx].baseURL).textFieldStyle(.roundedBorder).frame(maxWidth: 320)
+                            }
+                        }
+                        if e.id.hasPrefix("custom-") {
+                            Toggle("Requires API key", isOn: Binding(get: { e.needsKey }, set: { required in
+                                model.settings.providers[idx].credentialKey = required ? UUID().uuidString : nil
+                            })).disabled(st.inKeychain)
+                            if st.inKeychain { Text("Remove the saved key before changing this endpoint.").font(.caption) }
                         }
                     }
                     if e.kind == .openaiCompatible {
@@ -141,32 +250,25 @@ struct ProviderCard: View {
                                 model.settings.providers[idx].trustedServerURL = trusted ? e.baseURL : nil
                             }))
                             Text("Prompts leave this Mac. HTTP is unencrypted. Local-only blocks this server.").font(.caption)
-                        } else {
+                        } else if e.id.hasPrefix("custom-") || !e.needsKey {
                             Toggle("Self-hosted on this Mac", isOn: $model.settings.providers[idx].isLocal)
                         }
                         Toggle("Supports JSON-schema output", isOn: $model.settings.providers[idx].jsonSchemaMode)
                     }
                     if let issue = e.connectionIssue(model.settings.privacy) { Text(issue).font(.caption).foregroundStyle(Theme.warning) }
-                    if e.credentialKey != nil {
-                        LabeledContent("API key") {
-                            HStack {
-                                SecureField(st.hasKey ? "Saved in Keychain" : "Paste key", text: $keyDraft).textFieldStyle(.roundedBorder).frame(maxWidth: 240)
-                                Button("Save") { model.saveKey(keyDraft, for: e); keyDraft = "" }.disabled(keyDraft.isEmpty)
-                                if st.hasKey { Button("Remove", role: .destructive) { model.removeKey(for: e) } }
-                            }
-                        }
-                    }
+                    if e.needsKey { ProviderKeyRow(entry: e).id(e.id) }
                     HStack {
                         Button {
                             Task { await model.discover(e.id) }
                         } label: { Label("Discover models", systemImage: "magnifyingglass") }
-                        .disabled(st.checking || (e.needsKey && !st.hasKey))
+                        .disabled(!e.enabled || e.connectionIssue(model.settings.privacy) != nil || st.checking || (e.needsKey && !st.hasKey))
                         if st.checking { ProgressView().controlSize(.small) }
                         Spacer()
                     }
-                    if !e.models.isEmpty {
+                    let available = st.catalog?.map(\.id) ?? e.models
+                    if !available.isEmpty {
                         FlowLayout(spacing: 5) {
-                            ForEach(e.models, id: \.self) { m in
+                            ForEach(available.prefix(20), id: \.self) { m in
                                 HStack(spacing: 4) {
                                     Text(m).font(.system(size: 11, design: .monospaced))
                                     if e.computerUseModels.contains(m) { Image(systemName: "cursorarrow.rays").font(.system(size: 9)).help("Native computer use") }
@@ -180,7 +282,12 @@ struct ProviderCard: View {
                         }
                     }
                     if e.id.hasPrefix("custom-") {
-                        Button("Remove endpoint", role: .destructive) { model.settings.providers.removeAll { $0.id == e.id } }
+                        Button("Remove endpoint", role: .destructive) {
+                            for role in ModelRole.allCases where model.settings.roles[role]?.provider == e.id {
+                                model.settings.roles[role] = nil
+                            }
+                            model.settings.providers.removeAll { $0.id == e.id }
+                        }.disabled(st.inKeychain)
                     }
                 }
                 .padding(.top, 6)

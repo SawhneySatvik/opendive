@@ -96,7 +96,13 @@ public struct ProviderEntry: Codable, Sendable, Hashable, Identifiable {
         guard let u = URLComponents(string: baseURL), let host = u.host, !host.isEmpty,
               ["http", "https"].contains(u.scheme), u.user == nil, u.password == nil,
               u.query == nil, u.fragment == nil else { return "Invalid endpoint. Keep credentials in Keychain." }
+        // Never send a built-in provider's Keychain or environment key to a different service.
+        if let key = credentialKey, let preset = Self.presets.first(where: { $0.credentialKey == key }),
+           baseURL != preset.baseURL {
+            return "This provider key is tied to its original endpoint. Add a custom endpoint with a separate key."
+        }
         if isOnDevice { return nil }
+        if needsKey && u.scheme != "https" { return "Keyed remote endpoints require HTTPS" }
         if privacy.localOnly { return "Local-only mode blocks off-device connections" }
         if images && !privacy.allowRemoteScreenshots { return "Off-device screenshots are disabled" }
         if isLocal || isPrivateServer {
@@ -105,6 +111,12 @@ public struct ProviderEntry: Codable, Sendable, Hashable, Identifiable {
             }
         } else if u.scheme != "https" { return "Remote endpoints require HTTPS" }
         return nil
+    }
+
+    /// A fetched list replaces suggestions for this session, including when the endpoint is empty.
+    public func choices(for role: ModelRole, fetched: [ModelDiscovery.Found]?) -> [String] {
+        let ids = fetched?.map(\.id) ?? models
+        return Set(ids).filter { CapabilityNegotiation.eligible(self, $0, for: role) }.sorted()
     }
 
     public static let presets: [ProviderEntry] = [

@@ -45,8 +45,12 @@ struct TimedEvent: Identifiable {
 struct ProviderStatus: Equatable {
     var hasKey = false
     var reachable: Bool?
-    var checking = false
-    var discovered: [ModelDiscovery.Found] = []
+    var request: UUID?
+    var checking: Bool { request != nil }
+    var inKeychain = false
+    var keyError: String?
+    var catalog: [ModelDiscovery.Found]?
+    var discovered: [ModelDiscovery.Found] { catalog ?? [] }
     var message = ""
     var test: String?
 }
@@ -116,6 +120,7 @@ final class AppModel {
     // System
     var permissions: [Permissions.Kind: Permissions.Status] = [:]
     var providerStatus: [String: ProviderStatus] = [:]
+    var showModelSetup = false
     var spend: SpendLedger.Snapshot
     let voice = VoiceController()
     var appleModel: (available: Bool, reason: String) = AppleOnDeviceModel.availability
@@ -174,6 +179,15 @@ final class AppModel {
             guard !Task.isCancelled else { return }
             try? runtime.update(s)
         }
+        for entry in old.providers {
+            let current = s.provider(entry.id)
+            if current?.baseURL != entry.baseURL || current?.enabled != entry.enabled ||
+                current?.credentialKey != entry.credentialKey || current?.trustedServerURL != entry.trustedServerURL ||
+                current?.isLocal != entry.isLocal || (s.privacy.localOnly && !entry.isOnDevice && !old.privacy.localOnly) {
+                providerStatus[entry.id] = nil
+                if let current { refreshKeyStatus(current) }
+            }
+        }
         if s.cancelsVoiceSession(comparedTo: old) { voice.cancel() }
         if !s.voice.speakReplies && old.voice.speakReplies { voice.silence() }
         if !s.privacy.keepHistory && old.privacy.keepHistory { clearHistory(); historyStore.delete("recent") }
@@ -219,51 +233,78 @@ final class AppModel {
 
     // MARK: Providers
 
+    private func refreshKeyStatus(_ e: ProviderEntry) {
+        guard !CommandLine.arguments.contains(where: { $0.hasPrefix("--snapshot=") }) else { return }
+        var st = providerStatus[e.id] ?? ProviderStatus()
+        st.inKeychain = e.credentialKey.map(runtime.keychain.hasKey) ?? false
+        let env = EnvironmentCredentialStore()
+        st.hasKey = st.inKeychain || (e.credentialKey.map { env.apiKey(for: $0) != nil } ?? true)
+        if e.kind == .appleOnDevice {
+            st.reachable = appleModel.available
+            st.message = appleModel.available ? "Ready" : appleModel.reason
+        } else if st.reachable == nil && e.needsKey {
+            st.message = st.inKeychain ? "Saved in Keychain" : st.hasKey ? "Environment key" : "Add a key"
+        }
+        providerStatus[e.id] = st
+    }
+
     func refreshProviders(probe: Bool) async {
+        guard !CommandLine.arguments.contains(where: { $0.hasPrefix("--snapshot=") }) else { return }
         appleModel = AppleOnDeviceModel.availability
-        for e in settings.providers {
-            var st = providerStatus[e.id] ?? ProviderStatus()
-            st.hasKey = e.credentialKey.map { runtime.credentials.apiKey(for: $0) != nil } ?? true
-            if e.kind == .appleOnDevice {
-                st.reachable = appleModel.available
-                st.message = appleModel.available ? "Ready on this Mac" : appleModel.reason.prefix(1).uppercased() + appleModel.reason.dropFirst()
-            } else if !e.isLocal {
-                st.message = st.hasKey ? "Key saved in Keychain" : "Add an API key"
+        for e in settings.providers { refreshKeyStatus(e) }
+        if probe {
+            for e in settings.providers where e.isOnDevice && e.enabled && e.kind == .openaiCompatible {
+                await discover(e.id)
             }
-            providerStatus[e.id] = st
-            if probe, e.isOnDevice, e.enabled, e.kind == .openaiCompatible { await discover(e.id, quiet: true) }
         }
     }
 
-    func discover(_ id: String, quiet: Bool = false) async {
-        guard let e = settings.provider(id), e.connectionIssue(settings.privacy) == nil else { return }
-        providerStatus[id, default: ProviderStatus()].checking = true
+    func discover(_ id: String) async {
+        guard let e = settings.provider(id), e.enabled, e.connectionIssue(settings.privacy) == nil,
+              providerStatus[id]?.checking != true else { return }
+        let token = UUID()
+        providerStatus[id, default: ProviderStatus()].request = token
         do {
-            let found = try await ModelDiscovery.list(e, credentials: runtime.credentials)
-            var st = providerStatus[id] ?? ProviderStatus()
-            st.discovered = found
+            let found = try await ModelDiscovery.list(e, credentials: runtime.credentials, privacy: settings.privacy)
+            guard var st = providerStatus[id], st.request == token else { return }
+            st.catalog = found
             st.reachable = true
-            st.message = found.isEmpty ? "Connected — no models installed" : "\(found.count) model\(found.count == 1 ? "" : "s") available"
-            st.checking = false
+            st.request = nil
+            st.message = found.isEmpty ? "Endpoint returned no models" : "\(found.count) models at endpoint"
             providerStatus[id] = st
+            // Keep the full catalog ephemeral. Persist only capabilities needed at runtime.
             if let i = settings.providers.firstIndex(where: { $0.id == id }) {
-                var p = settings.providers[i]
-                p.models = Array(Set(p.models + found.map(\.id))).sorted()
-                for f in found where f.vision == true && !p.visionModels.contains(f.id) { p.visionModels.append(f.id) }
-                if p != settings.providers[i] { settings.providers[i] = p }
+                let visual = found.filter { $0.vision == true }.map(\.id)
+                settings.providers[i].visionModels = Array(Set(e.visionModels + visual)).sorted()
             }
         } catch {
-            var st = providerStatus[id] ?? ProviderStatus()
+            guard var st = providerStatus[id], st.request == token else { return }
+            st.request = nil
+            st.catalog = nil
             st.reachable = false
-            st.checking = false
-            st.message = e.isLocal ? "Not running" : (quiet ? st.message : "\(error)")
+            if case ProviderError.http(let code, _) = error {
+                st.message = "HTTP \(code) · Check endpoint and key"
+            } else {
+                st.message = "Couldn’t fetch models. Check server or use a model ID."
+            }
             providerStatus[id] = st
         }
+    }
+
+    func roleIssue(_ role: ModelRole) -> String? {
+        guard let ref = settings.roles[role] else { return "Unassigned" }
+        guard let entry = settings.provider(ref.provider), entry.enabled else { return "Provider off" }
+        if let issue = entry.connectionIssue(settings.privacy, images: role == .localVision || role == .computerUse) { return issue }
+        let status = providerStatus[entry.id]
+        if entry.needsKey && status?.hasKey != true { return "Needs a key" }
+        if entry.kind == .appleOnDevice && !appleModel.available { return "Unavailable" }
+        if !CapabilityNegotiation.eligible(entry, ref.model, for: role) { return "Incompatible" }
+        return nil
     }
 
     func test(role: ModelRole) async {
         guard let ref = settings.roles[role], let e = settings.provider(ref.provider) else { return }
-        guard e.enabled, e.connectionIssue(settings.privacy) == nil else { return }
+        guard roleIssue(role) == nil, role != .computerUse else { return }
         let f = runtime.factory()
         guard let m = f.structured(e, ref.model) else {
             providerStatus[e.id, default: ProviderStatus()].test = "\(role.title): computer-use models are tested on first use"
@@ -276,20 +317,28 @@ final class AppModel {
     }
 
     func saveKey(_ key: String, for e: ProviderEntry) {
-        guard let k = e.credentialKey else { return }
+        guard let k = e.credentialKey, settings.provider(e.id)?.credentialKey == k else { return }
+        let clean = key.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            try runtime.keychain.set(key, for: k)
-            providerStatus[e.id, default: ProviderStatus()].message = "Key saved in Keychain"
+            guard !clean.isEmpty, clean.rangeOfCharacter(from: .controlCharacters) == nil else {
+                throw PlatformError("Invalid key")
+            }
+            try runtime.keychain.set(clean, for: k)
+            providerStatus[e.id] = nil
+            refreshKeyStatus(e)
         } catch {
-            providerStatus[e.id, default: ProviderStatus()].message = "Could not save: \(error)"
+            providerStatus[e.id, default: ProviderStatus()].keyError = "Couldn’t save this key. Check its format and unlock Keychain."
         }
-        Task { await refreshProviders(probe: false) }
     }
 
     func removeKey(for e: ProviderEntry) {
-        guard let k = e.credentialKey else { return }
-        runtime.keychain.delete(k)
-        Task { await refreshProviders(probe: false) }
+        guard let k = e.credentialKey, settings.provider(e.id)?.credentialKey == k else { return }
+        guard runtime.keychain.delete(k) else {
+            providerStatus[e.id, default: ProviderStatus()].keyError = "Couldn’t remove the key. Check Keychain access."
+            return
+        }
+        providerStatus[e.id] = nil
+        refreshKeyStatus(e)
     }
 
     // MARK: Commands

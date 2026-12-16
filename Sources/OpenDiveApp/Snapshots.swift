@@ -94,6 +94,13 @@ enum Snapshots {
             for (i, p) in [SettingsPane.models, .general, .appearance, .privacy, .execution, .permissions].enumerated() {
                 shot(SettingsView(initial: p), String(format: "%02d-settings-%@", 11 + i, p.rawValue), width: 880, height: 640, dir: dir)
             }
+            // MOCK configuration previews. Never look up or store a real key.
+            let original = m.settings
+            m.settings.privacy.localOnly = false
+            m.settings.roles.semantic = ModelRef(provider: "openai", model: "gpt-6.2-sol")
+            shot(SettingsView(initial: .models), "models-light", width: 880, height: 640, dir: dir, light: true)
+            shot(SettingsView(initial: .models), "models-dark", width: 780, height: 540, dir: dir)
+            m.settings = original
             shot(SettingsView(initial: .voice), "18-settings-voice", width: 880, height: 640, dir: dir)
             shot(OnboardingView(), "17-onboarding", width: 620, height: 500, dir: dir)
             print("snapshots written to \(dir.path)")
@@ -149,7 +156,7 @@ enum Snapshots {
         print("Practice desktop · \(frame) frames · \(last) seconds")
     }
 
-    /// Film source: one real rules-only run on the practice desktop (synthetic data), recorded as
+    /// Film source: one real rules-only run on the practice desktop (sample messages), recorded as
     /// frames of the command bar floating over the desktop it drives, plus transparent Lens marks.
     /// The harness plays the user's part — it types the instruction and clicks "Allow once" on the
     /// confirmation card through the same method the button calls. Nothing here runs outside

@@ -112,7 +112,7 @@ case "models":
         print("\(e.enabled ? "●" : "○") \(e.id) — \(e.name) [\(e.kind.rawValue), \(e.isOnDevice ? "local" : (e.isPrivateServer ? "network" : "cloud"))] \(e.baseURL)")
         if has("discover"), e.enabled, e.connectionIssue(s.privacy) == nil {
             do {
-                let found = try await ModelDiscovery.list(e, credentials: runtime.credentials)
+                let found = try await ModelDiscovery.list(e, credentials: runtime.credentials, privacy: s.privacy)
                 for f in found { print("    \(f.id)\(f.vision == true ? "  [vision]" : "")") }
             } catch { print("    (\(error))") }
         } else if !e.models.isEmpty {
@@ -184,7 +184,7 @@ case "keys":
         do { try runtime.keychain.set(key, for: k); print("Saved to Keychain as \(runtime.keychain.masked(k) ?? "")") } catch { fail("\(error)") }
     case "delete":
         guard positional.count >= 2, let e = runtime.settings.provider(positional[1]), let k = e.credentialKey else { fail("usage: opendive keys delete <provider>") }
-        runtime.keychain.delete(k)
+        guard runtime.keychain.delete(k) else { fail("Keychain could not remove this key") }
         print("Deleted")
     default: fail("unknown keys subcommand")
     }

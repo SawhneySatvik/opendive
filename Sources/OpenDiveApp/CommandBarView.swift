@@ -540,7 +540,7 @@ struct FooterBar: View {
             }
             .pickerStyle(.segmented).labelsHidden().frame(width: 160).controlSize(.small)
             .disabled(model.isRunning)
-            .help("Practice: a simulated desktop with synthetic data. This Mac: your real apps.")
+            .help("Practice: a simulated desktop with sample files. This Mac: your real apps.")
             if model.target == .sandbox {
                 IconButton(symbol: "rectangle.on.rectangle", help: "Show the practice desktop") { openWindow(id: "sandbox") }
             }

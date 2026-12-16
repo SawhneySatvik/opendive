@@ -20,17 +20,25 @@ public struct KeychainCredentialStore: CredentialStore {
     public func set(_ key: String, for provider: String) throws {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw PlatformError("empty key") }
-        SecItemDelete(base(provider) as CFDictionary)
         var q = base(provider)
         q[kSecValueData as String] = Data(trimmed.utf8)
         q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         q[kSecAttrLabel as String] = service == "dev.opendive.history" ? "OpenDive — Recent instructions" : "OpenDive — \(provider) API key"
-        let s = SecItemAdd(q as CFDictionary, nil)
-        guard s == errSecSuccess else { throw PlatformError("Keychain error \(s)") }
+        // Update in place so a failed replacement leaves the previous key intact.
+        let result = SecItemAdd(q as CFDictionary, nil)
+        if result == errSecDuplicateItem {
+            let values = [kSecValueData as String: Data(trimmed.utf8)]
+            let updated = SecItemUpdate(base(provider) as CFDictionary, values as CFDictionary)
+            guard updated == errSecSuccess else { throw PlatformError("Keychain error \(updated)") }
+        } else if result != errSecSuccess {
+            throw PlatformError("Keychain error \(result)")
+        }
     }
 
-    public func delete(_ provider: String) {
-        SecItemDelete(base(provider) as CFDictionary)
+    @discardableResult
+    public func delete(_ provider: String) -> Bool {
+        let status = SecItemDelete(base(provider) as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 
     public func hasKey(_ provider: String) -> Bool { apiKey(for: provider) != nil }

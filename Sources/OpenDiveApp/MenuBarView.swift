@@ -156,7 +156,7 @@ struct MenuBarView: View {
                 }
                 .menuStyle(.button).buttonStyle(.plain).disabled(model.isRunning)
                 Divider().overlay(Depth.hairline).padding(.leading, 34)
-                Menu { ModelMenuItems(openSettings: { openSettings(); NSApp.activate() }) } label: {
+                Menu { ModelMenuItems(openSettings: { model.showModelSetup = true; openSettings(); NSApp.activate() }) } label: {
                     SettingRow(icon: "cpu", title: "Models", value: modelSummary.text, warning: modelSummary.warning)
                 }
                 .menuStyle(.button).buttonStyle(.plain).disabled(model.isRunning)
@@ -390,7 +390,7 @@ struct ModelMenuItems: View {
             Menu("\(role.title) — \(readiness(role))") {
                 Button("Unassigned") { model.settings.roles[role] = nil }
                 ForEach(model.settings.providers.filter { $0.enabled && $0.connectionIssue(model.settings.privacy, images: role == .localVision || role == .computerUse) == nil }) { e in
-                    let ids = e.models.filter { CapabilityNegotiation.eligible(e, $0, for: role) }
+                    let ids = e.choices(for: role, fetched: model.providerStatus[e.id]?.catalog)
                     if !ids.isEmpty {
                         Section(e.name) {
                             ForEach(ids, id: \.self) { id in
@@ -402,17 +402,13 @@ struct ModelMenuItems: View {
             }
         }
         Divider()
-        Button("Configure models…", action: openSettings)
+        Button("Models and API keys…", action: openSettings)
     }
 
     private func readiness(_ role: ModelRole) -> String {
         guard let ref = model.settings.roles[role] else { return "unassigned" }
-        guard let e = model.settings.provider(ref.provider), e.enabled else { return "provider off" }
-        if e.connectionIssue(model.settings.privacy, images: role == .localVision || role == .computerUse) != nil { return "blocked" }
-        let status = model.providerStatus[e.id]
-        if e.needsKey && status?.hasKey != true { return "needs a \(e.name) key" }
-        if status?.reachable == false { return "\(e.name) unavailable" }
-        if !CapabilityNegotiation.eligible(e, ref.model, for: role) { return "incompatible" }
+        if let issue = model.roleIssue(role) { return issue }
+        if model.providerStatus[ref.provider]?.reachable == false { return "Couldn’t fetch list" }
         return Format.modelName(ref.model)
     }
 }
@@ -606,7 +602,6 @@ struct OnboardingView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     @State private var page = 0
-    @State private var key = ""
 
     var body: some View {
         let theme = model.theme
@@ -644,13 +639,13 @@ struct OnboardingView: View {
     var welcome: some View {
         VStack(spacing: 18) {
             Lens(state: .thinking).frame(width: 92, height: 92).padding(.bottom, 4)
-            Text("Say it. Your Mac does it.").font(.display(28)).tracking(-0.6).multilineTextAlignment(.center)
+            Text("Say it. See it done.").font(.display(28)).tracking(-0.6).multilineTextAlignment(.center)
             Text("Ask in words or out loud. OpenDive shows each step as it works, and asks before anything you can't undo.")
                 .font(.system(size: 14.5)).foregroundStyle(Depth.text2).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 470)
             VStack(alignment: .leading, spacing: 12) {
-                principle("hand.raised.fill", "You stay in control", "Move the mouse or press Esc twice and it stops at once. It never resumes on its own.")
-                principle("cpu", "Any model you like", "Claude, OpenAI, Gemini, OpenRouter, NVIDIA, or a model running on this Mac.")
+                principle("hand.raised.fill", "You stay in control", "Move the mouse to pause. Press Esc twice to stop. You decide when to resume.")
+                principle("cpu", "Any model you like", "Use a local model or bring your own API key. Choose a provider for each task.")
                 principle("checkmark.shield.fill", "Careful by default", "Starts in a practice desktop. Sending, deleting, buying and security changes always ask first.")
             }
             .padding(.top, 8)
@@ -671,42 +666,15 @@ struct OnboardingView: View {
 
     var models: some View {
         @Bindable var model = model
-        let ollama = model.providerStatus["ollama"] ?? ProviderStatus()
-        return VStack(alignment: .leading, spacing: 16) {
-            Text("Choose your models").font(.system(size: 22, weight: .bold))
-            HStack(alignment: .top, spacing: 14) {
-                card(icon: "desktopcomputer", title: "On this Mac", lines: [
-                    "Ollama: " + (ollama.reachable == true ? "\(ollama.discovered.count) model(s)" : "not running"),
-                    "Apple on-device: " + (model.appleModel.available ? "ready" : model.appleModel.reason),
-                ], footer: "Private and free. Small models handle simple, accessible apps well.")
-                card(icon: "cloud", title: "Cloud", lines: [
-                    "Claude, OpenAI, Gemini, OpenRouter, NVIDIA",
-                    "Native computer use and stronger planning",
-                ], footer: "Bring your own key; stored in your Keychain.") {
-                    HStack {
-                        SecureField("Anthropic API key (optional)", text: $key).textFieldStyle(.roundedBorder)
-                        Button("Save") { if let e = model.settings.provider("anthropic") { model.saveKey(key, for: e); key = "" } }.disabled(key.isEmpty)
-                    }
-                }
-            }
-            Toggle("Local only — never send anything off this Mac", isOn: $model.settings.privacy.localOnly).toggleStyle(.switch)
-            Button("Refresh local servers") { Task { await model.refreshProviders(probe: true) } }.buttonStyle(.link)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Bring your own model").font(.display(21))
+                Text("Optional. Practice works without a key.").foregroundStyle(Depth.text2)
+                Toggle("Local only", isOn: $model.settings.privacy.localOnly).toggleStyle(.switch)
+                DepthCard { TaskModelSetup() }
+            }.padding(.horizontal, 4)
         }
         .task { await model.refreshProviders(probe: true) }
-    }
-
-    func card<Extra: View>(icon: String, title: String, lines: [String], footer: String, @ViewBuilder extra: () -> Extra = { EmptyView() }) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: icon).font(.system(size: 14, weight: .semibold))
-            ForEach(lines, id: \.self) { Text($0).font(.system(size: 12)) }
-            extra()
-            Spacer(minLength: 0)
-            Text(footer).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 170, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: Depth.Radius.card, style: .continuous).fill(Depth.surface))
-        .overlay(RoundedRectangle(cornerRadius: Depth.Radius.card, style: .continuous).strokeBorder(Depth.hairline))
     }
 
     var permissions: some View {

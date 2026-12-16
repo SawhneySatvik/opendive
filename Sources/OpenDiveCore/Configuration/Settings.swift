@@ -34,7 +34,7 @@ public enum Architecture: String, Codable, Sendable, CaseIterable, Identifiable 
     }
 }
 
-/// Where actions land. The sandbox is a simulated desktop with synthetic data; nothing on the Mac changes.
+/// Where actions land. The sandbox is a simulated desktop with sample files. The user’s own apps are unaffected.
 public enum ControlTarget: String, Codable, Sendable, CaseIterable { case sandbox, live }
 
 public struct ModelRef: Codable, Sendable, Hashable, CustomStringConvertible {
