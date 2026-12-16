@@ -32,14 +32,29 @@ enum Snapshots {
                 exit(0)
             }
             shot(CommandBarView(), "01-command-idle", width: 680, dir: dir)
+            shot(CommandBarView(), "command-light", width: 680, dir: dir, light: true)
             shot(MenuBarView(), "02-menubar", width: 360, dir: dir)
             shot(MenuBarView(), "menu-light", width: 360, dir: dir, light: true)
             // MOCK icon previews, without activating the microphone or requiring live permissions.
             for state in CompanionState.allCases {
                 m.snapshotState = state
+                m.voice.previewSpeech(listening: state == .listening)
                 shot(MenuBarView(), "mock-menu-\(state.rawValue)", width: 360, dir: dir)
             }
             m.snapshotState = nil
+            m.voice.previewSpeech(listening: true)
+            shot(CommandBarView(), "mock-listening", width: 680, dir: dir)
+            let previousPrivacy = m.settings.privacy
+            m.settings.privacy.localOnly = false
+            m.voice.previewSpeech(transcribing: true)
+            shot(MenuBarView(), "mock-transcribing", width: 360, dir: dir)
+            m.voice.previewSpeech()
+            m.settings.privacy = previousPrivacy
+            for light in [true, false] {
+                let suffix = light ? "light" : "dark"
+                shot(CursorStudy(), "mock-pointer-\(suffix)", width: 640, height: 310, dir: dir, light: light)
+                shot(SettingsView(initial: .voice), "voice-\(suffix)", width: 880, height: 640, dir: dir, light: light)
+            }
 
             // A full task in the sandbox through the adaptive architecture (rules only when no models are configured).
             m.mode = .copilot
@@ -49,6 +64,7 @@ enum Snapshots {
             shot(MenuBarView(), "menu-running", width: 360, dir: dir)
             while m.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }
             try? await Task.sleep(nanoseconds: 400_000_000)
+            shot(MenuBarView(), "menu-result-light", width: 360, dir: dir, light: true)
             shot(MenuBarView(), "menu-result", width: 360, dir: dir)
             shot(CommandBarView(), "03-command-done", width: 680, dir: dir)
             shot(SandboxView(), "04-sandbox", width: 1100, height: 720, dir: dir)
@@ -61,6 +77,7 @@ enum Snapshots {
             try? await Task.sleep(nanoseconds: 300_000_000)
             shot(CommandBarView(), "07-command-confirm", width: 680, dir: dir)
             shot(SandboxView(), "08-sandbox-confirm", width: 1100, height: 720, dir: dir)
+            shot(MenuBarView(), "menu-confirm-light", width: 360, dir: dir, light: true)
             shot(MenuBarView(), "menu-confirm", width: 360, dir: dir)
             m.resolveConfirmation(false)
             while m.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }
@@ -272,6 +289,25 @@ enum Snapshots {
         host.cacheDisplay(in: host.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(name + ".png"))
         win.contentView = nil
+    }
+}
+
+/// MOCK target and label positions. A real AgentCursor at the edge of a synthetic field.
+private struct CursorStudy: View {
+    var body: some View {
+        let target = CGRect(x: 306, y: 132, width: 294, height: 46)
+        ZStack(alignment: .topLeading) {
+            Depth.surface
+            Text("New message").font(.display(22)).foregroundStyle(Depth.text).offset(x: 40, y: 38)
+            Text("Recipient").font(.system(size: 16)).foregroundStyle(Depth.text2).offset(x: 40, y: 144)
+            Text(verbatim: "dana@example.com").foregroundStyle(Depth.text).frame(width: 294, height: 46)
+                .background(Depth.raised, in: RoundedRectangle(cornerRadius: 9))
+                .position(x: target.midX, y: target.midY)
+            TargetHighlight(rect: target.insetBy(dx: -4, dy: -4))
+            AgentCursor(style: .comet, point: CGPoint(x: 573, y: 157), glideMs: 0,
+                        intent: .init(kind: .type, verb: "Typing", object: "in Recipient", symbol: "keyboard"),
+                        pulse: 0, target: target)
+        }
     }
 }
 

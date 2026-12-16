@@ -30,7 +30,7 @@ struct CommandBarView: View {
                     }
                     if !visibleActivity.isEmpty { StepTimeline(items: visibleActivity) }
                     if let s = model.summary, !model.isRunning { SummaryCard(summary: s) }
-                    if model.activity.isEmpty && !model.isRunning && model.preview == nil { IdleSuggestions() }
+                    if model.activity.isEmpty && !model.isRunning && model.preview == nil && !model.voice.listening && !model.voice.transcribing { IdleSuggestions() }
                 }
                 .padding(14)
             }
@@ -89,6 +89,7 @@ struct CommandBarView: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 20))
                     .focused($inputFocused)
+                    .disabled(model.voice.transcribing)
                     .onSubmit { model.submit() }
                     .accessibilityLabel("Instruction")
             }
@@ -104,11 +105,11 @@ struct CommandBarView: View {
                 let empty = model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 Button { model.submit() } label: {
                     Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(empty ? Depth.text3 : Color(light: 0xFFFFFF, dark: 0x04151A))
+                        .foregroundStyle(empty ? Depth.text3 : model.theme.onPrimary)
                         .frame(width: 30, height: 30)
                         .background(Circle().fill(empty ? AnyShapeStyle(Depth.sunken) : AnyShapeStyle(model.theme.gradient)))
                 }
-                .buttonStyle(.plain).disabled(empty).help("Run (Return)").accessibilityLabel("Submit instruction")
+                .buttonStyle(.plain).disabled(empty || model.voice.transcribing).help("Run (Return)").accessibilityLabel("Submit instruction")
             }
         }
         .padding(.horizontal, 16)
@@ -116,6 +117,7 @@ struct CommandBarView: View {
     }
 
     private var placeholder: String {
+        if model.voice.transcribing { return "Waiting for transcript…" }
         if model.voice.listening { return "Listening…" }
         if model.isRunning { return "Add a correction, or say “stop”" }
         return model.mode == .assist ? "What do you need help finding?" : "What should OpenDive do?"
@@ -123,6 +125,9 @@ struct CommandBarView: View {
 
     @ViewBuilder private var voice: some View {
         if let end = model.voice.deadline { ListeningIndicator(deadline: end).padding(.horizontal, 14).padding(.bottom, 10) }
+        if model.voice.transcribing {
+            TranscriptionStatus().padding(.horizontal, 16).padding(.bottom, 10)
+        }
         if model.voice.listening || !model.voice.partial.isEmpty || model.voice.error != nil {
             HStack(spacing: 8) {
                 if let e = model.voice.error {
@@ -167,6 +172,21 @@ struct AgentOrb: View {
     }
 }
 
+struct TranscriptionStatus: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        HStack {
+            Label("Transcribing with Sarvam…", systemImage: "waveform")
+                .font(.system(size: 12, weight: .semibold)).foregroundStyle(Depth.text)
+            Spacer()
+            Button("Cancel") { model.voice.cancel() }
+                .accessibilityLabel("Cancel transcription")
+                .buttonStyle(.depth(.secondary, compact: true))
+                .keyboardShortcut(.cancelAction)
+        }
+    }
+}
+
 struct MicButton: View {
     @Environment(AppModel.self) private var model
     @State private var hover = false
@@ -175,14 +195,14 @@ struct MicButton: View {
         Button { model.toggleListening() } label: {
             Image(systemName: on ? "mic.fill" : "mic")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(on ? Color.white : (hover ? Depth.text : Depth.text2))
+                .foregroundStyle(on ? Depth.onPlate : (hover ? Depth.text : Depth.text2))
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(on ? AnyShapeStyle(Depth.azure) : AnyShapeStyle(Color.primary.opacity(hover ? 0.08 : 0.0))))
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
         .accessibilityLabel(on ? "End listening" : "Start voice command")
-        .disabled(!model.settings.voice.enabled)
+        .disabled(!model.settings.voice.enabled || model.voice.transcribing)
         .help("Voice (\(HotkeyCenter.Hotkey(model.settings.hotkeys.pushToTalk)?.description ?? ""))")
     }
 }
@@ -398,12 +418,15 @@ struct ConfirmationCard: View {
                     }
                 }
                 HStack(spacing: 8) {
-                    Text("Declines on its own if you don't answer.").font(.system(size: 11)).foregroundStyle(Depth.text3)
+                    Text("Timeout denies.").font(.system(size: 11.5)).foregroundStyle(Depth.text2)
                     Spacer()
                     Button("Deny") { model.resolveConfirmation(false) }
                         .buttonStyle(.depth(.secondary, compact: true)).keyboardShortcut(.cancelAction)
                     Button("Allow once") { model.resolveConfirmation(true) }
-                        .buttonStyle(.depth(high ? .danger : .primary, compact: true)).keyboardShortcut(.defaultAction)
+                        .buttonStyle(.depth(high ? .danger : .primary, compact: true))
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .help("Allow only this step (⌘ Return)")
+                        .accessibilityHint("Command Return allows this step. Escape denies it.")
                 }
             }
         }

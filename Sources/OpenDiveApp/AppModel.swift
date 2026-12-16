@@ -103,6 +103,7 @@ final class AppModel {
     /// What the agent pointer's pill says ("Clicking Send"); nil hides the pill.
     var cursorIntent: CursorIntent?
     var clickPulse = 0
+    private var pendingClick: UUID?
     var highlight: CGRect?
     var annotations: [Annotation] = []
     var agentActive = false
@@ -313,6 +314,7 @@ final class AppModel {
     }
 
     func submit() {
+        guard !voice.transcribing else { return }
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         guard preview == nil, confirmation == nil else { return }
@@ -410,6 +412,7 @@ final class AppModel {
     }
 
     private func finish(_ r: RunResult) {
+        pendingClick = nil
         runningTask = nil
         if r.report?.outcome == .cancelled || r.report?.outcome == .failed { voice.cancel() }
         eventContinuation?.finish()
@@ -438,6 +441,10 @@ final class AppModel {
     }
 
     func stop(reason: String = "stopped by you") {
+        pendingClick = nil
+        cursorPoint = nil
+        cursorIntent = nil
+        highlight = nil
         cancelPreview()
         clearAnnotations()
         runningTask?.cancel()
@@ -477,15 +484,14 @@ final class AppModel {
 
     func agentWillAct(_ p: ActionProposal, point: CGPoint?, glideMs: Double) {
         cursorGlideMs = glideMs
-        let anim: Animation = theme.reduceMotion ? .linear(duration: 0.01) : .timingCurve(0.4, 0, 0.2, 1, duration: max(0.08, glideMs / 1000))
-        withAnimation(anim) {
-            if let point { cursorPoint = point }
-            highlight = Self.rect(of: p)
-        }
+        if let point { cursorPoint = point }
+        highlight = Self.rect(of: p)
         cursorIntent = CursorIntent.of(p)
-        Task {
-            try? await Task.sleep(nanoseconds: UInt64(max(0, glideMs) * 1_000_000))
-            if case .click = p.kind { self.clickPulse += 1 } else if case .press = p.kind { self.clickPulse += 1 }
+        pendingClick = nil
+        guard point != nil else { return }
+        switch p.kind {
+        case .click, .press: pendingClick = p.id
+        default: break
         }
     }
 
@@ -611,6 +617,10 @@ final class AppModel {
         case .confirmationResolved(let id, let approved, _):
             updateActivity(where: { $0.actionID == id }) { if !approved { $0.status = .blocked; $0.detail = "You declined" } }
         case .executed(let id, _, let status, let latency, let semantic):
+            if pendingClick == id {
+                pendingClick = nil
+                if status == "ok" { clickPulse += 1 }
+            }
             updateActivity(where: { $0.actionID == id }) {
                 $0.status = status == "ok" ? .ok : .failed
                 $0.latencyMs = latency

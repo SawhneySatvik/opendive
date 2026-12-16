@@ -52,105 +52,85 @@ struct CursorIntent: Equatable {
     }
 }
 
-/// The agent's pointer: travels on a gentle arc, tilts into the move, presses on click, and
-/// carries a pill that says what it is doing ("Clicking Send", "Typing dana@…").
+/// Two outlines keep a precise tip legible over both light and dark windows.
 struct AgentCursor: View {
     var style: CursorStyle
     var point: CGPoint
     var glideMs: Double
     var intent: CursorIntent?
     var pulse: Int
+    var target: CGRect? = nil
     @Environment(\.theme) private var theme
-    @State private var from: CGPoint?
-    @State private var to: CGPoint = .zero
-    @State private var progress: CGFloat = 1
-    @State private var bend: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var position: CGPoint?
+    @State private var previous: CGPoint?
     @State private var pressed = false
+    @State private var labelSize: CGSize = .zero
+
+    private var still: Bool { reduceMotion || theme.reduceMotion }
 
     var body: some View {
-        CursorFlight(from: from ?? point, to: from == nil ? point : to, progress: progress, bend: bend,
-                     style: style, intent: intent, pressed: pressed, trail: style == .comet && !theme.reduceMotion)
-            .onAppear { to = point; from = point }
-            .onChange(of: point) { old, new in
-                // Start the next flight from wherever the pointer is drawn now.
-                let current = CursorFlight.position(from: from ?? old, to: to, progress: progress, bend: bend)
-                from = current
-                to = new
-                bend = (Int(new.x + new.y) % 2 == 0) ? 1 : -1
-                progress = 0
-                let d = max(0.12, glideMs / 1000)
-                withAnimation(theme.reduceMotion ? .linear(duration: 0.01) : .timingCurve(0.45, 0.05, 0.15, 1, duration: d)) { progress = 1 }
+        GeometryReader { proxy in
+            let bounds = CGRect(origin: .zero, size: proxy.size)
+            let p = still ? point : position ?? point
+            ZStack(alignment: .topLeading) {
+                if style == .comet, !still, let previous, previous != p {
+                    Path { path in
+                        path.move(to: previous)
+                        path.addLine(to: p)
+                    }.stroke(theme.primary.opacity(0.5), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                }
+                if style == .orb {
+                    Circle().stroke(.black, lineWidth: 5)
+                        .overlay(Circle().stroke(Depth.highlighter, lineWidth: 2.5))
+                        .frame(width: 17, height: 17).position(p)
+                } else {
+                    AgentPointerShape().fill(Depth.highlighter)
+                        .overlay(AgentPointerShape().stroke(.black, style: StrokeStyle(lineWidth: 2.4, lineJoin: .round)))
+                        .background(AgentPointerShape().stroke(.white, style: StrokeStyle(lineWidth: 5, lineJoin: .round)))
+                        .overlay(Circle().fill(Color.black).frame(width: 6, height: 6).offset(x: -1, y: 1))
+                        .frame(width: 21, height: 25)
+                        .shadow(color: .black.opacity(0.38), radius: 2, y: 2)
+                        .scaleEffect(x: (p.x > bounds.maxX - 27 ? -1 : 1) * (pressed ? 0.82 : 1),
+                                     y: (p.y > bounds.maxY - 31 ? -1 : 1) * (pressed ? 0.82 : 1), anchor: .topLeading)
+                        .offset(x: p.x, y: p.y)
+                }
+                if let intent {
+                    let box = CursorLayout.label(at: p, size: labelSize, target: target, bounds: bounds)
+                    IntentPill(intent: intent)
+                        .onGeometryChange(for: CGSize.self, of: { $0.size }) { labelSize = $0 }
+                        .offset(x: box?.minX ?? 0, y: box?.minY ?? 0)
+                        .opacity(box == nil ? 0 : 1)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .transaction { $0.animation = nil }
+            .task(id: point) {
+                defer { previous = nil }
+                guard !still, glideMs > 0, let from = position, bounds.contains(from), bounds.contains(point) else {
+                    position = point
+                    return
+                }
+                let begin = ProcessInfo.processInfo.systemUptime
+                while !Task.isCancelled {
+                    let u = min(1, (ProcessInfo.processInfo.systemUptime - begin) * 1000 / glideMs)
+                    previous = position
+                    position = CursorLayout.position(from: from, to: point, fraction: u * u * (3 - 2*u), bounds: bounds)
+                    if u >= 1 { break }
+                    try? await Task.sleep(for: .milliseconds(16))
+                }
             }
             .onChange(of: pulse) { _, _ in
-                withAnimation(.easeOut(duration: 0.08)) { pressed = true }
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.55).delay(0.09)) { pressed = false }
-            }
-    }
-}
-
-/// One frame of a flight between two points; SwiftUI animates `progress`.
-struct CursorFlight: View, @preconcurrency Animatable {
-    var from: CGPoint
-    var to: CGPoint
-    var progress: CGFloat
-    var bend: CGFloat
-    var style: CursorStyle
-    var intent: CursorIntent?
-    var pressed: Bool
-    var trail: Bool
-    @Environment(\.theme) private var theme
-
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    /// A quadratic arc whose bow grows with distance (capped), so long moves curve and short ones don't.
-    static func position(from a: CGPoint, to b: CGPoint, progress t: CGFloat, bend: CGFloat) -> CGPoint {
-        let dx = b.x - a.x, dy = b.y - a.y
-        let len = max(1, hypot(dx, dy))
-        let bow = min(len * 0.16, 90) * bend
-        let c = CGPoint(x: (a.x + b.x) / 2 - dy / len * bow, y: (a.y + b.y) / 2 + dx / len * bow)
-        let u = 1 - t
-        return CGPoint(x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y)
-    }
-
-    var body: some View {
-        let p = Self.position(from: from, to: to, progress: progress, bend: bend)
-        let ahead = Self.position(from: from, to: to, progress: min(1, progress + 0.04), bend: bend)
-        let moving = progress < 0.98 && hypot(to.x - from.x, to.y - from.y) > 4
-        // Lean into horizontal travel, up to 10°, straightening on arrival.
-        let tilt = moving ? max(-10, min(10, (ahead.x - p.x) * 0.9)) : 0
-        ZStack(alignment: .topLeading) {
-            Color.clear
-            if trail && moving {
-                ForEach(1..<6) { i in
-                    let q = Self.position(from: from, to: to, progress: max(0, progress - CGFloat(i) * 0.035), bend: bend)
-                    Circle().fill(theme.primary.opacity(0.32 - Double(i) * 0.05))
-                        .frame(width: CGFloat(9 - i), height: CGFloat(9 - i))
-                        .position(x: q.x + 2, y: q.y + 3)
+                guard !still else { return }
+                pressed = true
+                Task {
+                    try? await Task.sleep(for: .milliseconds(95))
+                    pressed = false
                 }
             }
-            ZStack(alignment: .topLeading) {
-                if style != .orb {
-                    AgentPointerShape()
-                        .fill(Color.white)
-                        .overlay(AgentPointerShape().stroke(theme.primary, style: StrokeStyle(lineWidth: 1.6, lineJoin: .round)))
-                        .frame(width: 18, height: 24)
-                        .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
-                        .rotationEffect(.degrees(Double(tilt)), anchor: .topLeading)
-                        .scaleEffect(pressed ? 0.8 : 1, anchor: .topLeading)
-                } else {
-                    Circle().fill(theme.gradient).frame(width: 14, height: 14)
-                        .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 2))
-                        .scaleEffect(pressed ? 0.75 : 1)
-                        .offset(x: -7, y: -7)
-                }
-                if let intent { IntentPill(intent: intent).offset(x: style == .orb ? 12 : 17, y: style == .orb ? 8 : 21) }
-            }
-            .fixedSize()
-            .offset(x: p.x, y: p.y)
         }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -176,14 +156,13 @@ struct IntentPill: View {
             }
             if intent.kind == .think || intent.kind == .look { ThinkingDots(color: intent.tint) }
         }
-        .frame(maxWidth: 320, alignment: .leading)
+        .lineLimit(1).frame(maxWidth: 288, alignment: .leading)
         .padding(.leading, 4).padding(.trailing, 11).frame(height: 28)
         .background(Capsule().fill(Depth.raised))
         .overlay(Capsule().strokeBorder(Depth.rule, lineWidth: 1.25))
         .background(Capsule().fill(intent.tint).offset(x: 2.5, y: 2.5))
         .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
-        .fixedSize()
-        .animation(theme.spring(0.32), value: intent)
+        .fixedSize(horizontal: true, vertical: true)
         .onChange(of: intent) { _, _ in shownAt = Date() }
     }
 }
@@ -195,7 +174,7 @@ struct TypedText: View {
     var reduceMotion: Bool
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { t in
-            let n = reduceMotion ? text.count : min(text.count, Int(t.date.timeIntervalSince(startedAt) / 0.028))
+            let n = reduceMotion ? text.count : max(0, min(text.count, Int(t.date.timeIntervalSince(startedAt) / 0.028)))
             HStack(spacing: 1) {
                 Text(String(text.prefix(n))).font(.system(size: 12, design: .monospaced)).foregroundStyle(Depth.text).lineLimit(1)
                 if n < text.count { Rectangle().fill(Depth.lagoon).frame(width: 1.5, height: 13) }
@@ -220,18 +199,17 @@ struct ThinkingDots: View {
     }
 }
 
-/// A classic arrow pointer outline, tip at the top-left corner of its frame.
+/// A folded nib with the Lens at its centre. The first vertex is the hot spot.
 struct AgentPointerShape: Shape {
     func path(in r: CGRect) -> Path {
         let w = r.width, h = r.height
         var p = Path()
         p.move(to: CGPoint(x: r.minX, y: r.minY))
-        p.addLine(to: CGPoint(x: r.minX, y: r.minY + h * 0.78))
-        p.addLine(to: CGPoint(x: r.minX + w * 0.27, y: r.minY + h * 0.60))
-        p.addLine(to: CGPoint(x: r.minX + w * 0.45, y: r.minY + h * 0.98))
-        p.addLine(to: CGPoint(x: r.minX + w * 0.62, y: r.minY + h * 0.90))
-        p.addLine(to: CGPoint(x: r.minX + w * 0.45, y: r.minY + h * 0.54))
-        p.addLine(to: CGPoint(x: r.minX + w * 0.82, y: r.minY + h * 0.54))
+        p.addLine(to: CGPoint(x: w * 0.16, y: h * 0.95))
+        p.addQuadCurve(to: CGPoint(x: w * 0.31, y: h * 0.98), control: CGPoint(x: w * 0.19, y: h * 1.08))
+        p.addLine(to: CGPoint(x: w * 0.57, y: h * 0.73))
+        p.addLine(to: CGPoint(x: w * 0.96, y: h * 0.68))
+        p.addQuadCurve(to: CGPoint(x: w * 0.98, y: h * 0.55), control: CGPoint(x: w * 1.08, y: h * 0.65))
         p.closeSubpath()
         return p
     }

@@ -2,7 +2,7 @@ import SwiftUI
 import OpenDiveCore
 
 enum CompanionState: String, CaseIterable {
-    case idle, listening, thinking, acting, waiting, paused, done, error
+    case idle, listening, thinking, acting, waiting, paused, stopped, done, error
 
     var label: String {
         switch self {
@@ -21,6 +21,7 @@ enum CompanionState: String, CaseIterable {
         case .acting: "cursorarrow.click.2"
         case .waiting: "hand.raised.circle.fill"
         case .paused: "pause.circle.fill"
+        case .stopped: "stop.circle.fill"
         case .done: "checkmark.circle.fill"
         case .error: "exclamationmark.triangle.fill"
         }
@@ -33,8 +34,10 @@ extension AppModel {
         if confirmation != nil || preview != nil || (isRunning && phase == .waiting) { return .waiting }
         if isRunning && pausedReason != nil { return .paused }
         if voice.listening { return .listening }
+        if voice.transcribing { return .thinking }
         if isRunning { return phase == .executing ? .acting : .thinking }
         if voice.error != nil || previewError != nil || summary?.outcome == .failed || (summary == nil && !notes.isEmpty) { return .error }
+        if summary?.outcome == .cancelled { return .stopped }
         return summary?.outcome == .completed ? .done : .idle
     }
 }

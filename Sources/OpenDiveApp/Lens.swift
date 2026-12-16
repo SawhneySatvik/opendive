@@ -8,7 +8,7 @@ extension CompanionState {
         case .listening: Depth.azure
         case .acting: Depth.lagoon
         case .waiting: Depth.coral
-        case .paused: Depth.amber
+        case .paused, .stopped: Depth.amber
         case .done: Depth.mint
         case .error: Depth.rose
         }
@@ -23,6 +23,7 @@ extension CompanionState {
         case .acting: "Working"
         case .waiting: "Needs you"
         case .paused: "Paused"
+        case .stopped: "Stopped"
         case .done: "Done"
         case .error: "Needs attention"
         }
@@ -115,6 +116,7 @@ struct Lens: View {
         switch state {
         case .done: LensGlyph.Check().trim(from: 0, to: 1).stroke(ink, style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
         case .paused: LensGlyph.Bars().fill(ink)
+        case .stopped: RoundedRectangle(cornerRadius: 1.5).fill(ink).padding(s * 0.02)
         case .waiting: LensGlyph.Bang().fill(ink)
         case .error: LensGlyph.Cross().stroke(ink, style: StrokeStyle(lineWidth: w, lineCap: .round))
         default: EmptyView()
@@ -195,6 +197,9 @@ enum LensIcon {
                 NSBezierPath(ovalIn: NSRect(x: c.x - 1, y: c.y + 2.6, width: 2, height: 2)).fill()
             case .paused:
                 ring.stroke(); line(NSPoint(x: c.x - 2, y: c.y - 3), NSPoint(x: c.x - 2, y: c.y + 3)); line(NSPoint(x: c.x + 2, y: c.y - 3), NSPoint(x: c.x + 2, y: c.y + 3))
+            case .stopped:
+                ring.stroke()
+                NSBezierPath(roundedRect: r.insetBy(dx: 4, dy: 4), xRadius: 1, yRadius: 1).fill()
             case .done:
                 ring.stroke()
                 let p = NSBezierPath(); p.move(to: NSPoint(x: c.x - 3.4, y: c.y + 0.2)); p.line(to: NSPoint(x: c.x - 0.8, y: c.y + 2.8)); p.line(to: NSPoint(x: c.x + 3.6, y: c.y - 2.6))

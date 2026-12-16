@@ -7,7 +7,7 @@ struct MenuBarIcon: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View {
         Image(nsImage: LensIcon.image(model.voice.listening ? .listening : model.companion))
-            .accessibilityLabel("OpenDive, \(model.companion.headline)")
+            .accessibilityLabel("OpenDive, \(model.voice.transcribing ? "Processing speech" : model.companion.headline)")
             .task {
                 guard !CommandLine.arguments.contains(where: { $0.hasPrefix("--snapshot=") }) else { return }
                 if !model.settings.onboardingComplete {
@@ -36,10 +36,19 @@ struct MenuBarView: View {
             if blocking && model.isRunning {
                 Button { model.stop() } label: { Label("Stop the task", systemImage: "stop.fill").frame(maxWidth: .infinity) }
                     .buttonStyle(.depth(.danger, compact: true))
+                    .keyboardShortcut(".", modifiers: .command)
+            }
+            if model.voice.transcribing {
+                TranscriptionStatus()
+            } else if model.voice.listening {
+                Label(model.voice.partial.isEmpty ? (model.voice.usesCloudVoice && model.voice.deadline == nil
+                      ? "Recording for Sarvam…" : "Listening on this Mac…") : model.voice.partial, systemImage: "waveform")
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(Depth.text)
+                    .lineLimit(3).fixedSize(horizontal: false, vertical: true)
             }
             if let end = model.voice.deadline {
                 ListeningIndicator(deadline: end)
-            } else if model.settings.voice.enabled && !model.voice.listening && !blocking && !model.isRunning {
+            } else if model.settings.voice.enabled && !model.voice.listening && !model.voice.transcribing && !blocking && !model.isRunning {
                 Button { model.startListening(handsFree: true) } label: {
                     Label("Talk hands-free for \(model.settings.voice.handsFreeSeconds) s", systemImage: "waveform")
                         .font(.system(size: 12, weight: .medium))
@@ -53,7 +62,7 @@ struct MenuBarView: View {
             }
             context
                 .transition(.asymmetric(insertion: .scale(scale: 0.97).combined(with: .opacity), removal: .opacity))
-            if !blocking { controls }
+            if !blocking && !model.voice.listening && !model.voice.transcribing { controls }
             footer
         }
         .padding(16)
@@ -75,7 +84,8 @@ struct MenuBarView: View {
                 Text("OpenDive").font(.display(14))
                 HStack(spacing: 5) {
                     Circle().fill(model.companion.color).frame(width: 6, height: 6)
-                    Text(statusLine).font(.system(size: 11.5)).foregroundStyle(Depth.text2).lineLimit(1)
+                    Text(statusLine).font(.system(size: 11.5)).foregroundStyle(Depth.text2)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         .contentTransition(.interpolate)
                 }
             }
@@ -86,18 +96,20 @@ struct MenuBarView: View {
     }
 
     private var statusLine: String {
-        let place = model.target == .live ? "This Mac" : "Practice desktop"
+        let place = model.target == .live ? "This Mac" : "Practice"
+        if model.voice.transcribing { return "Processing speech" }
         switch model.companion {
         case .idle: return "Ready · \(place)"
         case .listening: return "Listening…"
         case .thinking: return "Thinking · \(place)"
         case .acting: return "Working · \(place)"
-        case .waiting: return model.preview != nil ? "Review the plan" : "Waiting for your answer"
+        case .waiting: return model.preview != nil ? "Review the plan" : "Waiting for you"
         case .paused: return model.pausedReason ?? "Paused"
         case .done:
             if let s = model.summary { return "Done in \(Format.duration(s.durationMs))" }
             return "Done"
-        case .error: return model.summary?.outcome == .cancelled ? "Stopped" : "Couldn't finish"
+        case .stopped: return "Stopped"
+        case .error: return "Needs attention"
         }
     }
 
@@ -110,6 +122,8 @@ struct MenuBarView: View {
             ConfirmationCard(pending: pending)
         } else if model.isRunning {
             LiveTaskCard(onInspect: inspect)
+        } else if model.voice.listening || model.voice.transcribing {
+            EmptyView()
         } else if let summary = model.summary {
             ResultCard(summary: summary, onInspect: inspect)
         } else {
@@ -225,6 +239,7 @@ struct AskField: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: compact ? 14 : 19))
                 .focused(focus)
+                .disabled(model.voice.transcribing)
                 .onSubmit { model.submit() }
                 .accessibilityLabel("Instruction")
             if empty && !model.isRunning && compact, let key = HotkeyCenter.Hotkey(model.settings.hotkeys.summon)?.description {
@@ -233,11 +248,11 @@ struct AskField: View {
             MicButton()
             Button { model.submit() } label: {
                 Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(empty ? Depth.text3 : Color(light: 0xFFFFFF, dark: 0x04151A))
+                    .foregroundStyle(empty ? Depth.text3 : model.theme.onPrimary)
                     .frame(width: 26, height: 26)
                     .background(Circle().fill(empty ? AnyShapeStyle(Depth.sunken) : AnyShapeStyle(model.theme.gradient)))
             }
-            .buttonStyle(.plain).disabled(empty).help("Run (Return)").accessibilityLabel("Submit instruction")
+            .buttonStyle(.plain).disabled(empty || model.voice.transcribing).help("Run (Return)").accessibilityLabel("Submit instruction")
         }
         .padding(.leading, 12).padding(.trailing, 8)
         .frame(height: compact ? 42 : 50)
@@ -247,6 +262,7 @@ struct AskField: View {
     }
 
     private var placeholder: String {
+        if model.voice.transcribing { return "Waiting for transcript…" }
         if model.voice.listening { return "Listening…" }
         if model.isRunning { return "Add a correction, or say “stop”" }
         return model.mode == .assist ? "What do you need help finding?" : "Ask OpenDive to…"

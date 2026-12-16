@@ -69,7 +69,7 @@ enum Depth {
     static let onPlate = Color(light: 0xFBF5E6, dark: 0x17130F)
     static let text = Color(light: 0x1B1611, dark: 0xF3EAD7)
     static let text2 = Color(light: 0x6E5F4C, dark: 0xA8977D)
-    static let text3 = Color(light: 0x958570, dark: 0x7A6A55)
+    static let text3 = Color(light: 0x71604D, dark: 0xAD9E88)
 
     /// Inkbench's highlighter: the brand plate. `turmeric` is its readable ink on paper.
     static let highlighter = Color(light: 0xF0B429, dark: 0xF0B429)
@@ -81,8 +81,8 @@ enum Depth {
     static let azure = Color(light: 0x3D6A9A, dark: 0xA9BCCB)
     static let coral = Color(light: 0xB4232A, dark: 0xF06A52)
     static let amber = turmeric
-    static let mint = Color(light: 0x1C7A3A, dark: 0x7FD196)
-    static let rose = ember
+    static let mint = Color(light: 0x16652F, dark: 0x7FD196)
+    static let rose = Color(light: 0xA33022, dark: 0xFF826A)
     /// The plate printed under panels: ink on paper, a dim highlighter on stage.
     static let plate = Color(lightRGBA: (0x1B1611, 0.92), darkRGBA: (0xF0B429, 0.55))
 

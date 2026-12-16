@@ -1,12 +1,13 @@
 import AppKit
 import SwiftUI
 import OpenDiveCore
+import OpenDiveMac
 
 /// Maps global screen points (top-left origin) into a view's coordinate space.
 struct OverlayGeometry {
     var origin: CGPoint
     var scale: CGFloat
-    func point(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - origin.x) * scale, y: (p.y - origin.y) * scale) }
+    func point(_ p: CGPoint) -> CGPoint { CursorLayout.local(p, origin: origin, scale: scale) }
     func rect(_ r: CGRect) -> CGRect {
         let o = point(r.origin)
         return CGRect(x: o.x, y: o.y, width: r.width * scale, height: r.height * scale)
@@ -41,8 +42,8 @@ struct OverlayView: View {
             }
             if let c = model.cursorPoint {
                 AgentCursor(style: model.settings.appearance.cursorStyle, point: geometry.point(c), glideMs: model.cursorGlideMs,
-                            intent: model.cursorIntent, pulse: model.clickPulse)
-                    .transition(.scale.combined(with: .opacity))
+                            intent: model.cursorIntent, pulse: model.clickPulse, target: model.highlight.map(geometry.rect))
+                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -51,7 +52,7 @@ struct OverlayView: View {
         .animation(theme.ease(0.35), value: model.agentActive)
         .animation(theme.spring(), value: model.annotations.count)
         .onChange(of: model.clickPulse) { _, _ in
-            guard let c = model.cursorPoint else { return }
+            guard let c = model.cursorPoint, !theme.reduceMotion else { return }
             let r = Ripple(point: c)
             ripples.append(r)
             Task { try? await Task.sleep(nanoseconds: 700_000_000); ripples.removeAll { $0.id == r.id } }
@@ -79,21 +80,14 @@ struct EdgeGlow: View {
 struct TargetHighlight: View {
     var rect: CGRect
     @Environment(\.theme) private var theme
-    @State private var on = false
     var body: some View {
-        RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(theme.primary.opacity(0.10))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(theme.primary, lineWidth: 2))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.primary.opacity(on ? 0.0 : 0.35), lineWidth: 6)
-                .padding(-5))
-            .shadow(color: theme.primary.opacity(0.45), radius: 12)
+        let border = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        border.stroke(.black.opacity(0.85), lineWidth: 4.5)
+            .overlay(border.stroke(Depth.highlighter, lineWidth: 2.5))
+            .overlay(border.stroke(.white, style: StrokeStyle(lineWidth: 1, dash: [3, 7])).padding(-3))
             .frame(width: rect.width, height: rect.height)
             .position(x: rect.midX, y: rect.midY)
-            .animation(theme.spring(0.3), value: rect)
-            .onAppear {
-                guard !theme.reduceMotion else { return }
-                withAnimation(.easeOut(duration: 1.1).repeatForever(autoreverses: false)) { on = true }
-            }
+            .transaction { $0.animation = nil }
     }
 }
 
@@ -104,9 +98,10 @@ struct RippleView: View {
     @State private var expanded = false
     var body: some View {
         ZStack {
-            Circle().stroke(theme.primary, lineWidth: expanded ? 0.5 : 2.5)
+            Circle().stroke(.black, lineWidth: expanded ? 2 : 5)
+                .overlay(Circle().stroke(Depth.highlighter, lineWidth: expanded ? 1 : 2.5))
                 .frame(width: expanded ? 64 : 8, height: expanded ? 64 : 8)
-            Circle().fill(theme.primary.opacity(expanded ? 0 : 0.35)).frame(width: expanded ? 24 : 8, height: expanded ? 24 : 8)
+            Circle().stroke(.white.opacity(expanded ? 0 : 0.85), lineWidth: 1.5).frame(width: expanded ? 24 : 8, height: expanded ? 24 : 8)
         }
         .opacity(expanded ? 0 : 1)
         .position(point)
@@ -202,8 +197,10 @@ final class OverlayController {
     }
 
     func rebuild() {
+        let visible = windows.contains(where: \.isVisible)
         for w in windows { w.orderOut(nil) }
         windows = []
+        if visible { show() }
     }
 
     private func build() {

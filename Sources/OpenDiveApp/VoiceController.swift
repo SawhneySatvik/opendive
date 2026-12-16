@@ -54,6 +54,14 @@ final class VoiceController {
 
     var usesCloudVoice: Bool { provider == .sarvam }
 
+    /// MOCK states for the offscreen view exporter. Never touches audio or provider clients.
+    func previewSpeech(listening: Bool = false, transcribing: Bool = false) {
+        guard CommandLine.arguments.contains(where: { $0.hasPrefix("--snapshot=") }) else { return }
+        self.listening = listening
+        self.transcribing = transcribing
+        partial = listening ? "Open Mail and draft a message to Dana" : ""
+    }
+
     func silence() {
         synthesizer.stopSpeaking(at: .immediate)
         speechTask?.cancel()
