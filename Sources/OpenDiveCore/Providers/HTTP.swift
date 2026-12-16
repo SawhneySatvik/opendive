@@ -131,6 +131,24 @@ enum HTTPSupport {
         return r
     }
 
+    /// Sends a request, retrying rate-limited and overloaded responses (429, 502, 503). Waits for the
+    /// server's `Retry-After` seconds when given, otherwise 2, 4, 8 s, never longer than `maxWaitSeconds`.
+    /// Cancellation (a stop) ends the wait immediately because `sleep` throws.
+    static func sendRetrying(_ transport: any HTTPTransport, _ request: URLRequest, attempts: Int, maxWaitSeconds: Double,
+                             sleep: @Sendable (Double) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1e9)) })
+        async throws -> (Data, HTTPURLResponse, HTTPTiming) {
+        var attempt = 1
+        var backoff = 2.0
+        while true {
+            let (data, resp, timing) = try await transport.send(request)
+            guard [429, 502, 503].contains(resp.statusCode), attempt < attempts else { return (data, resp, timing) }
+            let hinted = resp.value(forHTTPHeaderField: "retry-after").flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            try await sleep(min(maxWaitSeconds, max(0, hinted ?? backoff)))
+            backoff *= 2
+            attempt += 1
+        }
+    }
+
     static func ensureOK(_ resp: HTTPURLResponse, _ data: Data) throws {
         guard (200..<300).contains(resp.statusCode) else {
             throw ProviderError.http(status: resp.statusCode, body: String(data: data, encoding: .utf8) ?? "")

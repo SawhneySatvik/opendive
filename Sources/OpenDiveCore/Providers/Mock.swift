@@ -136,9 +136,11 @@ public final class ReplayTransport: HTTPTransport, @unchecked Sendable {
     public struct Canned: Sendable {
         public var status: Int
         public var body: String
-        public init(status: Int = 200, body: String) {
+        public var headers: [String: String]
+        public init(status: Int = 200, body: String, headers: [String: String] = [:]) {
             self.status = status
             self.body = body
+            self.headers = headers
         }
     }
 
@@ -162,7 +164,7 @@ public final class ReplayTransport: HTTPTransport, @unchecked Sendable {
 
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse, HTTPTiming) {
         let c = try pop(request)
-        let resp = HTTPURLResponse(url: request.url!, statusCode: c.status, httpVersion: "HTTP/1.1", headerFields: nil)!
+        let resp = HTTPURLResponse(url: request.url!, statusCode: c.status, httpVersion: "HTTP/1.1", headerFields: c.headers)!
         return (Data(c.body.utf8), resp, HTTPTiming(firstByteMs: 0, totalMs: 0))
     }
 

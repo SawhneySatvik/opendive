@@ -191,6 +191,11 @@ public struct OpenAICompatibleConfig: Codable, Sendable, Hashable {
     public var systemSuffix: String = ""
     public var timeoutSeconds: Double = 60
     public var pricing: Pricing?
+    /// `max_tokens` for most servers; OpenAI's current models accept only `max_completion_tokens`.
+    public var maxTokensField: String = "max_tokens"
+    /// Attempts for rate-limited or overloaded responses (429, 502, 503), including the first.
+    public var retryAttempts: Int = 4
+    public var retryMaxWaitSeconds: Double = 30
     public init() {}
 }
 
@@ -235,7 +240,7 @@ public struct OpenAICompatibleModel: StructuredModel {
             }
         }
         var body: [String: JSONValue] = ["model": .string(config.model), "messages": .array(msgs),
-                                         "max_tokens": .number(Double(request.maxTokens)), "stream": false]
+                                         config.maxTokensField: .number(Double(request.maxTokens)), "stream": false]
         body["response_format"] = config.jsonSchemaResponseFormat
             ? ["type": "json_schema", "json_schema": ["name": .string(request.schemaName), "schema": request.schema, "strict": true]]
             : ["type": "json_object"]
@@ -243,7 +248,8 @@ public struct OpenAICompatibleModel: StructuredModel {
         let req = try HTTPSupport.jsonRequest(url: config.baseURL.appendingPathComponent("chat/completions"), headers: headers,
                                               body: .object(body), timeout: config.timeoutSeconds)
         let t0 = clock.nowNs()
-        let (data, resp, _) = try await transport.send(req)
+        let (data, resp, _) = try await HTTPSupport.sendRetrying(transport, req, attempts: config.retryAttempts,
+                                                                 maxWaitSeconds: config.retryMaxWaitSeconds)
         try HTTPSupport.ensureOK(resp, data)
         let v = try JSONValue.parse(data)
         let text = v["choices"]?[0]?["message"]?["content"]?.stringValue ?? ""

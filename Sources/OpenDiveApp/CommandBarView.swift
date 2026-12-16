@@ -2,178 +2,186 @@ import SwiftUI
 import OpenDiveCore
 import OpenDiveMac
 
+/// The floating command bar (⌥Space): Spotlight-scale input, then the task as plain-language
+/// steps. Router diagnostics appear only in Research mode.
 struct CommandBarView: View {
     @Environment(AppModel.self) private var model
     @FocusState private var inputFocused: Bool
     @State private var appeared = false
 
     var body: some View {
-        @Bindable var model = model
         let theme = model.theme
         VStack(spacing: 0) {
-            inputRow.disabled(model.confirmation != nil || model.preview != nil)
-            if let end = model.voice.deadline { ListeningIndicator(deadline: end).padding(.horizontal, 14) }
-            if let plan = model.preview { PreviewCard(plan: plan).padding(.horizontal, 14) }
-            if let error = model.previewError { Text(error).foregroundStyle(.red).font(.callout) }
-            if model.voice.listening || !model.voice.partial.isEmpty || model.voice.error != nil { voiceRow.transition(.opacity.combined(with: .move(edge: .top))) }
-            if !model.voice.interpretation.isEmpty {
-                HStack(spacing: 6) {
-                    Image(systemName: "sparkles").font(.system(size: 10)).foregroundStyle(model.theme.secondary)
-                    ForEach(Array(model.voice.interpretation.enumerated()), id: \.offset) { i, step in
-                        if i > 0 { Image(systemName: "chevron.right").font(.system(size: 8)).foregroundStyle(.tertiary) }
-                        Text(step).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+            inputRow
+            voice
+            do {
+                Rectangle().fill(Depth.hairline).frame(height: 1)
+                VStack(alignment: .leading, spacing: 10) {
+                    if let plan = model.preview { PreviewCard(plan: plan) }
+                    if let error = model.previewError {
+                        Label(error, systemImage: "exclamationmark.circle.fill").font(.system(size: 12.5)).foregroundStyle(Depth.rose)
                     }
-                    Spacer()
+                    if let c = model.confirmation {
+                        ConfirmationCard(pending: c)
+                            .transition(.asymmetric(insertion: .scale(scale: 0.97).combined(with: .opacity), removal: .opacity))
+                    }
+                    if let reason = model.pausedReason, model.isRunning {
+                        PausedBanner(reason: reason).transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                    if !visibleActivity.isEmpty { StepTimeline(items: visibleActivity) }
+                    if let s = model.summary, !model.isRunning { SummaryCard(summary: s) }
+                    if model.activity.isEmpty && !model.isRunning && model.preview == nil { IdleSuggestions() }
                 }
-                .padding(.horizontal, 54).padding(.bottom, 8)
-                .transition(.opacity)
+                .padding(14)
             }
-            if let c = model.confirmation {
-                ConfirmationCard(pending: c).padding(.horizontal, 14).padding(.top, 6)
-                    .transition(.asymmetric(insertion: .scale(scale: 0.96).combined(with: .opacity), removal: .opacity))
-            }
-            if let reason = model.pausedReason, model.isRunning {
-                PausedBanner(reason: reason).padding(.horizontal, 14).padding(.top, 6).transition(.move(edge: .top).combined(with: .opacity))
-            }
-            if !model.activity.isEmpty {
-                ActivityList().padding(.top, 4).transition(.opacity)
-            }
-            if let s = model.summary, !model.isRunning {
-                SummaryCard(summary: s).padding(.horizontal, 14).padding(.top, 4).transition(.scale(scale: 0.97).combined(with: .opacity))
-            }
-            if !model.notes.isEmpty && !model.isRunning {
-                NotesView(notes: model.notes).padding(.horizontal, 14).padding(.top, 6)
-            }
-            if model.activity.isEmpty && !model.isRunning && model.preview == nil {
-                IdleSuggestions().padding(.horizontal, 14).padding(.top, 2)
-            }
-            FooterBar().padding(.horizontal, 14).padding(.vertical, 10)
+            Rectangle().fill(Depth.hairline).frame(height: 1)
+            FooterBar().padding(.horizontal, 14).padding(.vertical, 9)
         }
         .frame(width: CGFloat(model.settings.appearance.panelWidth))
         .background(GlassBackground())
-        .overlay(alignment: .top) {
+        .overlay {
             if model.agentActive {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(theme.angular, lineWidth: 1.5)
-                    .opacity(0.8)
-                    .allowsHitTesting(false)
+                RoundedRectangle(cornerRadius: Depth.Radius.panel, style: .continuous)
+                    .strokeBorder(theme.angular, lineWidth: 1.5).opacity(0.85).allowsHitTesting(false)
             }
         }
         .scaleEffect(appeared ? 1 : 0.97)
         .opacity(appeared ? 1 : 0)
         .environment(\.theme, theme)
+        .tint(theme.primary)
         .animation(theme.spring(), value: model.activity.count)
         .animation(theme.spring(), value: model.confirmation?.id)
         .animation(theme.spring(), value: model.pausedReason)
         .animation(theme.spring(), value: model.summary)
         .animation(theme.spring(), value: model.voice.listening)
         .onAppear {
-            withAnimation(theme.spring(0.34)) { appeared = true }
+            withAnimation(theme.spring(0.3)) { appeared = true }
             inputFocused = true
         }
         .onReceive(NotificationCenter.default.publisher(for: .openDiveFocusInput)) { _ in inputFocused = true }
     }
 
+    /// Steps shown to the user. Rule diagnostics, routes and finished thoughts only in Research mode.
+    private var visibleActivity: [ActivityItem] {
+        let research = model.mode == .research
+        return model.activity.enumerated().compactMap { i, item in
+            switch item.kind {
+            case .action, .warning, .error: return item
+            case .user: return i == 0 ? nil : item
+            case .thinking: return research || item.status == .running ? item : nil
+            case .info, .route: return research ? item : nil
+            case .done: return nil
+            }
+        }
+    }
+
+    /// Stop stays enabled while a confirmation or plan review is open.
     private var inputRow: some View {
         @Bindable var model = model
+        let blocking = model.confirmation != nil || model.preview != nil
         return HStack(spacing: 12) {
-            AgentOrb(active: model.isRunning, listening: model.voice.listening, state: model.companion).frame(width: 26, height: 26)
+            Lens(state: model.companion, level: model.voice.levels.last ?? 0).frame(width: 26, height: 26)
             ZStack(alignment: .leading) {
                 if model.input.isEmpty {
-                    Text(placeholder).font(.system(size: 19, weight: .regular)).foregroundStyle(.secondary.opacity(0.8)).lineLimit(1)
+                    Text(placeholder).font(.system(size: 20)).foregroundStyle(Depth.text3).lineLimit(1)
                 }
                 TextField("", text: $model.input)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 19, weight: .regular))
+                    .font(.system(size: 20))
                     .focused($inputFocused)
                     .onSubmit { model.submit() }
+                    .accessibilityLabel("Instruction")
             }
+            .disabled(blocking)
             if model.voice.listening {
-                Waveform(levels: model.voice.levels, active: true).frame(width: 110).transition(.opacity)
+                Waveform(levels: model.voice.levels, active: true).frame(width: 96).transition(.opacity)
             }
-            MicButton()
+            MicButton().disabled(blocking)
             ModeMenu()
             if model.isRunning {
                 StopButton()
             } else {
+                let empty = model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 Button { model.submit() } label: {
-                    Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                    Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(empty ? Depth.text3 : Color(light: 0xFFFFFF, dark: 0x04151A))
                         .frame(width: 30, height: 30)
-                        .background(Circle().fill(model.theme.gradient).opacity(model.input.isEmpty ? 0.35 : 1))
+                        .background(Circle().fill(empty ? AnyShapeStyle(Depth.sunken) : AnyShapeStyle(model.theme.gradient)))
                 }
-                .buttonStyle(.plain)
-                .disabled(model.input.isEmpty)
-                .help("Run (Return)")
+                .buttonStyle(.plain).disabled(empty).help("Run (Return)").accessibilityLabel("Submit instruction")
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 10)
+        .frame(height: 64)
     }
 
     private var placeholder: String {
         if model.voice.listening { return "Listening…" }
-        if model.isRunning { return "Add a correction, or say “stop”…" }
-        switch model.mode {
-        case .assist: return "What do you need help finding?"
-        default: return "What should OpenDive do?"
-        }
+        if model.isRunning { return "Add a correction, or say “stop”" }
+        return model.mode == .assist ? "What do you need help finding?" : "What should OpenDive do?"
     }
 
-    private var voiceRow: some View {
-        HStack(spacing: 8) {
-            if let e = model.voice.error {
-                Image(systemName: "mic.slash").foregroundStyle(Theme.warning)
-                Text(e).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
-            } else {
-                Circle().fill(model.voice.speaking ? Theme.danger : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-                Text(model.voice.partial.isEmpty ? (model.settings.voice.holdToTalk ? "Hold to talk — release to send" : "Speak now — click the mic to send") : model.voice.partial)
-                    .font(.system(size: 13, weight: .regular)).italic(model.voice.partial.isEmpty)
-                    .foregroundStyle(model.voice.partial.isEmpty ? .secondary : .primary)
-                    .lineLimit(2)
-                    .contentTransition(.interpolate)
+    @ViewBuilder private var voice: some View {
+        if let end = model.voice.deadline { ListeningIndicator(deadline: end).padding(.horizontal, 14).padding(.bottom, 10) }
+        if model.voice.listening || !model.voice.partial.isEmpty || model.voice.error != nil {
+            HStack(spacing: 8) {
+                if let e = model.voice.error {
+                    Image(systemName: "mic.slash").foregroundStyle(Depth.amber)
+                    Text(e).font(.system(size: 12.5)).foregroundStyle(Depth.text2).lineLimit(2)
+                } else {
+                    Circle().fill(model.voice.speaking ? Depth.azure : Depth.text3).frame(width: 7, height: 7)
+                    Text(model.voice.partial.isEmpty ? (model.settings.voice.holdToTalk ? "Hold to talk, release to send" : "Speak now, click the mic to send") : model.voice.partial)
+                        .font(.system(size: 13.5)).italic(model.voice.partial.isEmpty)
+                        .foregroundStyle(model.voice.partial.isEmpty ? Depth.text2 : Depth.text)
+                        .lineLimit(2).contentTransition(.interpolate)
+                }
+                Spacer()
             }
-            Spacer()
+            .padding(.leading, 54).padding(.trailing, 16).padding(.bottom, 10)
+            .transition(.opacity.combined(with: .move(edge: .top)))
         }
-        .padding(.horizontal, 54)
-        .padding(.bottom, 8)
+        if !model.voice.interpretation.isEmpty {
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles").font(.system(size: 10)).foregroundStyle(Depth.azure)
+                ForEach(Array(model.voice.interpretation.enumerated()), id: \.offset) { i, step in
+                    if i > 0 { Image(systemName: "chevron.right").font(.system(size: 8)).foregroundStyle(Depth.text3) }
+                    Text(step).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Depth.text2)
+                }
+                Spacer()
+            }
+            .padding(.leading, 54).padding(.bottom, 10)
+            .transition(.opacity)
+        }
     }
 }
 
-/// The agent's "presence": a softly rotating gradient orb that pulses while working or listening.
+/// Compatibility wrapper: every companion drawing is the Lens.
 struct AgentOrb: View {
     var active: Bool
     var listening: Bool
     var state: CompanionState = .idle
-    @Environment(\.theme) private var theme
-
+    @Environment(AppModel.self) private var model
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: theme.reduceMotion || !(active || listening))) { t in
-            let time = t.date.timeIntervalSinceReferenceDate
-            let pulse = (active || listening) ? 1 + 0.06 * sin(time * (listening ? 6 : 3)) : 1
-            ZStack {
-                Circle().fill(theme.angular).rotationEffect(.degrees(active ? time * 90 : 0)).blur(radius: 0.5)
-                Image(systemName: state.symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
-            }
-            .accessibilityLabel(state.label)
-            .scaleEffect(theme.reduceMotion ? 1 : pulse)
-            .shadow(color: theme.primary.opacity(active ? 0.7 : 0.3), radius: active ? 8 : 4)
-        }
+        Lens(state: listening ? .listening : (state == .idle && active ? .thinking : state),
+             level: model.voice.levels.last ?? 0)
     }
 }
 
 struct MicButton: View {
     @Environment(AppModel.self) private var model
+    @State private var hover = false
     var body: some View {
+        let on = model.voice.listening
         Button { model.toggleListening() } label: {
-            Image(systemName: model.voice.listening ? "mic.fill" : "mic")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(model.voice.listening ? .white : .secondary)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(model.voice.listening ? AnyShapeStyle(model.theme.gradient) : AnyShapeStyle(Color.primary.opacity(0.07))))
+            Image(systemName: on ? "mic.fill" : "mic")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(on ? Color.white : (hover ? Depth.text : Depth.text2))
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(on ? AnyShapeStyle(Depth.azure) : AnyShapeStyle(Color.primary.opacity(hover ? 0.08 : 0.0))))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(model.voice.listening ? "End listening" : "Start voice command")
+        .onHover { hover = $0 }
+        .accessibilityLabel(on ? "End listening" : "Start voice command")
         .disabled(!model.settings.voice.enabled)
         .help("Voice (\(HotkeyCenter.Hotkey(model.settings.hotkeys.pushToTalk)?.description ?? ""))")
     }
@@ -181,21 +189,11 @@ struct MicButton: View {
 
 struct StopButton: View {
     @Environment(AppModel.self) private var model
-    @State private var hover = false
     var body: some View {
-        Button { model.stop() } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "stop.fill").font(.system(size: 10, weight: .bold))
-                Text("Stop").font(.system(size: 12, weight: .semibold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 12).frame(height: 30)
-            .background(Capsule().fill(Theme.danger.opacity(hover ? 1 : 0.88)))
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .help("Stop now (⎋⎋ or \(HotkeyCenter.Hotkey(model.settings.hotkeys.emergencyStop)?.description ?? ""))")
-        .keyboardShortcut(".", modifiers: .command)
+        Button { model.stop() } label: { Label("Stop", systemImage: "stop.fill") }
+            .buttonStyle(.depth(.danger))
+            .help("Stop now (⎋⎋ or \(HotkeyCenter.Hotkey(model.settings.hotkeys.emergencyStop)?.description ?? ""))")
+            .keyboardShortcut(".", modifiers: .command)
     }
 }
 
@@ -216,36 +214,58 @@ struct ModeMenu: View {
                 }
             }
         } label: {
-            Chip(icon: model.mode.icon, text: model.mode.title, tint: model.theme.primary)
+            HStack(spacing: 5) {
+                Image(systemName: model.mode.icon).font(.system(size: 10.5, weight: .semibold))
+                Text(model.mode.title).font(.system(size: 12, weight: .semibold))
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(Depth.text3)
+            }
+            .foregroundStyle(Depth.text)
+            .padding(.horizontal, 10).frame(height: 28)
+            .background(Capsule().fill(Depth.sunken))
+            .overlay(Capsule().strokeBorder(Depth.hairline))
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
         .fixedSize()
         .disabled(model.isRunning)
         .help(model.mode.explanation)
     }
 }
 
-struct ActivityList: View {
+/// The task as a vertical list of steps joined by a thin rail.
+struct StepTimeline: View {
     @Environment(AppModel.self) private var model
+    var items: [ActivityItem]
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 2) {
-                    ForEach(model.activity) { item in
-                        ActivityRow(item: item, showReasoning: model.settings.appearance.showReasoning)
-                            .id(item.id)
-                            .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+        VStack(alignment: .leading, spacing: 0) {
+            if !model.instruction.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: AppGlyph.for(model.instruction).symbol).font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Depth.text2)
+                    Text(model.instruction).font(.system(size: 13.5, weight: .semibold)).lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    if model.isRunning {
+                        Text(model.startedAt, style: .timer).font(.system(size: 11, design: .monospaced)).foregroundStyle(Depth.text3)
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
+                .padding(.bottom, 10)
             }
-            .frame(maxHeight: 300)
-            .fixedSize(horizontal: false, vertical: true)
-            .scrollIndicators(.never)
-            .onChange(of: model.activity.count) { _, _ in
-                if let last = model.activity.last { withAnimation(model.theme.spring()) { proxy.scrollTo(last.id, anchor: .bottom) } }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                            ActivityRow(item: item, research: model.mode == .research, last: i == items.count - 1)
+                                .id(item.id)
+                                .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+                        }
+                    }
+                }
+                .frame(maxHeight: 280)
+                .fixedSize(horizontal: false, vertical: true)
+                .scrollIndicators(.never)
+                .onChange(of: items.count) { _, _ in
+                    if let last = items.last { withAnimation(model.theme.spring()) { proxy.scrollTo(last.id, anchor: .bottom) } }
+                }
             }
         }
     }
@@ -253,38 +273,43 @@ struct ActivityList: View {
 
 struct ActivityRow: View {
     var item: ActivityItem
-    var showReasoning: Bool
+    var research: Bool
+    var last: Bool
     @Environment(\.theme) private var theme
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            ZStack {
-                Circle().fill(tint.opacity(0.14)).frame(width: 24, height: 24)
-                if item.status == .running {
-                    Circle().trim(from: 0, to: 0.7).stroke(theme.gradient, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                        .frame(width: 24, height: 24).rotationEffect(.degrees(0)).modifier(Spin(active: !theme.reduceMotion))
+            VStack(spacing: 0) {
+                ZStack {
+                    Circle().fill(tint.opacity(item.status == .running ? 0.0 : 0.14)).frame(width: 20, height: 20)
+                    if item.status == .running {
+                        Circle().trim(from: 0, to: 0.7).stroke(theme.gradient, style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+                            .frame(width: 18, height: 18).modifier(Spin(active: !theme.reduceMotion))
+                    }
+                    Image(systemName: statusIcon).font(.system(size: 9, weight: .bold)).foregroundStyle(tint)
+                        .contentTransition(.symbolEffect(.replace.downUp))
+                        .symbolEffect(.bounce, value: item.status == .ok)
                 }
-                Image(systemName: statusIcon).font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
-                    .contentTransition(.symbolEffect(.replace))
+                .frame(width: 20, height: 20)
+                if !last { Rectangle().fill(Depth.hairline).frame(width: 1.5).frame(maxHeight: .infinity) }
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
-                    .font(.system(size: 13, weight: item.kind == .user || item.kind == .done ? .semibold : .regular))
-                    .foregroundStyle(item.status == .blocked ? .secondary : .primary)
-                    .shimmer(item.status == .running && item.kind == .thinking)
-                    .lineLimit(item.kind == .done || item.kind == .user ? 4 : 2)
-                if let d = item.detail, showReasoning || item.status != .ok {
-                    Text(d).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                    .font(.system(size: 13, weight: item.kind == .user ? .semibold : .regular))
+                    .foregroundStyle(item.status == .blocked ? Depth.text2 : Depth.text)
+                    .shimmer(item.status == .running && item.kind == .thinking && !theme.reduceMotion)
+                    .lineLimit(2)
+                if let d = item.detail, research || item.status == .failed || item.status == .blocked || item.kind == .user {
+                    Text(d).font(.system(size: 11.5)).foregroundStyle(Depth.text2).lineLimit(2)
                 }
             }
+            .padding(.top, 1)
+            .padding(.bottom, last ? 0 : 12)
             Spacer(minLength: 6)
-            if let l = item.latencyMs {
-                Text(l < 1 ? "<1 ms" : (l < 1000 ? "\(Int(l)) ms" : String(format: "%.1f s", l / 1000)))
-                    .font(.system(size: 10, weight: .medium, design: .monospaced)).foregroundStyle(.tertiary)
+            if research, let l = item.latencyMs {
+                Text(Format.duration(max(l, 1))).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(Depth.text3).padding(.top, 2)
             }
         }
-        .padding(.horizontal, 8).padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(item.kind == .user ? Color.primary.opacity(0.05) : .clear))
     }
 
     private var statusIcon: String {
@@ -298,16 +323,16 @@ struct ActivityRow: View {
 
     private var tint: Color {
         switch item.status {
-        case .ok: return item.kind == .thinking ? theme.secondary : Theme.success
-        case .failed: return Theme.danger
-        case .blocked: return Theme.warning
+        case .ok: return item.kind == .thinking ? Depth.azure : Depth.mint
+        case .failed: return Depth.rose
+        case .blocked: return Depth.amber
         case .running: return theme.primary
         case .neutral:
             switch item.kind {
-            case .warning: return Theme.warning
-            case .error: return Theme.danger
-            case .route: return theme.secondary
-            default: return .secondary
+            case .warning: return Depth.amber
+            case .error: return Depth.rose
+            case .route: return Depth.azure
+            default: return Depth.text2
             }
         }
     }
@@ -324,6 +349,7 @@ struct Spin: ViewModifier {
     }
 }
 
+/// Asks before a consequential step. Timing out declines.
 struct ConfirmationCard: View {
     var pending: PendingConfirmation
     @Environment(AppModel.self) private var model
@@ -331,47 +357,56 @@ struct ConfirmationCard: View {
 
     var body: some View {
         let r = pending.request
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.shield.fill").font(.system(size: 16)).foregroundStyle(Theme.warning)
-                Text("Allow this action?").font(.system(size: 14, weight: .semibold))
-                Chip(text: "\(r.risk) risk".capitalized, tint: r.risk >= .high ? Theme.danger : Theme.warning)
-                Spacer()
-                TimelineView(.periodic(from: .now, by: 1)) { t in
-                    let left = max(0, Int(r.timeoutSeconds - t.date.timeIntervalSince(pending.started)))
-                    ZStack {
-                        Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 2.5)
-                        Circle().trim(from: 0, to: CGFloat(left) / CGFloat(max(1, r.timeoutSeconds)))
-                            .stroke(Theme.warning, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
-                            .animation(.linear(duration: 1), value: left)
-                        Text("\(left)").font(.system(size: 9, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
-                    }.frame(width: 24, height: 24)
-                }
-            }
-            Text(r.summary).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
-            if !r.reasons.isEmpty {
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach(r.reasons, id: \.self) { reason in
-                        Label(reason, systemImage: "smallcircle.filled.circle").font(.system(size: 11)).foregroundStyle(.secondary)
+        let high = r.risk >= .high
+        let step = model.activity.first { $0.actionID == r.actionID }?.title ?? r.summary
+        DepthCard(tint: Depth.coral, padding: 14) {
+            VStack(alignment: .leading, spacing: 11) {
+                HStack(spacing: 10) {
+                    Image(systemName: "hand.raised.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 24, height: 24).background(Circle().fill(Depth.coral))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Allow this step?").font(.system(size: 13.5, weight: .semibold))
+                        Text(high ? "High risk: it may be hard to undo" : "Needs your OK").font(.system(size: 11.5)).foregroundStyle(Depth.text2)
+                    }
+                    Spacer()
+                    TimelineView(.periodic(from: .now, by: 1)) { t in
+                        let left = max(0, Int(r.timeoutSeconds - t.date.timeIntervalSince(pending.started)))
+                        ZStack {
+                            Circle().stroke(Depth.coral.opacity(0.2), lineWidth: 2.5)
+                            Circle().trim(from: 0, to: CGFloat(left) / CGFloat(max(1, r.timeoutSeconds)))
+                                .stroke(Depth.coral, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+                                .animation(.linear(duration: 1), value: left)
+                            Text("\(left)").font(.system(size: 9.5, weight: .semibold).monospacedDigit()).foregroundStyle(Depth.text2)
+                        }
+                        .frame(width: 26, height: 26)
+                        .accessibilityLabel("\(left) seconds left")
                     }
                 }
-            }
-            HStack {
-                Text("Timeout denies.").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("Deny") { model.resolveConfirmation(false) }
-                    .keyboardShortcut(.cancelAction)
-                    .controlSize(.large)
-                Button("Allow once") { model.resolveConfirmation(true) }
-                    .keyboardShortcut(.return, modifiers: [.command])
-                    .controlSize(.large)
-                    .tint(r.risk >= .high ? Theme.danger : theme.primary)
-                    .buttonStyle(.borderedProminent)
+                Text(step).font(.system(size: 14, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 10).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Depth.sunken))
+                if !r.reasons.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(r.reasons.prefix(3), id: \.self) { reason in
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Circle().fill(Depth.coral.opacity(0.7)).frame(width: 4, height: 4).offset(y: -2)
+                                Text(reason.prefix(1).uppercased() + reason.dropFirst()).font(.system(size: 11.5)).foregroundStyle(Depth.text2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+                HStack(spacing: 8) {
+                    Text("Declines on its own if you don't answer.").font(.system(size: 11)).foregroundStyle(Depth.text3)
+                    Spacer()
+                    Button("Deny") { model.resolveConfirmation(false) }
+                        .buttonStyle(.depth(.secondary, compact: true)).keyboardShortcut(.cancelAction)
+                    Button("Allow once") { model.resolveConfirmation(true) }
+                        .buttonStyle(.depth(high ? .danger : .primary, compact: true)).keyboardShortcut(.defaultAction)
+                }
             }
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.warning.opacity(0.09)))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.warning.opacity(0.4), lineWidth: 1))
     }
 }
 
@@ -379,45 +414,52 @@ struct PausedBanner: View {
     var reason: String
     @Environment(AppModel.self) private var model
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "pause.circle.fill").font(.system(size: 18)).foregroundStyle(Theme.warning)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("You have control").font(.system(size: 13, weight: .semibold))
-                Text("\(reason). OpenDive never resumes on its own.").font(.system(size: 11)).foregroundStyle(.secondary)
+        DepthCard(tint: Depth.amber) {
+            HStack(spacing: 10) {
+                Lens(state: .paused).frame(width: 22, height: 22)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("You have control").font(.system(size: 13, weight: .semibold))
+                    Text("\(reason). OpenDive never resumes on its own.").font(.system(size: 11.5)).foregroundStyle(Depth.text2)
+                }
+                Spacer()
+                Button("Stop") { model.stop() }.buttonStyle(.depth(.secondary, compact: true))
+                Button("Resume") { model.resume() }.buttonStyle(.depth(.primary, compact: true))
             }
-            Spacer()
-            Button("Stop") { model.stop() }.controlSize(.regular)
-            Button("Resume") { model.resume() }.buttonStyle(.borderedProminent).controlSize(.regular)
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.05)))
     }
 }
 
+/// One line under a finished task: outcome, time, steps, model calls, cost.
 struct SummaryCard: View {
+    @Environment(AppModel.self) private var model
     var summary: TaskSummaryInfo
-    @Environment(\.theme) private var theme
     var body: some View {
-        HStack(spacing: 8) {
-            Chip(icon: "clock", text: summary.durationMs < 1000 ? "\(Int(summary.durationMs)) ms" : String(format: "%.1f s", summary.durationMs / 1000))
-            Chip(icon: "cursorarrow.click", text: "\(summary.actions) action\(summary.actions == 1 ? "" : "s")")
-            Chip(icon: "sparkles", text: "\(summary.modelCalls) model call\(summary.modelCalls == 1 ? "" : "s")")
-            Chip(icon: "dollarsign.circle", text: summary.costKnown ? String(format: "$%.4f", summary.costUSD) : "cost unknown")
-            Chip(icon: "point.3.connected.trianglepath.dotted", text: summary.architecture.title, tint: theme.secondary)
-            Spacer()
+        let (title, color, symbol): (String, Color, String) = switch summary.outcome {
+        case .completed: ("Done", Depth.mint, "checkmark")
+        case .cancelled: ("Stopped", Depth.amber, "stop.fill")
+        case .failed: ("Couldn't finish", Depth.rose, "exclamationmark")
         }
-    }
-}
-
-struct NotesView: View {
-    var notes: [String]
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(notes, id: \.self) { n in
-                Label(n, systemImage: "info.circle").font(.system(size: 11)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color(light: 0xFFFFFF, dark: 0x06121A))
+                    .frame(width: 20, height: 20).background(Circle().fill(color))
+                Text("\(title) in \(Format.duration(summary.durationMs))").font(.system(size: 13, weight: .semibold))
+                Text("·").foregroundStyle(Depth.text3)
+                Text("\(summary.actions) step\(summary.actions == 1 ? "" : "s") · \(summary.modelCalls == 0 ? "no model calls" : "\(summary.modelCalls) model call\(summary.modelCalls == 1 ? "" : "s")") · \(Format.cost(summary.costUSD, known: summary.costKnown))")
+                    .font(.system(size: 12).monospacedDigit()).foregroundStyle(Depth.text2)
+                Spacer()
+                Chip(icon: "point.3.connected.trianglepath.dotted", text: summary.architecture.title, tint: Depth.text2)
+            }
+            if summary.outcome != .completed && !summary.text.isEmpty {
+                Text(summary.text).font(.system(size: 12.5)).foregroundStyle(Depth.text2).fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 30)
+            }
+            if summary.outcome != .completed || model.mode == .research {
+                ForEach(model.notes.prefix(2), id: \.self) { n in
+                    Label(n, systemImage: "info.circle").font(.system(size: 11.5)).foregroundStyle(Depth.text3).padding(.leading, 30)
+                }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -425,27 +467,40 @@ struct IdleSuggestions: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            let items = model.target == .sandbox ? ScenarioSuite.practiceExamples : Array(model.history.prefix(5))
+            let practice = model.target == .sandbox
+            let items = practice ? ScenarioSuite.practiceExamples : Array(model.history.prefix(5))
             if !items.isEmpty {
-                Text(model.target == .sandbox ? "Try in the practice desktop" : "Recent")
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+                Text(practice ? "Try in the practice desktop" : "Recent").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Depth.text2)
                 FlowLayout(spacing: 6) {
-                    ForEach(items, id: \.self) { s in
-                        Button { model.input = s; model.submit() } label: {
-                            Text(s).font(.system(size: 12)).padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(Capsule().fill(Color.primary.opacity(0.06)))
-                        }.buttonStyle(.plain)
-                    }
+                    ForEach(items, id: \.self) { s in SuggestionChip(text: s) { model.input = s; model.submit() } }
                 }
             }
-            if !model.suiteIssues.isEmpty {
-                ForEach(model.suiteIssues.prefix(3), id: \.self) { i in
-                    Label(i, systemImage: "exclamationmark.circle").font(.system(size: 11)).foregroundStyle(.secondary)
-                }
+            if model.suiteSummary.isEmpty && !model.settings.privacy.localOnly {
+                Label("Rules only. Add a model in Settings for open-ended tasks.", systemImage: "info.circle")
+                    .font(.system(size: 11.5)).foregroundStyle(Depth.text3).fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 4)
+    }
+}
+
+struct SuggestionChip: View {
+    var text: String
+    var action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        let app = AppGlyph.for(text)
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: app.symbol).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 18, height: 18).background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(app.color.gradient))
+                Text(text).font(.system(size: 12.5)).foregroundStyle(Depth.text).lineLimit(1)
+            }
+            .padding(.leading, 5).padding(.trailing, 11).frame(height: 30)
+            .background(Capsule().fill(hover ? Depth.sunken : Depth.raised))
+            .overlay(Capsule().strokeBorder(Depth.hairline))
+        }
+        .buttonStyle(.plain).onHover { hover = $0 }
     }
 }
 
@@ -457,30 +512,26 @@ struct FooterBar: View {
         @Bindable var model = model
         HStack(spacing: 8) {
             Picker("", selection: $model.target) {
-                Label("Sandbox", systemImage: "square.dashed").tag(ControlTarget.sandbox)
-                Label("Live", systemImage: "macwindow").tag(ControlTarget.live)
+                Text("Practice").tag(ControlTarget.sandbox)
+                Text("This Mac").tag(ControlTarget.live)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 170)
+            .pickerStyle(.segmented).labelsHidden().frame(width: 160).controlSize(.small)
             .disabled(model.isRunning)
-            .help("Sandbox: a practice desktop with synthetic data. Live: your real Mac.")
+            .help("Practice: a simulated desktop with synthetic data. This Mac: your real apps.")
             if model.target == .sandbox {
-                Button { openWindow(id: "sandbox") } label: { Image(systemName: "rectangle.on.rectangle") }
-                    .buttonStyle(.borderless).help("Show the practice desktop")
+                IconButton(symbol: "rectangle.on.rectangle", help: "Show the practice desktop") { openWindow(id: "sandbox") }
             }
-            if let r = model.routeLabel { Chip(icon: "arrow.triangle.branch", text: r, tint: model.theme.secondary) }
-            if model.settings.appearance.showLatencyChips {
-                if let p = model.perceptionMs { Chip(icon: "eye", text: "\(Int(p)) ms") }
-                if let m = model.lastModelMs { Chip(icon: "sparkles", text: m < 1000 ? "\(Int(m)) ms" : String(format: "%.1f s", m / 1000)) }
+            if let m = model.modelLabel { Chip(icon: "cpu", text: Format.modelName(m.replacingOccurrences(of: " · ", with: "/")), tint: Depth.text2) }
+            else if let r = model.routeLabel { Chip(icon: "arrow.triangle.branch", text: r, tint: Depth.text2) }
+            if model.mode == .research {
+                if let p = model.perceptionMs { Chip(icon: "eye", text: Format.duration(max(p, 1))) }
+                if let m = model.lastModelMs { Chip(icon: "sparkles", text: Format.duration(m)) }
             }
-            if model.settings.privacy.localOnly { Chip(icon: "lock.fill", text: "Local only", tint: Theme.success) }
+            if model.settings.privacy.localOnly { Chip(icon: "lock.fill", text: "Local only", tint: Depth.mint) }
             Spacer()
-            if model.taskCost > 0 { Text(String(format: "$%.4f", model.taskCost)).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary) }
-            Button { openWindow(id: "inspector") } label: { Image(systemName: "waveform.path.ecg") }
-                .buttonStyle(.borderless).help("Research inspector")
-            Button { openSettings(); NSApp.activate() } label: { Image(systemName: "gearshape") }
-                .buttonStyle(.borderless).help("Settings")
+            if model.taskCost > 0 { Text(String(format: "$%.4f", model.taskCost)).font(.system(size: 11, design: .monospaced)).foregroundStyle(Depth.text2) }
+            IconButton(symbol: "waveform.path.ecg", help: "Research inspector") { openWindow(id: "inspector") }
+            IconButton(symbol: "gearshape", help: "Settings") { openSettings(); NSApp.activate() }
         }
         .font(.system(size: 12))
     }

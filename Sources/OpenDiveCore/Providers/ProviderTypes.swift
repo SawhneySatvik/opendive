@@ -279,6 +279,7 @@ public protocol CredentialStore: Sendable {
 public struct EnvironmentCredentialStore: CredentialStore {
     public static let variables: [String: String] = [
         "anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY", "openrouter": "OPENROUTER_API_KEY",
+        "nvidia": "NVIDIA_API_KEY", "sarvam": "SARVAM_API_KEY",
     ]
     public init() {}
     public func apiKey(for provider: String) -> String? {

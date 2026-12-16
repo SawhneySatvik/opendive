@@ -52,25 +52,42 @@ struct PreviewCard: View {
     @Environment(AppModel.self) private var model
     let plan: CommandPreview
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Review · \(plan.target == .live ? "This Mac" : "Practice") · \(plan.mode.title)", systemImage: "list.number").bold()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 5) {
-                    ForEach(Array(plan.steps.enumerated()), id: \.offset) { index, step in
-                        Text("\(index + 1). \(step)").fixedSize(horizontal: false, vertical: true)
+        DepthCard(tint: Depth.azure, padding: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: "list.number").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 24, height: 24).background(Circle().fill(Depth.azure))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Review the plan").font(.system(size: 13.5, weight: .semibold))
+                        Text("\(plan.steps.count) step\(plan.steps.count == 1 ? "" : "s") · \(plan.target == .live ? "This Mac" : "Practice desktop") · \(plan.mode.title)")
+                            .font(.system(size: 11.5)).foregroundStyle(Depth.text2)
                     }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }.frame(height: min(164, CGFloat(plan.steps.count * 26 + 12)))
-            Text("Risky actions still need confirmation.").font(.caption).foregroundStyle(.secondary)
-            HStack {
-                Button("Cancel") { model.cancelPreview() }.keyboardShortcut(.cancelAction)
-                Spacer()
-                Text(plan.expires, style: .timer).monospacedDigit().font(.caption)
-                Button("Run plan") { model.approvePreview(plan.id) }
-                    .buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: [.command])
-                    .disabled(plan.mode != model.mode || plan.target != model.target)
+                    Spacer()
+                    Text(plan.expires, style: .timer).font(.system(size: 11, design: .monospaced)).foregroundStyle(Depth.text3)
+                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(Array(plan.steps.enumerated()), id: \.offset) { index, step in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text("\(index + 1)").font(.system(size: 10.5, weight: .semibold).monospacedDigit()).foregroundStyle(Depth.azure)
+                                    .frame(width: 16, alignment: .trailing)
+                                Text(step).font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(height: min(164, CGFloat(plan.steps.count * 24 + 8)))
+                HStack(spacing: 8) {
+                    Text("Risky steps still ask first.").font(.system(size: 11)).foregroundStyle(Depth.text3)
+                    Spacer()
+                    Button("Cancel") { model.cancelPreview() }.buttonStyle(.depth(.secondary, compact: true)).keyboardShortcut(.cancelAction)
+                    Button("Run plan") { model.approvePreview(plan.id) }
+                        .buttonStyle(.depth(.primary, compact: true)).keyboardShortcut(.return, modifiers: [.command])
+                        .disabled(plan.mode != model.mode || plan.target != model.target)
+                }
             }
-        }.padding(12).background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        }
     }
 }
 
@@ -78,11 +95,15 @@ struct ListeningIndicator: View {
     @Environment(AppModel.self) private var model
     let deadline: Date
     var body: some View {
-        HStack {
-            Label("Hands-free", systemImage: "mic.fill").foregroundStyle(Theme.danger).bold()
-            Text(deadline, style: .timer).monospacedDigit()
+        HStack(spacing: 10) {
+            Waveform(levels: model.voice.levels, active: true).frame(width: 54, height: 18)
+            Text("Listening hands-free").font(.system(size: 12.5, weight: .medium))
+            Text(deadline, style: .timer).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Depth.text2)
             Spacer()
-            Button("End listening") { model.voice.cancel() }
-        }.font(.callout).padding(10).background(.regularMaterial, in: Capsule())
+            Button("Done") { model.voice.cancel() }.buttonStyle(.depth(.secondary, compact: true))
+        }
+        .padding(.leading, 12).padding(.trailing, 6).frame(height: 38)
+        .background(Capsule().fill(Depth.azure.opacity(0.12)))
+        .overlay(Capsule().strokeBorder(Depth.azure.opacity(0.35)))
     }
 }

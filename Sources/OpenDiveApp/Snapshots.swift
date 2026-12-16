@@ -7,6 +7,13 @@ import OpenDiveCore
 /// the user's settings.  Usage: OPENDIVE_HOME=/tmp/od OpenDive --snapshot=/tmp/shots
 @MainActor
 enum Snapshots {
+    /// Frames captured so far in --film mode; steps wait on it so every state is recorded in order.
+    static var filmCaptured = 0
+    static func filmWait(frames: Int) async {
+        let target = filmCaptured + frames
+        while filmCaptured < target { try? await Task.sleep(for: .milliseconds(15)) }
+    }
+
     static func run(to dir: URL) {
         guard ProcessInfo.processInfo.environment["OPENDIVE_HOME"] != nil else {
             print("snapshot mode requires OPENDIVE_HOME"); exit(2)
@@ -20,13 +27,17 @@ enum Snapshots {
                 await demo(m, dir: dir)
                 exit(0)
             }
+            if CommandLine.arguments.contains("--film") {
+                await film(m, dir: dir)
+                exit(0)
+            }
             shot(CommandBarView(), "01-command-idle", width: 680, dir: dir)
-            shot(MenuBarView(), "02-menubar", width: 392, dir: dir)
-            shot(MenuBarView(), "menu-light", width: 392, dir: dir, light: true)
+            shot(MenuBarView(), "02-menubar", width: 360, dir: dir)
+            shot(MenuBarView(), "menu-light", width: 360, dir: dir, light: true)
             // MOCK icon previews, without activating the microphone or requiring live permissions.
             for state in CompanionState.allCases {
                 m.snapshotState = state
-                shot(MenuBarView(), "mock-menu-\(state.rawValue)", width: 392, dir: dir)
+                shot(MenuBarView(), "mock-menu-\(state.rawValue)", width: 360, dir: dir)
             }
             m.snapshotState = nil
 
@@ -35,10 +46,10 @@ enum Snapshots {
             m.target = .sandbox
             m.start("Open Signup, set Name to Ada Lovelace, set Email to ada@example.com and click Create Account")
             try? await Task.sleep(for: .milliseconds(250))
-            shot(MenuBarView(), "menu-running", width: 392, dir: dir)
+            shot(MenuBarView(), "menu-running", width: 360, dir: dir)
             while m.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }
             try? await Task.sleep(nanoseconds: 400_000_000)
-            shot(MenuBarView(), "menu-result", width: 392, dir: dir)
+            shot(MenuBarView(), "menu-result", width: 360, dir: dir)
             shot(CommandBarView(), "03-command-done", width: 680, dir: dir)
             shot(SandboxView(), "04-sandbox", width: 1100, height: 720, dir: dir)
             shot(InspectorView(initial: .timeline), "05-inspector-timeline", width: 1000, height: 600, dir: dir)
@@ -50,7 +61,7 @@ enum Snapshots {
             try? await Task.sleep(nanoseconds: 300_000_000)
             shot(CommandBarView(), "07-command-confirm", width: 680, dir: dir)
             shot(SandboxView(), "08-sandbox-confirm", width: 1100, height: 720, dir: dir)
-            shot(MenuBarView(), "menu-confirm", width: 392, dir: dir)
+            shot(MenuBarView(), "menu-confirm", width: 360, dir: dir)
             m.resolveConfirmation(false)
             while m.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }
 
@@ -120,6 +131,112 @@ enum Snapshots {
         print("Practice desktop · \(frame) frames · \(last) seconds")
     }
 
+    /// Film source: one real rules-only run on the practice desktop (synthetic data), recorded as
+    /// frames of the command bar floating over the desktop it drives, plus transparent Lens marks.
+    /// The harness plays the user's part — it types the instruction and clicks "Allow once" on the
+    /// confirmation card through the same method the button calls. Nothing here runs outside
+    /// --film, and the product never approves anything by itself.
+    static func film(_ m: AppModel, dir: URL) async {
+        let command = "Open Mail, click New Message, set To to dana@example.com and click Send"
+        m.target = .sandbox
+        m.mode = .copilot
+        m.architectureOverride = .deterministic
+        m.settings.safety.previewForms = false
+        m.settings.privacy.keepHistory = false
+        m.settings.voice.speakReplies = false
+        m.resetSandbox()
+        try? await Task.sleep(for: .milliseconds(400))
+
+        for state in CompanionState.allCases {
+            let r = ImageRenderer(content: Lens(state: state).environment(m).environment(\.theme, m.theme).frame(width: 512, height: 512))
+            r.scale = 1
+            if let img = r.nsImage, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) {
+                try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("lens-\(state.rawValue).png"))
+            }
+        }
+
+        let content = ZStack(alignment: .top) {
+            FilmDesktop()
+            CommandBarView().padding(.top, 96)
+        }
+        .environment(m).environment(\.theme, m.theme).frame(width: 1440, height: 900)
+        let host = NSHostingView(rootView: content)
+        host.frame = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let win = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        win.appearance = NSAppearance(named: .darkAqua)
+        win.contentView = host
+
+        struct Shot: Codable { var t: Double; var file: String; var steps: Int; var confirm: Bool; var done: Bool; var label: String? }
+        var shots: [Shot] = []
+        var marks: [String: Double] = [:]
+        let writer = DispatchQueue(label: "film.writer")
+        let px = (Int(ProcessInfo.processInfo.environment["FILM_W"] ?? "") ?? 2880, Int(ProcessInfo.processInfo.environment["FILM_H"] ?? "") ?? 1800)
+        var captureCost = 0.0
+        func capture(_ t: Double) {
+            host.layoutSubtreeIfNeeded()
+            let c0 = Date()
+            guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px.0, pixelsHigh: px.1, bitsPerSample: 8, samplesPerPixel: 4,
+                                             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+            rep.size = host.bounds.size
+            host.cacheDisplay(in: host.bounds, to: rep)
+            captureCost += Date().timeIntervalSince(c0)
+            let file = String(format: "f%05d.jpg", shots.count)
+            let url = dir.appendingPathComponent(file)
+            nonisolated(unsafe) let r = rep
+            writer.async { try? r.representation(using: .jpeg, properties: [.compressionFactor: 0.92])?.write(to: url) }
+            let actions = m.activity.filter { $0.kind == .action }
+            shots.append(Shot(t: t, file: file, steps: actions.filter { $0.status == .ok }.count, confirm: m.confirmation != nil,
+                              done: m.summary != nil && !m.isRunning, label: actions.last(where: { $0.status == .running })?.title))
+            filmCaptured += 1
+        }
+
+        // Typing is not time-critical: capture it one step at a time on a 15 fps clock.
+        var clock = 0.0
+        for _ in 0..<8 { capture(clock); clock += 1.0 / 15 }
+        marks["typingStarts"] = clock
+        for n in stride(from: 0, through: command.count, by: 2) {
+            m.input = String(command.prefix(n))
+            try? await Task.sleep(for: .milliseconds(30))
+            capture(clock); clock += 1.0 / 15
+        }
+        m.input = command
+        try? await Task.sleep(for: .milliseconds(30))
+        for _ in 0..<9 { capture(clock); clock += 1.0 / 15 }
+
+        // The run itself, in real time (each step is held so every settled state is captured).
+        marks["submitted"] = clock
+        m.submit()
+        let runStart = Date(), base = clock
+        var approveAt: Date?
+        while Date().timeIntervalSince(runStart) < 60 {
+            let t = base + Date().timeIntervalSince(runStart)
+            if m.confirmation != nil && approveAt == nil { approveAt = Date().addingTimeInterval(2.4); marks["confirmation"] = t }
+            if let a = approveAt, Date() >= a, m.confirmation != nil { marks["approved"] = t; m.resolveConfirmation(true) }
+            if !m.isRunning && marks["finished"] == nil { marks["finished"] = t }
+            capture(t)
+            if let f = marks["finished"], t - f > 3 { break }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        writer.sync {}
+        guard m.summary?.outcome == .completed else { print("Film run did not complete"); exit(1) }
+        var concat = "ffconcat version 1.0\n"
+        for (i, s) in shots.enumerated() {
+            concat += "file '\(s.file)'\n"
+            if i + 1 < shots.count { concat += "duration \(shots[i + 1].t - s.t)\n" }
+        }
+        concat += "file '\(shots.last?.file ?? "")'\n"
+        try? concat.write(to: dir.appendingPathComponent("frames.ffconcat"), atomically: true, encoding: .utf8)
+        if let data = try? JSONEncoder().encode(shots) { try? data.write(to: dir.appendingPathComponent("shots.json")) }
+        let summary: [String: Any] = [
+            "command": command, "frames": shots.count, "seconds": shots.last?.t ?? 0, "marks": marks,
+            "durationMs": m.summary?.durationMs ?? 0, "actions": m.summary?.actions ?? 0, "modelCalls": m.summary?.modelCalls ?? 0,
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: summary, options: [.prettyPrinted, .sortedKeys]) {
+            try? data.write(to: dir.appendingPathComponent("film.json"))
+        }
+        print("Film source · \(shots.count) frames · \(String(format: "%.1f", shots.last?.t ?? 0)) s · capture \(String(format: "%.0f", captureCost / Double(max(1, shots.count)) * 1000)) ms/frame")
+    }
+
     static func shot<V: View>(_ view: V, _ name: String, width: CGFloat, height: CGFloat? = nil, dir: URL, light: Bool = false) {
         let m = AppModel.shared
         let content = ZStack(alignment: .top) {
@@ -155,5 +272,21 @@ private struct DemoBanner: View {
             Spacer()
             Label(model.companion.label, systemImage: model.companion.symbol).font(.headline)
         }.padding(20).foregroundStyle(.white)
+    }
+}
+
+/// The practice desktop alone at 1:1, with the agent overlay, for film capture.
+private struct FilmDesktop: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if let img = model.sandboxImage {
+                Image(decorative: img, scale: 1).resizable().interpolation(.high).frame(width: 1440, height: 900)
+            } else {
+                Color.black.frame(width: 1440, height: 900)
+            }
+            OverlayView(geometry: OverlayGeometry(origin: .zero, scale: 1), showEdgeGlow: false).frame(width: 1440, height: 900)
+        }
+        .frame(width: 1440, height: 900)
     }
 }

@@ -40,7 +40,8 @@ struct OverlayView: View {
                 RippleView(point: geometry.point(r.point))
             }
             if let c = model.cursorPoint {
-                AgentCursor(style: model.settings.appearance.cursorStyle, point: geometry.point(c), glideMs: model.cursorGlideMs)
+                AgentCursor(style: model.settings.appearance.cursorStyle, point: geometry.point(c), glideMs: model.cursorGlideMs,
+                            intent: model.cursorIntent, pulse: model.clickPulse)
                     .transition(.scale.combined(with: .opacity))
             }
         }
@@ -78,80 +79,38 @@ struct EdgeGlow: View {
 struct TargetHighlight: View {
     var rect: CGRect
     @Environment(\.theme) private var theme
-    @State private var phase: CGFloat = 0
+    @State private var on = false
     var body: some View {
         RoundedRectangle(cornerRadius: 9, style: .continuous)
             .fill(theme.primary.opacity(0.10))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .stroke(theme.gradient, style: StrokeStyle(lineWidth: 2, dash: [7, 5], dashPhase: phase)))
-            .shadow(color: theme.primary.opacity(0.55), radius: 10)
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(theme.primary, lineWidth: 2))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.primary.opacity(on ? 0.0 : 0.35), lineWidth: 6)
+                .padding(-5))
+            .shadow(color: theme.primary.opacity(0.45), radius: 12)
             .frame(width: rect.width, height: rect.height)
             .position(x: rect.midX, y: rect.midY)
             .animation(theme.spring(0.3), value: rect)
             .onAppear {
                 guard !theme.reduceMotion else { return }
-                withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) { phase = -24 }
+                withAnimation(.easeOut(duration: 1.1).repeatForever(autoreverses: false)) { on = true }
             }
     }
 }
 
+/// Contact ripple at each click: one ring, then fade.
 struct RippleView: View {
     var point: CGPoint
     @Environment(\.theme) private var theme
     @State private var expanded = false
     var body: some View {
-        Circle()
-            .stroke(theme.gradient, lineWidth: expanded ? 0.5 : 3)
-            .frame(width: expanded ? 56 : 10, height: expanded ? 56 : 10)
-            .opacity(expanded ? 0 : 0.9)
-            .position(point)
-            .onAppear { withAnimation(.easeOut(duration: 0.55)) { expanded = true } }
-    }
-}
-
-/// The agent's own pointer: visually distinct from the system cursor, with a lagging comet tail.
-struct AgentCursor: View {
-    var style: CursorStyle
-    var point: CGPoint
-    var glideMs: Double
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        let d = max(0.08, glideMs / 1000)
         ZStack {
-            if style == .comet && !theme.reduceMotion {
-                ForEach(1..<5) { i in
-                    Circle()
-                        .fill(theme.gradientColors[i % theme.gradientColors.count])
-                        .frame(width: CGFloat(16 - i * 3), height: CGFloat(16 - i * 3))
-                        .blur(radius: CGFloat(i))
-                        .opacity(0.5 - Double(i) * 0.1)
-                        .position(point)
-                        .animation(.timingCurve(0.4, 0, 0.2, 1, duration: d * (1 + Double(i) * 0.16)), value: point)
-                }
-            }
-            head
-                .position(point)
-                .animation(theme.reduceMotion ? .linear(duration: 0.01) : .timingCurve(0.4, 0, 0.2, 1, duration: d), value: point)
+            Circle().stroke(theme.primary, lineWidth: expanded ? 0.5 : 2.5)
+                .frame(width: expanded ? 64 : 8, height: expanded ? 64 : 8)
+            Circle().fill(theme.primary.opacity(expanded ? 0 : 0.35)).frame(width: expanded ? 24 : 8, height: expanded ? 24 : 8)
         }
-    }
-
-    @ViewBuilder private var head: some View {
-        switch style {
-        case .arrow:
-            Image(systemName: "cursorarrow")
-                .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(theme.gradient)
-                .shadow(color: theme.primary.opacity(0.7), radius: 6)
-                .offset(x: 6, y: 9)
-        case .orb, .comet:
-            ZStack {
-                Circle().fill(theme.primary.opacity(0.25)).frame(width: 34, height: 34).blur(radius: 6)
-                Circle().fill(theme.gradient).frame(width: 16, height: 16)
-                Circle().strokeBorder(.white.opacity(0.9), lineWidth: 2).frame(width: 16, height: 16)
-            }
-            .shadow(color: theme.secondary.opacity(0.6), radius: 8)
-        }
+        .opacity(expanded ? 0 : 1)
+        .position(point)
+        .onAppear { withAnimation(.easeOut(duration: 0.6)) { expanded = true } }
     }
 }
 

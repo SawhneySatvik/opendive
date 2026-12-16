@@ -100,6 +100,8 @@ final class AppModel {
     // Overlay
     var cursorPoint: CGPoint?
     var cursorGlideMs = 0.0
+    /// What the agent pointer's pill says ("Clicking Send"); nil hides the pill.
+    var cursorIntent: CursorIntent?
     var clickPulse = 0
     var highlight: CGRect?
     var annotations: [Annotation] = []
@@ -401,7 +403,7 @@ final class AppModel {
         Task {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             if !self.isRunning {
-                withAnimation(self.theme.ease(0.5)) { self.cursorPoint = nil }
+                withAnimation(self.theme.ease(0.5)) { self.cursorPoint = nil; self.cursorIntent = nil }
                 if self.target == .live && self.annotations.isEmpty { OverlayController.shared.hideIfIdle() }
             }
         }
@@ -425,6 +427,7 @@ final class AppModel {
     func resolveConfirmation(_ approved: Bool) {
         guard let c = confirmation else { return }
         withAnimation(theme.spring()) { confirmation = nil }
+        cursorIntent = approved ? .thinking : nil
         c.continuation.resume(returning: approved)
     }
 
@@ -433,6 +436,7 @@ final class AppModel {
         voice.cancel()
         if let old = confirmation { old.continuation.resume(returning: false) }
         withAnimation(theme.spring()) { confirmation = PendingConfirmation(request: r, started: Date(), continuation: c) }
+        cursorIntent = .waiting
         PanelController.shared.show()
         NSSound(named: "Tink")?.play()
     }
@@ -451,6 +455,7 @@ final class AppModel {
             if let point { cursorPoint = point }
             highlight = Self.rect(of: p)
         }
+        cursorIntent = CursorIntent.of(p)
         Task {
             try? await Task.sleep(nanoseconds: UInt64(max(0, glideMs) * 1_000_000))
             if case .click = p.kind { self.clickPulse += 1 } else if case .press = p.kind { self.clickPulse += 1 }
@@ -506,7 +511,7 @@ final class AppModel {
         renderTask?.cancel()
         let sim = sandbox
         renderTask = Task {
-            guard let img = try? await sim.screenshot(limits: .generic, preferredLongEdge: 1440, region: nil),
+            guard let img = try? await sim.screenshot(limits: .generic, preferredLongEdge: CommandLine.arguments.contains("--film") ? 2880 : 1440, region: nil),
                   let src = CGImageSourceCreateWithData(img.data as CFData, nil),
                   let cg = CGImageSourceCreateImageAtIndex(src, 0, nil), !Task.isCancelled else { return }
             self.sandboxImage = cg
@@ -551,6 +556,7 @@ final class AppModel {
             updateActivity(where: { $0.kind == .thinking && $0.status == .running }) { $0.status = .neutral }
             appendActivity(ActivityItem(kind: .thinking, icon: "sparkles", title: images > 0 ? "Looking at the screen…" : "Thinking…",
                                         detail: model, status: .running))
+            cursorIntent = images > 0 ? .looking : .thinking
         case .modelResponse(_, _, let latency, _, let inTok, let outTok, _, let cost, _, _):
             lastModelMs = latency
             taskCost += cost
@@ -586,6 +592,7 @@ final class AppModel {
             appendActivity(ActivityItem(kind: .warning, icon: "arrow.counterclockwise", title: "Recovering (attempt \(attempt))", detail: reason, status: .neutral))
         case .userIntervention(let kind):
             withAnimation(theme.spring()) { pausedReason = "Paused — \(kind)" }
+            cursorIntent = .paused
             NSSound(named: "Pop")?.play()
         case .userCorrection:
             break
@@ -600,6 +607,7 @@ final class AppModel {
         case .error(let m):
             appendActivity(ActivityItem(kind: .error, icon: "exclamationmark.triangle", title: m, status: .failed))
         case .taskFinished(let outcome, _, _, _, _, let s):
+            if outcome == .completed { cursorIntent = .done }
             updateActivity(where: { $0.kind == .thinking && $0.status == .running }) { $0.status = .neutral }
             appendActivity(ActivityItem(kind: .done, icon: outcome == .completed ? "checkmark.seal.fill" : (outcome == .cancelled ? "stop.circle.fill" : "xmark.octagon.fill"),
                                         title: s.isEmpty ? outcome.rawValue.capitalized : s, status: outcome == .completed ? .ok : .failed))
@@ -634,6 +642,8 @@ struct AppSurface: InteractionSurface {
     func willExecute(_ p: ActionProposal, at point: CGPoint?, glideMs: Double) async {
         await MainActor.run { AppModel.shared.agentWillAct(p, point: point, glideMs: glideMs) }
         // In the sandbox the "real" action is instantaneous: let the cursor arrive first.
+        // Recording: --film waits until the harness has captured this state; --demo holds a little longer.
+        if CommandLine.arguments.contains("--film") { await Snapshots.filmWait(frames: 3); return }
         if sandboxPacing, point != nil { try? await Task.sleep(nanoseconds: UInt64((glideMs + (CommandLine.arguments.contains("--demo") ? 850 : 90)) * 1_000_000)) }
     }
 

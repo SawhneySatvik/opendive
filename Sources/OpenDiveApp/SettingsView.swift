@@ -10,6 +10,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .privacy: return "Privacy & Safety"
         case .models: return "Models"
+        case .execution: return "Execution"
         default: return rawValue.capitalized
         }
     }
@@ -36,31 +37,99 @@ struct SettingsView: View {
     init(initial: SettingsPane = .general) { _pane = State(initialValue: initial) }
 
     var body: some View {
-        NavigationSplitView {
-            List(SettingsPane.allCases, selection: $pane) { p in
-                Label(p.title, systemImage: p.icon).tag(p)
-            }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 190)
-        } detail: {
-            Group {
-                switch pane {
-                case .general: GeneralPane()
-                case .models: ModelsPane()
-                case .privacy: PrivacyPane()
-                case .voice: VoicePane()
-                case .appearance: AppearancePane()
-                case .shortcuts: ShortcutsPane()
-                case .execution: ExecutionPane()
-                case .permissions: PermissionsPane()
-                case .research: ResearchPane()
-                case .about: AboutPane()
+        HStack(spacing: 0) {
+            sidebar
+            Rectangle().fill(Depth.hairline).frame(width: 1)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(systemName: pane.icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(model.theme.primary)
+                    Text(pane.title).font(.system(size: 17, weight: .semibold))
+                    Spacer()
                 }
+                .padding(.horizontal, 24).frame(height: 52)
+                Group {
+                    switch pane {
+                    case .general: GeneralPane()
+                    case .models: ModelsPane()
+                    case .privacy: PrivacyPane()
+                    case .voice: VoicePane()
+                    case .appearance: AppearancePane()
+                    case .shortcuts: ShortcutsPane()
+                    case .execution: ExecutionPane()
+                    case .permissions: PermissionsPane()
+                    case .research: ResearchPane()
+                    case .about: AboutPane()
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .navigationTitle(pane.title)
+            .background(Depth.canvas)
         }
-        .frame(minWidth: 760, minHeight: 540)
+        .frame(minWidth: 780, minHeight: 540)
         .environment(\.theme, model.theme)
         .tint(model.theme.primary)
+        .animation(model.theme.ease(0.18), value: pane)
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 9) {
+                Lens(state: .idle).frame(width: 22, height: 22)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("OpenDive").font(.system(size: 13.5, weight: .semibold))
+                    Text("Settings").font(.system(size: 11)).foregroundStyle(Depth.text2)
+                }
+            }
+            .padding(.horizontal, 10).padding(.top, 18).padding(.bottom, 14)
+            ForEach(SettingsPane.allCases) { p in
+                if p == .execution { Text("Advanced").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Depth.text3)
+                    .padding(.horizontal, 10).padding(.top, 12).padding(.bottom, 4) }
+                SidebarRow(pane: p, selected: pane == p, attention: attention(p)) { pane = p }
+            }
+            Spacer()
+            HStack(spacing: 6) {
+                Circle().fill(model.settings.privacy.localOnly ? Depth.mint : Depth.text3).frame(width: 6, height: 6)
+                Text(model.settings.privacy.localOnly ? "Local only" : "Cloud allowed").font(.system(size: 11)).foregroundStyle(Depth.text2)
+            }
+            .padding(.horizontal, 10).padding(.bottom, 14)
+        }
+        .padding(.horizontal, 8)
+        .frame(width: 196)
+        .frame(maxHeight: .infinity)
+        .background(Depth.surface)
+    }
+
+    private func attention(_ p: SettingsPane) -> Bool {
+        p == .models && !model.suiteIssues.isEmpty && !model.settings.privacy.localOnly
+    }
+}
+
+private struct SidebarRow: View {
+    var pane: SettingsPane
+    var selected: Bool
+    var attention: Bool
+    var action: () -> Void
+    @Environment(\.theme) private var theme
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: pane.icon).font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(selected ? theme.primary : Depth.text2).frame(width: 18)
+                Text(pane.title).font(.system(size: 13, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Depth.text : Depth.text2)
+                Spacer()
+                if attention { Circle().fill(Depth.amber).frame(width: 6, height: 6) }
+            }
+            .padding(.horizontal, 10).frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: Depth.Radius.control, style: .continuous)
+                .fill(selected ? theme.primary.opacity(0.13) : (hover ? Color.primary.opacity(0.05) : .clear)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -273,7 +342,7 @@ struct AppearancePane: View {
                                 Circle().fill(th.angular).frame(width: 40, height: 40)
                                     .overlay(Circle().strokeBorder(Color.primary.opacity(model.settings.appearance.theme == t ? 0.9 : 0), lineWidth: 2.5).padding(-4))
                                     .shadow(color: th.primary.opacity(0.5), radius: model.settings.appearance.theme == t ? 8 : 0)
-                                Text(t.title).font(.system(size: 11))
+                                Text(t.displayName).font(.system(size: 11))
                             }
                         }.buttonStyle(.plain)
                     }
@@ -327,7 +396,8 @@ struct CursorPreview: View {
                 RoundedRectangle(cornerRadius: 8).fill(model.theme.primary.opacity(0.8)).frame(width: 110, height: 30).position(b)
                     .overlay(Text("Save").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).position(b))
                 TargetHighlight(rect: CGRect(x: (left ? a : b).x - 59, y: (left ? a : b).y - 19, width: 118, height: 38))
-                AgentCursor(style: model.settings.appearance.cursorStyle, point: left ? a : b, glideMs: 480 * model.settings.appearance.animationSpeed)
+                AgentCursor(style: model.settings.appearance.cursorStyle, point: left ? a : b, glideMs: 480 * model.settings.appearance.animationSpeed,
+                            intent: CursorIntent(kind: .click, verb: "Clicking", object: left ? "Cancel" : "Save", symbol: "cursorarrow.click"), pulse: pulse)
             }
             .environment(\.theme, model.theme)
         }
@@ -335,6 +405,8 @@ struct CursorPreview: View {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_600_000_000)
                 left.toggle()
+                try? await Task.sleep(nanoseconds: UInt64(520 * model.settings.appearance.animationSpeed * 1_000_000))
+                pulse += 1
             }
         }
     }

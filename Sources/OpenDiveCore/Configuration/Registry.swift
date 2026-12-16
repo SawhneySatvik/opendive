@@ -128,10 +128,35 @@ public struct ProviderEntry: Codable, Sendable, Hashable, Identifiable {
         ProviderEntry(id: "apple", kind: .appleOnDevice, name: "Apple on-device model", baseURL: "", isLocal: true, enabled: true,
                       credentialKey: nil, models: ["system"], note: "Requires Apple Intelligence. Text only."),
         ProviderEntry(id: "openrouter", kind: .openaiCompatible, name: "OpenRouter", baseURL: "https://openrouter.ai/api/v1", isLocal: false,
-                      enabled: false, credentialKey: "openrouter", note: "Remote; many models. Set prices to enforce budgets."),
+                      enabled: false, credentialKey: "openrouter", models: Free.openRouter, visionModels: Free.openRouterVision,
+                      pricing: Free.zero(Free.openRouter),
+                      note: "Remote; many models. Models ending in :free cost nothing but are rate-limited (about 50 requests a day without credits)."),
         ProviderEntry(id: "gemini", kind: .openaiCompatible, name: "Google Gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
-                      isLocal: false, enabled: false, credentialKey: "gemini", note: "Remote, OpenAI-compatible endpoint."),
+                      isLocal: false, enabled: false, credentialKey: "gemini", models: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemma-4-31b-it"],
+                      visionModels: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemma-4-31b-it"],
+                      note: "Remote, OpenAI-compatible endpoint. The free tier is rate-limited; Google bills keys that have billing enabled."),
+        ProviderEntry(id: "nvidia", kind: .openaiCompatible, name: "NVIDIA NIM", baseURL: "https://integrate.api.nvidia.com/v1", isLocal: false,
+                      enabled: false, credentialKey: "nvidia", models: Free.nvidia, visionModels: Free.nvidiaVision,
+                      pricing: Free.zero(Free.nvidia),
+                      note: "Remote, OpenAI-compatible. Free development access with rate limits."),
+        ProviderEntry(id: "sarvam", kind: .openaiCompatible, name: "Sarvam AI", baseURL: "https://api.sarvam.ai/v1", isLocal: false,
+                      enabled: false, credentialKey: "sarvam", models: ["sarvam-105b"],
+                      pricing: ["sarvam-105b": Pricing(inputPerMTok: 0.12, outputPerMTok: 0.29)],
+                      note: "Remote, OpenAI-compatible. Paid per token (prices converted from INR, approximate)."),
     ]
+
+    /// Free-tier model ids verified against each provider's model list on 2026-12-16.
+    public enum Free {
+        public static let openRouter = ["nvidia/nemotron-3.5-super-vl:free", "z-ai/glm-5.3:free", "google/gemma-4-31b-it:free",
+                                        "meta/muse-ember-1.1:free", "liquid/lfm-3-1.7b:free"]
+        public static let openRouterVision = ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free", "meta/muse-ember-1.1:free"]
+        public static let nvidia = ["nvidia/nemotron-3.5-lightning-30b-a3b", "qwen/qwen4-35b-a3b", "z-ai/glm-5.3-flash",
+                                    "minimaxai/minimax-m3.1-flash", "nvidia/nemotron-3.5-super-vl-120b-a12b", "google/gemma-3-12b-it"]
+        public static let nvidiaVision = ["nvidia/nemotron-3.5-super-vl-120b-a12b", "google/gemma-3-12b-it"]
+        public static func zero(_ ids: [String]) -> [String: Pricing] {
+            Dictionary(uniqueKeysWithValues: ids.map { ($0, Pricing(inputPerMTok: 0, outputPerMTok: 0)) })
+        }
+    }
 }
 
 extension RoleAssignments {
@@ -310,6 +335,10 @@ public struct ProviderFactory: Sendable {
             c.systemSuffix = ModelHints.systemSuffix(model)
             c.pricing = e.pricing[model]
             c.timeoutSeconds = e.isLocal ? 120 : 60
+            if e.kind == .openai {
+                c.maxTokensField = "max_completion_tokens"
+                c.extraBody["reasoning_effort"] = "low"
+            }
             return OpenAICompatibleModel(config: c, credentials: credentials, transport: transport)
         case .appleOnDevice:
             return appleOnDevice?(e, model)
