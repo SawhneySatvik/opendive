@@ -1,0 +1,14 @@
+cask "opendive" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/@REPO@/releases/download/v#{version}/OpenDive-#{version}-arm64.dmg"
+  name "OpenDive"
+  desc "Experimental menu bar assistant for macOS"
+  homepage "https://github.com/@REPO@"
+
+  depends_on arch: :arm64
+  depends_on macos: ">= :tahoe"
+
+  app "OpenDive.app"
+end

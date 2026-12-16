@@ -9,8 +9,9 @@ cd "$(dirname "$0")/.."
 CONFIG="${1:-release}"
 swift build -c "$CONFIG" --product OpenDiveApp
 BIN="$(swift build -c "$CONFIG" --show-bin-path)/OpenDiveApp"
-APP="build/OpenDive.app"
-rm -rf "$APP"
+mkdir -p build
+STAGE="$(mktemp -d build/stage.XXXXXX)"
+APP="$STAGE/OpenDive.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/OpenDive"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
@@ -18,4 +19,18 @@ IDENTITY="${OPENDIVE_SIGN_IDENTITY:--}"
 TIMESTAMP=--timestamp=none
 if [[ "$IDENTITY" != "-" ]]; then TIMESTAMP=--timestamp; fi
 codesign --force --options runtime "$TIMESTAMP" --entitlements Resources/OpenDive.entitlements --sign "$IDENTITY" "$APP" >/dev/null
-echo "Built $APP (signed: $([ "$IDENTITY" = "-" ] && echo "ad hoc" || echo "with configured identity"))"
+codesign --verify --strict "$APP"
+DEST=build/OpenDive.app
+if [[ -e "$DEST" ]]; then
+    mv "$DEST" "$STAGE/previous.app"
+fi
+if ! mv "$APP" "$DEST"; then
+    if [[ -e "$STAGE/previous.app" ]]; then mv "$STAGE/previous.app" "$DEST"; fi
+    exit 1
+fi
+if [[ -d "$STAGE/previous.app" ]]; then
+    # Remove only the previously generated bundle in this invocation's temporary directory.
+    rm -rf "$STAGE/previous.app"
+fi
+rmdir "$STAGE"
+echo "Built $DEST (signed: $([ "$IDENTITY" = "-" ] && echo "ad hoc" || echo "with configured identity"))"
