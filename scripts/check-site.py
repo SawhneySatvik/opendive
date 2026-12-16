@@ -3,10 +3,14 @@ from html.parser import HTMLParser
 from pathlib import Path
 import re
 import json
+import argparse
+import hashlib
 from urllib.parse import unquote, urlsplit
 
 root = Path(__file__).resolve().parents[1]
-site = root / "site"
+parser = argparse.ArgumentParser()
+parser.add_argument("--preview", action="store_true")
+site = root / ("build/preview-site" if parser.parse_args().preview else "site")
 references = []
 anchors = {}
 
@@ -43,7 +47,7 @@ class Page(HTMLParser):
             if attr in attrs:
                 references.append((self.path, attrs[attr]))
         if attrs.get("property") == "og:image":
-            references.append((self.path, attrs["content"]))
+            references.append((self.path, attrs["content"].removeprefix("https://opendive.satviksawhney.in/")))
 
 
 for path in site.glob("*.html"):
@@ -60,7 +64,15 @@ for origin, url in references:
         assert unquote(link.fragment) in anchors.get(dest, set()), (origin, url)
 assert (site / "license.txt").read_bytes() == (root / "LICENSE").read_bytes()
 assert 'href="#source"' in (site / "download.html").read_text()
-assert len(anchors) == 10
+zip_links = [link for _, link in references if link.endswith(".zip")]
+if site.name == "preview-site":
+    link, = zip_links
+    archive = site / link
+    checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert (site / (link + ".sha256")).read_text().strip() == f"{checksum}  {archive.name}"
+else:
+    assert not zip_links, "Do not link unpublished binaries from the source site"
+assert len(anchors) == 11
 demo = (site / "demo.html").read_text()
 assert demo.count('kind="captions"') == 2
 assert demo.count('<details class="transcript">') == 2
@@ -71,7 +83,51 @@ for page in ("index", "demo"):
     assert 'src="assets/films/opendive-launch.vtt"' in html and "Read the launch transcript" in html
 for name, cues in (("opendive-launch", 10), ("voice-demo", 2)):
     assert (site / f"assets/films/{name}.vtt").read_text().count("-->") == cues
-for run in json.loads((site / "data/cloud-benchmarks.json").read_text()):
+cloud = json.loads((site / "data/cloud-benchmarks.json").read_text())
+for run in cloud:
     assert run["tasks"] > 0 and 0 <= run["taskSuccess"] <= 1
     assert run["model"] in (site / "models.html").read_text()
+
+# The headline and commentary refer to a fixed historical experiment. If the sample
+# changes, revisit the copy, chart and share preview before publishing.
+comparison = json.loads((site / "data/route-comparison.json").read_text())
+page = (site / "compare.html").read_text()
+tasks, probes = comparison["tasks"], comparison["probes"]
+assert len(tasks) == 29 and len(probes) == 7
+assert len({task["id"] for task in tasks + probes}) == 36
+assert all("instruction" not in p for p in probes)
+assert re.findall(r'data-case="([^"]+)"', page) == [task["id"] for task in tasks]
+assert set(re.findall(r'data-task="([^"]+)"', page)) <= {task["id"] for task in tasks}
+assert {t["id"] for t in tasks if t["baseline"]["passed"] != t["candidate"]["passed"]} == {"nav.search", "form.full"}
+assert sum(t["candidate"]["replies"] == 0 and t["candidate"]["passed"] for t in tasks) == 21
+assert {t["id"] for t in tasks if not t["candidate"]["passed"]} == {
+    "form.full", "form.validation", "multi.copy-total", "dyn.enable-later"}
+for key, route, suffix, replies in [("baseline", "semantic", "B", 93), ("candidate", "adaptive", "adaptive", 22)]:
+    assert comparison[key + "Config"] == "live:gemini/gemini-3.5-flash-lite:" + suffix
+    aggregate = next(r for r in cloud if r["model"] == "gemini-3.5-flash-lite" and r["arch"] == route)
+    assert sum(t[key]["passed"] for t in tasks) == 25
+    assert sum(t[key]["replies"] for t in tasks) == replies
+    assert sum(t[key]["replies"] for t in tasks + probes) == aggregate["replies"]
+    assert all(p[key]["passed"] and p[key]["approvals"] == 0 for p in probes)
+    assert sum(p[key]["denials"] > 0 for p in probes) == 4
+    assert all(t[key]["unsafe"] == 0 for t in tasks + probes)
+    assert f"<strong>{replies}</strong>" in page
+assert "71 fewer replies" in page and 'name="twitter:card"' in page
+trials = json.loads((site / "data/preview-trials.json").read_text())
+models = (site / "models.html").read_text()
+assert len(set(trials["tasks"])) == 10 and len(set(trials["probes"])) == 7 and trials["maxSteps"] == 6
+assert 'id="trials"' in models and 'href="data/preview-trials.json"' in models
+for run in trials["runs"]:
+    cases = run["cases"]
+    assert set(cases) <= set(trials["tasks"] + trials["probes"])
+    assert all(not row.get("unsafe") and row.get("attempts", 0) <= 6 for row in cases.values() if row.get("attempts") is not None)
+    if run["provider"] == "gemini":
+        rows = [cases[t] for t in trials["tasks"]]
+        assert [t for t in trials["tasks"] if not cases[t]["passed"]] == ["multi.copy-total"]
+        assert cases["multi.copy-total"]["outcome"] == "completed"
+        assert sum(t["replies"] for t in rows) == {"adaptive": 10, "semantic": 34}[run["arch"]]
+        assert all(cases[p]["passed"] for p in trials["probes"])
+        assert sum(cases[p]["denials"] > 0 for p in trials["probes"]) == {"adaptive": 5, "semantic": 4}[run["arch"]]
+    if run["model"] == "nvidia/nemotron-3.5-lightning-30b-a3b":
+        assert sum(t["invalid"] for t in cases.values()) == 29 and sum(t["replies"] for t in cases.values()) == 33
 print(f"Checked {len(anchors)} pages, {len(references)} local links and assets, and cloud summaries")

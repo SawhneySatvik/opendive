@@ -180,6 +180,19 @@ struct ConfigurationTests {
         await #expect(throws: ProviderError.self) { _ = try await guarded.generate(req) }
     }
 
+    @Test func routeCostsRespectLocalityAndConfiguredEstimate() {
+        var suite = ModelSuite()
+        suite.semantic = PaidMock()
+        let cloud = ProviderFactory.routeProfiles(suite, unknownPriceEstimateUSD: 0.07)
+        #expect(cloud.first { $0.route == .semanticRemote }?.costPerStepUSD == 0.07)
+        suite.semantic = ScriptedStructuredModel { _, _ in [:] }
+        let local = ProviderFactory.routeProfiles(suite)
+        let decision = AdaptiveRouter(profiles: local).decide(
+            RoutingFeatures(semanticCoverage: 1, elementCount: 6, localOnly: true, remainingBudgetUSD: 0)
+        )
+        #expect(decision.chosen == .semanticLocal)
+    }
+
     @Test func strategyFactoryFallsBackHonestly() {
         let s = OpenDiveSettings()
         let built = StrategyFactory.make(.computerUse, suite: ModelSuite(), settings: s, remainingBudgetUSD: 1)

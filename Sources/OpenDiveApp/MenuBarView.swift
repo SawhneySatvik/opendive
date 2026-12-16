@@ -124,6 +124,8 @@ struct MenuBarView: View {
             LiveTaskCard(onInspect: inspect)
         } else if model.voice.listening || model.voice.transcribing {
             EmptyView()
+        } else if model.hasDraft {
+            DraftRouteView()
         } else if let summary = model.summary {
             ResultCard(summary: summary, onInspect: inspect)
         } else {
@@ -528,7 +530,7 @@ struct ResultCard: View {
                 Text("\(summary.actions) step\(summary.actions == 1 ? "" : "s") · \(summary.modelCalls == 0 ? "no model calls" : "\(summary.modelCalls) model call\(summary.modelCalls == 1 ? "" : "s")") · \(Format.cost(summary.costUSD, known: summary.costKnown))")
                     .font(.system(size: 11.5).monospacedDigit()).foregroundStyle(Depth.text2)
                 HStack(spacing: 8) {
-                    Button { model.start(model.instruction) } label: { Label("Run again", systemImage: "arrow.clockwise") }
+                    Button { model.repeatLastTask() } label: { Label("Run again", systemImage: "arrow.clockwise") }
                         .buttonStyle(.depth(.secondary, compact: true))
                     Button("Details", action: onInspect).buttonStyle(.depth(.quiet, compact: true))
                     Spacer()
@@ -621,11 +623,24 @@ struct OnboardingView: View {
                     ForEach(0..<4) { i in Capsule().fill(i == page ? AnyShapeStyle(theme.gradient) : AnyShapeStyle(Color.secondary.opacity(0.3))).frame(width: i == page ? 18 : 6, height: 6) }
                 }
                 Spacer()
-                if page > 0 { Button("Back") { withAnimation(theme.spring()) { page -= 1 } }.buttonStyle(.depth(.quiet)) }
-                Button(page == 3 ? "Open the practice desktop" : "Continue") {
-                    if page == 3 { finish() } else { withAnimation(theme.spring()) { page += 1 } }
+                if page == 0 {
+                    Button("Set up models") { withAnimation(theme.spring()) { page = 1 } }
+                        .buttonStyle(.depth(.secondary))
+                    Button("Try a task without a key") {
+                        model.mode = .copilot
+                        model.input = ScenarioSuite.firstPracticeTask
+                        finish()
+                        model.reviewWithRules()
+                    }
+                    .buttonStyle(.depth(.primary)).keyboardShortcut(.defaultAction)
+                    .disabled(model.isRunning || model.preview != nil || model.voice.listening || model.voice.transcribing)
+                } else {
+                    Button("Back") { withAnimation(theme.spring()) { page -= 1 } }.buttonStyle(.depth(.quiet))
+                    Button(page == 3 ? "Open the practice desktop" : "Continue") {
+                        if page == 3 { finish() } else { withAnimation(theme.spring()) { page += 1 } }
+                    }
+                    .buttonStyle(.depth(.primary)).keyboardShortcut(.defaultAction)
                 }
-                .buttonStyle(.depth(.primary)).keyboardShortcut(.defaultAction)
             }
             .padding(20)
         }
@@ -640,7 +655,7 @@ struct OnboardingView: View {
         VStack(spacing: 18) {
             Lens(state: .thinking).frame(width: 92, height: 92).padding(.bottom, 4)
             Text("Say it. See it done.").font(.display(28)).tracking(-0.6).multilineTextAlignment(.center)
-            Text("Ask in words or out loud. OpenDive shows each step as it works, and asks before anything you can't undo.")
+            Text("Try writing a note on a simulated Mac. Review each step before you run it. No API key or permissions needed.")
                 .font(.system(size: 14.5)).foregroundStyle(Depth.text2).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 470)
             VStack(alignment: .leading, spacing: 12) {
@@ -698,6 +713,7 @@ struct OnboardingView: View {
     }
 
     func finish() {
+        model.target = .sandbox
         model.settings.onboardingComplete = true
         dismissWindow(id: "welcome")
         openWindow(id: "sandbox")

@@ -14,6 +14,15 @@ STAGE="$(mktemp -d build/stage.XXXXXX)"
 APP="$STAGE/OpenDive.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/OpenDive"
+if [[ "$CONFIG" == "release" ]]; then
+    # SwiftPM's debug symbols include the builder's absolute source paths.
+    xcrun strip -S "$APP/Contents/MacOS/OpenDive"
+fi
+swift scripts/make-icon.swift "$STAGE/OpenDive.iconset"
+iconutil -c icns "$STAGE/OpenDive.iconset" -o "$APP/Contents/Resources/OpenDive.icns"
+find "$STAGE/OpenDive.iconset" -name 'icon_*.png' -delete
+rmdir "$STAGE/OpenDive.iconset"
+cp LICENSE "$APP/Contents/Resources/LICENSE"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 IDENTITY="${OPENDIVE_SIGN_IDENTITY:--}"
 TIMESTAMP=--timestamp=none

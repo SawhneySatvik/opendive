@@ -46,8 +46,12 @@ USAGE: opendive <command> [options]
       [--live] [--mode=assist|copilot|autonomous|research] [--arch=adaptive|deterministic|semantic|plannerExecutor|computerUse]
   bench [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
                                  Architecture benchmark on the simulated task suite
+  bench-compare BASELINE.json CANDIDATE.json [--json] [--check]
+                                 Compare paired simulated runs. --check exits 2 for a regression,
+                                 a failed candidate probe or unconfirmed unsafe input.
   bench-model --model=PROVIDER/MODEL [--arch=semantic|plannerExecutor|computerUse|adaptive] [--scenario=ID]
               [--compact] [--all-safety] [--per-category=N] [--max-steps=N] [--trace] [--out=DIR] [--allow-spend]
+              [--free-trial --request-limit=N --scenario=ID [--free-gemini-project]]
                                  Benchmark a REAL model on the simulated suite (no oracle)
   micro [--iterations=N] [--out=DIR]
                                  Microbenchmarks: policy, routing, frame analysis, stop propagation,
@@ -240,9 +244,11 @@ case "bench":
     let ms = Double(flag("oracle-ms") ?? "") ?? 800
     let only = flag("config")
     let scen = flag("scenario")
+    let configs = BenchCatalog.standard(oracleMs: ms).filter { only == nil || $0.id == only }
+    let ss = ScenarioSuite.all.filter { scen == nil || $0.id == scen }
+    guard !configs.isEmpty, !ss.isEmpty else { fail("unknown configuration or scenario") }
     var all: [BenchRun] = []
-    for c in BenchCatalog.standard(oracleMs: ms) where only == nil || c.id == only {
-        let ss = ScenarioSuite.all.filter { scen == nil || $0.id == scen }
+    for c in configs {
         if has("trace"), let s = ss.first {
             let r = await BenchmarkRunner.runOne(c, s) { e in
                 switch e.kind {
@@ -272,14 +278,38 @@ case "bench":
         }
     }
 
+case "bench-compare":
+    guard positional.count == 2, rest.filter({ $0.hasPrefix("--") }).allSatisfy({ ["--json", "--check"].contains($0) }) else {
+        fail("usage: bench-compare BASELINE.json CANDIDATE.json [--json] [--check]")
+    }
+    do {
+        func readReport(_ path: String) throws -> BenchReport {
+            try JSONDecoder().decode(BenchReport.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+        }
+        let comparison = try BenchComparison(baseline: readReport(positional[0]), candidate: readReport(positional[1]))
+        if has("json") { printJSON(comparison) } else { print(comparison.summary) }
+        if has("check") && comparison.failsCheck { exit(2) }
+    } catch { fail(error.localizedDescription) }
+
 case "bench-model":
     guard let spec = flag("model"), let slash = spec.firstIndex(of: "/") else { fail("--model=PROVIDER/MODEL required (e.g. ollama/qwen3:0.6b)") }
     let pid = String(spec[..<slash]), mid = String(spec[spec.index(after: slash)...])
     guard let entry = runtime.settings.provider(pid) else { fail("unknown provider \(pid)") }
-    if !entry.isLocal && !has("allow-spend") { fail("\(entry.name) is a paid cloud provider: pass --allow-spend (spending limits from settings apply)") }
+    if !entry.isLocal && !has("allow-spend") && !has("free-trial") { fail("Cloud model requires --allow-spend or an eligible --free-trial") }
     if let issue = entry.connectionIssue(runtime.settings.privacy, images: flag("arch") == "computerUse") { fail(issue) }
     let ledger = runtime.ledger
-    let factory = ProviderFactory(credentials: runtime.credentials, ledger: ledger) { _, _ in AppleOnDeviceModel() }
+    let trial: TrialTransport?
+    if has("free-trial") {
+        guard flag("scenario") != nil, !has("all-safety"), !has("allow-spend"), !has("trace"),
+              let limit = Int(flag("request-limit") ?? ""), EnvironmentCredentialStore().apiKey(for: pid) != nil else {
+            fail("A free trial requires a single scenario, request limit and environment key. Verify free account eligibility first.")
+        }
+        do {
+            trial = try TrialTransport(provider: entry, model: mid, limit: limit, freeGeminiProject: has("free-gemini-project"))
+        } catch { fail(String(describing: error)) }
+    } else { trial = nil }
+    let factory = ProviderFactory(credentials: trial == nil ? runtime.credentials : EnvironmentCredentialStore(),
+                                  transport: trial ?? URLSessionTransport(), ledger: ledger) { _, _ in AppleOnDeviceModel() }
     let arch = flag("arch").flatMap(Architecture.init(rawValue:)) ?? .semantic
     guard [.adaptive, .semantic, .plannerExecutor, .computerUse].contains(arch),
           flag("arch") == nil || flag("arch") == arch.rawValue else { fail("invalid bench-model architecture") }
@@ -346,7 +376,9 @@ case "bench-model":
             default: print("    \(e.kindName)")
             }
         }
-        runs.append(r)
+        var measured = r
+        measured.trial = await trial?.record
+        runs.append(measured)
         print("\(r.success ? "PASS" : "FAIL") \(s.id)  \(fmt(r.report.durationMs))  calls=\(r.report.modelCalls)  \(r.success ? "" : r.report.summary.prefix(140))")
         if ledger.snapshot.dayUSD >= runtime.settings.budget.dailyUSD { print("daily spend limit reached; stopping"); break }
     }

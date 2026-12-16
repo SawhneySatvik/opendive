@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// Expert solution step, expressed against simulator node keys. Used only by the oracle models
 /// (harness ablations) — never by the deterministic or real-model strategies.
@@ -426,6 +428,8 @@ extension ScenarioSuite {
             + signupApps().filter { $0.name == "Signup" }
         return SimDesktop(apps: apps, frontmost: "Finder", config: config, renderer: renderer)
     }
+
+    public static let firstPracticeTask = "Open Notes, click New Note, then type \"Demo moved to 4\""
 
     /// Suggested commands for the practice desktop (all handled by rules alone, so they work
     /// before any model is configured; the last one exercises the confirmation flow).

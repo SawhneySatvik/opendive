@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Get OpenDive</title>
-<meta name="description" content="Build and install the OpenDive developer preview from source on macOS 26.">
+<meta name="description" content="Try the OpenDive developer preview on Apple silicon with macOS 26.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:title" content="Get OpenDive">
-<meta property="og:description" content="Build and install the OpenDive developer preview from source on macOS 26.">
+<meta property="og:description" content="Try the OpenDive developer preview on Apple silicon with macOS 26.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="assets/films/poster.jpg">
 <meta property="og:image:alt" content="A cursor that listens. The OpenDive pointer with a golden Lens and sound waves.">
@@ -31,23 +31,45 @@
 <section class="wrap page-hero">
   <div class="kicker">Download</div>
   <h1>Get <span class="mark">OpenDive.</span></h1>
-  <p>The current developer preview runs on macOS 26 with Apple silicon. Windows and Linux versions are planned. Try the practice desktop without granting control of your apps.</p>
+  <p>Run the native app on Apple silicon with macOS 26 or later. Try the note below on any device.</p>
 </section>
 <section class="wrap">
   <div class="download-card">
     <svg class="lens" width="120" height="120" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-width="6.5"/><circle cx="34.8" cy="34.8" r="13.5" fill="currentColor"/><circle cx="32" cy="32" r="13.5" fill="#f0b429"/></svg>
     <div><h2 style="margin-bottom:10px">Developer preview</h2>
-      <p>This preview is available as source. There’s no published app archive yet.</p>
-      <div style="margin-top:22px"><a class="button" href="#source">Build from source</a></div>
-      <p class="meta">macOS 26 or later · Apple silicon · MIT license</p></div>
+      <p>Build the preview locally with Xcode. The public download is pending.</p><div class="actions"><a class="button" href="#source">Build from source</a><a class="button ghost" href="#practice">Try in your browser</a></div>
+      <p class="meta">Ad hoc signed · No Apple notarization · MIT license</p></div>
   </div>
+  <div class="callout"><b>Before opening the app</b><p>Gatekeeper rejected the downloaded preview in our Mac test. This build has no Developer ID signature or Apple notarization. <a href="#source">Build from source</a> or read <a href="https://support.apple.com/en-us/102445">Apple’s guidance</a>.</p></div>
+</section>
+<section class="wrap" id="practice" aria-labelledby="practice-title">
+  <div class="kicker">MOCK · Browser practice</div>
+  <h2 id="practice-title">Write your first <span class="mark">note.</span></h2>
+  <p>This scripted walkthrough stays in the tab. It never opens your apps or sends the note to a model.</p>
+  <noscript>Enable JavaScript to try the walkthrough, or <a href="compare.html">explore the measured results</a>.</noscript>
+  <div class="practice-demo" hidden>
+    <form>
+      <label for="draft-note">What should the note say?</label>
+      <input id="draft-note" maxlength="80" autocomplete="off" spellcheck="false" required value="Demo moved to 4">
+      <ol><li>Open Notes</li><li>Click New Note</li><li>Type “<span data-note-text></span>”</li></ol>
+      <div><button class="button" type="submit">Run plan</button>
+        <button class="button ghost" type="button" data-reset>Reset</button></div>
+    </form>
+    <div class="practice-sheet print">
+      <div class="label">Practice desktop <span aria-hidden="true">/</span> <span data-note-app>Finder</span></div>
+      <div class="practice-paper"><span data-note-placeholder>Ready when you are</span><strong data-note-body></strong></div>
+      <div role="status">Review the three steps before running.</div>
+    </div>
+  </div>
+  <p><a href="compare.html">See how OpenDive handled 29 measured tasks</a></p>
 </section>
 <section class="wrap block grid2" style="padding-top:70px">
   <div><div class="kicker">First launch</div><h2>Open it once by hand.</h2>
     <ol class="steps-n">
-      <li><span>Build the app from a local checkout. Move <b>build/OpenDive.app</b> to Applications if you want to keep it there.</span></li>
-      <li><span>Open the app. Settings → General controls whether the Lens appears in the menu bar. Press <kbd>⌥ Space</kbd> and try a command on the practice desktop.</span></li>
+      <li><span>After building from source or extracting a verified ZIP, drag <b>OpenDive.app</b> to Applications. Open it and look for the lens in your menu bar.</span></li>
+      <li><span>Choose <b>Try a task without a key</b> on the welcome screen. Review the three steps and choose <b>Run plan</b> to write a note on the practice desktop.</span></li>
       <li><span>Grant Accessibility and Screen Recording only when you want it to act on your real apps. It never asks on its own.</span></li>
+      <li><span>To remove it, quit from the menu bar and move OpenDive.app to Trash. Review any saved keys and permissions separately.</span></li>
     </ol></div>
   <div id="source"><div class="kicker">Build it</div><h2>From source.</h2><p>With Xcode 26 and Swift 6.2 or later. The build is signed ad hoc unless you set <code>OPENDIVE_SIGN_IDENTITY</code>.</p>
 <pre><code>git clone https://github.com/SawhneySatvik/opendive.git

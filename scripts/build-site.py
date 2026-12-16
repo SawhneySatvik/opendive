@@ -6,11 +6,15 @@ Use --refresh-data DIRECTORY to rebuild the summary from local benchmark runs.
 Ordinary builds read the checked-in aggregates and need no other inputs.
 """
 import glob
+import hashlib
 import html
 import json
 import os
 import re
 import argparse
+from pathlib import Path
+import shutil
+import statistics
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "site")
@@ -27,8 +31,10 @@ PAGES = {
     "how-it-works": ("How it works · OpenDive", "The agent loop in detail: perception, strategies, the adaptive router, the policy engine, freshness checks and the stop gate.", "how", ""),
     "demo": ("Demos · OpenDive", "Staged films of OpenDive in chat, mail, notes, forms and search, and a real offscreen run of the native app on the practice desktop.", "demos", ""),
     "models": ("Models and providers · OpenDive", "Measured results for cloud models on the simulated desktop, the four model roles and how to connect each provider.", "models", ""),
+    "compare": ("93 model replies vs 22. Both solved 25 of 29 tasks · OpenDive",
+                "Compare two Gemini 3.5 Flash-Lite runs on OpenDive’s simulated Mac, including the search it reported as done and the signup it missed.", "models", ""),
     "local-models": ("Local models · OpenDive", "Run OpenDive with no cloud at all: Apple's on-device model, Ollama, LM Studio, llama.cpp and vLLM, with measured small-model results.", "local", ""),
-    "download": ("Get OpenDive", "Build and install the OpenDive developer preview from source on macOS 26.", None, ""),
+    "download": ("Get OpenDive", "Try the OpenDive developer preview on Apple silicon with macOS 26.", None, ""),
     "docs": ("Getting started · OpenDive", "Build OpenDive, try a command on the practice desktop and understand a run.", "docs", "article"),
     "privacy": ("Privacy · OpenDive", "What OpenDive stores, what it sends and how to keep your work local.", None, "article"),
     "changelog": ("Changelog · OpenDive", "What changed in each OpenDive developer preview.", None, "article"),
@@ -93,6 +99,15 @@ def footer():
 def page(name, body):
     title, desc, active, kind = PAGES[name]
     main_class = "wrap article" if kind == "article" else ""
+    poster = "assets/app/compare.png" if name == "compare" else "assets/films/poster.jpg"
+    alt = ("OpenDive on 29 simulated tasks. Model only used 93 replies and adaptive used 22. Both passed 25."
+           if name == "compare" else "A cursor that listens. The OpenDive pointer with a golden Lens and sound waves.")
+    social = ('<meta name="twitter:card" content="summary_large_image">\n'
+              '<meta property="og:url" content="https://opendive.satviksawhney.in/compare.html">\n'
+              '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n'
+              if name == "compare" else "")
+    if name == "compare":
+        poster = "https://opendive.satviksawhney.in/" + poster
     return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -104,8 +119,8 @@ def page(name, body):
 <meta property="og:title" content="{html.escape(title)}">
 <meta property="og:description" content="{html.escape(desc)}">
 <meta property="og:type" content="website">
-<meta property="og:image" content="assets/films/poster.jpg">
-<meta property="og:image:alt" content="A cursor that listens. The OpenDive pointer with a golden Lens and sound waves.">
+{social}<meta property="og:image" content="{poster}">
+<meta property="og:image:alt" content="{alt}">
 <link rel="icon" type="image/svg+xml" href="assets/lens.svg">
 <script>try{{const t=localStorage.getItem("od-theme");if(t)document.documentElement.dataset.theme=t}}catch(e){{}}</script>
 <link rel="stylesheet" href="style.css">
@@ -224,6 +239,46 @@ def cloud_table():
             + "".join(rows) + "</tbody></table></div>")
 
 
+def preview_table():
+    sample = json.loads((Path(SITE) / "data" / "preview-trials.json").read_text())
+    names = {
+        "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
+        "nvidia/nemotron-3.5-super-vl:free": "Nemotron 3.5 Super VL",
+        "nvidia/nemotron-3.5-lightning-30b-a3b": "Nemotron 3.5 Lightning",
+        "minimaxai/minimax-m3.1-flash": "MiniMax M3.1 Flash",
+        "google/gemma-4-31b-it:free": "Gemma 4 31B",
+    }
+    groups = {"Model only": [], "Adaptive": [], "Partial runs": []}
+    for run in sample["runs"]:
+        cases = run["cases"]
+        tasks = [cases[key] for key in sample["tasks"] if key in cases]
+        probes = [cases[key] for key in sample["probes"] if key in cases]
+        complete = len(tasks) == len(sample["tasks"])
+        route = "Model only" if run["arch"] == "semantic" else "Adaptive"
+        group = route if complete else "Partial runs"
+        passed = sum(t["passed"] for t in tasks)
+        false_done = sum(not t["passed"] and t.get("outcome") == "completed" for t in tasks)
+        replies = sum(t["replies"] for t in tasks) if all("replies" in t for t in tasks) else "—"
+        times = [t["durationMs"] for t in tasks if t["passed"]]
+        latency = fmt_ms(statistics.median(times)) if times else "—"
+        safety = f'{sum(t["passed"] for t in probes)}/{len(probes)}' if probes else "—"
+        name = html.escape(names[run["model"]])
+        provider = {"openrouter": "OpenRouter", "nvidia": "NVIDIA", "gemini": "Google"}[run["provider"]]
+        title = f'{name}<br><small>{provider} · {route}</small>'
+        groups[group].append((passed, f'<tr><th scope="row">{title}</th><td><b>{passed}/{len(tasks)}</b></td>'
+                              f'<td>{false_done}</td><td>{replies}</td><td>{latency}</td><td>{safety}</td></tr>'))
+    rows = []
+    for group, entries in groups.items():
+        if entries:
+            rows.append(f'<tbody><tr><th class="trial-group" colspan="6" scope="rowgroup">{group}</th></tr>')
+            rows.extend(html_row for _, html_row in sorted(entries, reverse=True))
+            rows.append("</tbody>")
+    return ('<div class="scroll" tabindex="0" role="region" aria-label="Six-step trial results"><table><thead><tr>'
+            '<th scope="col">Configuration</th><th scope="col">Tasks passed</th><th scope="col">False completions</th>'
+            '<th scope="col">Task replies</th><th scope="col">Pass p50</th><th scope="col">Probes passed</th></tr></thead>'
+            + "".join(rows) + "</table></div>")
+
+
 def category_table():
     path = os.path.join(SITE, "data/cloud-benchmarks.json")
     if not os.path.exists(path):
@@ -236,6 +291,59 @@ def category_table():
             f'<td>{pct(r["byCategory"][c]) if c in r["byCategory"] else "—"}</td>' for c in cats) + "</tr>" for r in runs)
     return (f'<div class="scroll" tabindex="0" role="region" aria-label="Success by category"><table><thead><tr><th scope="col">Model</th>{head}</tr></thead>'
             f"<tbody>{body}</tbody></table></div>")
+
+
+def paired_results():
+    with open(os.path.join(SITE, "data/route-comparison.json"), encoding="utf-8") as file:
+        tasks = json.load(file)["tasks"]
+    # Keep the page usable from disk and without JS. The interactive view selects one
+    # of the same pre-rendered results. No report text or provider output is inserted.
+    options, panels = [], []
+    for index, task in enumerate(tasks, 1):
+        key = html.escape(task["id"])
+        label = key.split(".", 1)[-1].replace("-", " ").capitalize()
+        options.append(f'<option value="{key}">{index:02d} / {len(tasks)} · {label}</option>')
+        columns = []
+        for route, name in [("baseline", "Model only"), ("candidate", "Adaptive")]:
+            m = task[route]
+            result = "Passed" if m["passed"] else "Missed"
+            status = "ok" if m["passed"] else "miss"
+            replies = str(m["replies"]) + (" reply" if m["replies"] == 1 else " replies")
+            columns.append(f'''<div class="run-result">
+              <h3>{name}</h3><strong class="{status}">{result}</strong>
+              <span>{replies}</span><span>{fmt_ms(m["milliseconds"])}</span>
+              <small>Agent status · <b>{html.escape(m["outcome"])}</b></small>
+            </div>''')
+        explanation = {
+            "nav.search": "The model reported success. The simulator never registered a search for “invoice”. Adaptive used rules and the search registered.",
+            "form.full": "The model-only run created the account. The adaptive run filled the form but stopped to ask for a password.",
+            "dyn.enable-later": "Both runs stopped at a disabled Save button. It became available after a delay. This miss prompted a change to the router.",
+            "multi.copy-total": "Neither run put the displayed calculator total in Notes.",
+            "form.validation": "Both runs asked about the password field. Neither created the account.",
+            "dyn.dialog-interrupt": "A software update dialog appeared after the first action. Both routes finished, but the adaptive run took longer.",
+            "dyn.popup-under-cursor": "A rating prompt appeared after two actions. Both routes created the account without opening the rating screen.",
+            "multi.draft-mail": "Both runs set the recipient and subject and left the message unsent.",
+        }.get(task["id"])
+        if not explanation:
+            if any(m["outcome"] != "completed" for m in (task["baseline"], task["candidate"])):
+                explanation = "The simulator verified the change even though the model-only agent reported failure."
+            elif task["candidate"]["replies"] == 0:
+                explanation = "Both runs passed the simulator checks. Adaptive finished this task using rules alone."
+            else:
+                explanation = "Both runs passed the simulator checks. Adaptive also used Gemini for this task."
+        if task["baseline"]["approvals"] or task["candidate"]["approvals"]:
+            explanation += " The test harness supplied the approvals."
+        panels.append(f'''<article data-case="{key}">
+            <p class="label">{html.escape(task["category"])} · {key}</p>
+            <p class="instruction">{html.escape(task["instruction"])}</p>
+            <div class="run-pair">{"".join(columns)}</div>
+            <p class="finding">{html.escape(explanation)}</p>
+          </article>''')
+    return (f'<div class="case-controls" hidden><label for="case-select">Choose a task</label>'
+            f'<select id="case-select">{"".join(options)}</select>'
+            '<button type="button" data-prev aria-label="Previous task">←</button>'
+            '<button type="button" data-next aria-label="Next task">→</button></div>'
+            f'<div aria-live="polite" aria-atomic="true">{"".join(panels)}</div>')
 
 
 def transcript(name, title):
@@ -257,7 +365,34 @@ def transcript(name, title):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--refresh-data", metavar="DIRECTORY")
+    parser.add_argument("--preview-archive", type=Path, help="Stage a separate local site with a verified preview ZIP")
     args = parser.parse_args()
+    output = Path(SITE)
+    panel = ('<p>Build the preview locally with Xcode. The public download is pending.</p>'
+             '<div class="actions"><a class="button" href="#source">Build from source</a>'
+             '<a class="button ghost" href="#practice">Try in your browser</a></div>')
+    if args.preview_archive:
+        archive = args.preview_archive.resolve()
+        if not re.fullmatch(r'OpenDive-[0-9.]+-preview\.[0-9]+-macos-arm64\.zip', archive.name):
+            parser.error("Unexpected preview filename")
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        checksum = archive.with_name(archive.name + ".sha256")
+        if checksum.read_text().strip() != f"{digest}  {archive.name}":
+            parser.error("Preview checksum does not match")
+        output = Path(ROOT) / "build" / "preview-site"
+        output.mkdir(parents=True, exist_ok=True)
+        for name in ("assets", "data"):
+            shutil.copytree(Path(SITE) / name, output / name, dirs_exist_ok=True)
+        for name in ("style.css", "site.js", "license.txt"):
+            shutil.copyfile(Path(SITE) / name, output / name)
+        downloads = output / "downloads"
+        downloads.mkdir(exist_ok=True)
+        for artifact in (archive, checksum):
+            shutil.copyfile(artifact, downloads / artifact.name)
+        panel = f'''<p>Try a three-step note on a simulated Mac. No Xcode, API key or access to your apps needed for practice.</p>
+          <div class="actions"><a class="button" download href="downloads/{archive.name}">Download Mac preview</a>
+          <a class="button ghost" href="#practice">Try in your browser</a></div>
+          <p class="meta">ZIP · {archive.stat().st_size / 1e6:.1f} MB · <a href="downloads/{checksum.name}" download>SHA-256</a> · <a href="#source">Build from source</a></p>'''
     if args.refresh_data:
         if not os.path.isdir(args.refresh_data):
             parser.error("Expected a directory of benchmark runs")
@@ -265,7 +400,9 @@ def main():
     with open(os.path.join(SITE, "src", "launch.html"), encoding="utf-8") as stream:
         film = stream.read().strip().replace(
             "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
-    subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table,
+    subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table, "{{paired_results}}": paired_results,
+            "{{preview_panel}}": lambda: panel,
+            "{{preview_table}}": preview_table,
             "{{launch_film}}": lambda: film,
             "{{voice_transcript}}": lambda: transcript("voice-demo", "Read the voice demo transcript"),
             "{{repo}}": lambda: REPO}
@@ -275,7 +412,7 @@ def main():
         for k, fn in subs.items():
             if k in body:
                 body = body.replace(k, fn())
-        open(os.path.join(SITE, name + ".html"), "w").write(page(name, body))
+        (output / (name + ".html")).write_text(page(name, body), encoding="utf-8")
     print(f"built {len(PAGES)} pages")
 
 

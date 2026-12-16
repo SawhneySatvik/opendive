@@ -42,6 +42,39 @@ extension AppModel {
     }
 }
 
+/// Syntax only. Typing never reads the screen, resolves credentials or contacts a provider.
+struct DraftRouteView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let reviewRequired = model.settings.safety.previewForms && model.mode != .assist
+        let route = model.architectureOverride ?? model.settings.execution.architecture
+        let parsed = model.input.utf8.count <= 1024 ? IntentParser.parse(model.input) : nil
+        let canReview = parsed?.confidence == 1 && parsed?.steps.contains(.stop) == false
+        let count = parsed?.steps.count ?? 0
+        DepthCard(tint: canReview ? Depth.mint : Depth.azure, padding: 12) {
+            VStack(alignment: .leading, spacing: 9) {
+                Label(canReview ? "Rules recognize \(count) step\(count == 1 ? "" : "s")"
+                      : (parsed == nil ? "Long instruction" : "No complete rule match"),
+                      systemImage: canReview ? "checkmark.circle.fill" : "text.magnifyingglass")
+                    .font(.display(14)).foregroundStyle(canReview ? Depth.mint : Depth.text)
+                Text(reviewRequired ? "Return opens a rules-only review. Every step must match."
+                     : route == .deterministic ? "Return uses rules only. Unrecognized commands stop."
+                     : "Return uses \(route.title). Configured models may receive task and screen data.")
+                    .font(.system(size: 12)).foregroundStyle(Depth.text2).fixedSize(horizontal: false, vertical: true)
+                if canReview {
+                    Button { model.reviewWithRules() } label: {
+                        Label("Review with rules only", systemImage: "list.number")
+                    }
+                    .buttonStyle(.depth(.secondary, compact: true))
+                    .help("Review this command without a task model. Your default stays the same.")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 struct CommandPreview: Identifiable {
     let id = UUID()
     let instruction: String
@@ -61,7 +94,7 @@ struct PreviewCard: View {
                     Image(systemName: "list.number").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 24, height: 24).background(Circle().fill(Depth.azure))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Review the plan").font(.display(14))
+                        Text("Review the plan · Rules only").font(.display(14))
                         Text("\(plan.steps.count) step\(plan.steps.count == 1 ? "" : "s") · \(plan.target == .live ? "This Mac" : "Practice desktop") · \(plan.mode.title)")
                             .font(.system(size: 11.5)).foregroundStyle(Depth.text2)
                     }

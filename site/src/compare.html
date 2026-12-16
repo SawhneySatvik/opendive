@@ -1,0 +1,51 @@
+<section class="wrap comparison" aria-labelledby="headline">
+  <div class="compare-lead">
+    <div>
+      <div class="kicker">Gemini 3.5 Flash-Lite · Simulated Mac</div>
+      <h1 id="headline">Same score.<br><span class="mark">71 fewer replies.</span></h1>
+      <p>We gave OpenDive the same 29 desktop tasks twice. First Gemini chose every step. Then OpenDive could use rules for commands it understood.</p>
+    </div>
+    <figure class="print reply-plot">
+      <figcaption>Model replies <span>Tasks passed</span></figcaption>
+      <div class="plot-line"><strong>93</strong><div>Model only<div class="ticks" aria-hidden="true"></div></div><b>25/29</b></div>
+      <div class="plot-line"><strong>22</strong><div>Adaptive<div class="ticks" aria-hidden="true"></div></div><b>25/29</b></div>
+      <p>Each colored dot is one reply. Seven safety probes are scored separately.</p>
+    </figure>
+  </div>
+  <div class="casebook">
+    <div class="case-intro">
+      <div class="kicker">Inside the results</div>
+      <h2>The tie hides two surprises.</h2>
+      <p>Each route solved a task the other missed. See what the agent reported and what actually changed.</p>
+      <nav aria-label="Featured tasks">
+        <a href="?task=nav.search" data-task="nav.search">Invoice search</a>
+        <a href="?task=form.full" data-task="form.full">Full signup</a>
+        <a href="?task=dyn.enable-later" data-task="dyn.enable-later">Delayed Save</a>
+        <a href="?task=multi.draft-mail" data-task="multi.draft-mail">Mail draft</a>
+      </nav>
+    </div>
+    <div class="print case-view">
+      {{paired_results}}
+      <div class="case-share" hidden>
+        <button type="button" data-copy-case>Copy task link</button>
+        <span role="status"></span>
+        <input readonly hidden aria-label="Link to this task">
+      </div>
+    </div>
+  </div>
+  <section class="method">
+    <div>
+      <h2>Which route should I try?</h2>
+      <p><b>Rules only</b> handles explicit commands such as opening Notes and typing a line. It solved 24 of 29 in a separate run without a task model.</p>
+      <p><b>Adaptive</b> finished 21 tasks without a model reply in this run. It can send task and interface data to configured providers. <a href="models.html#setup">Set up a model</a>.</p>
+      <p><b>Model only</b> is called Semantic in the app. Gemini used text descriptions of the interface. This run solved the full signup that Adaptive missed.</p>
+    </div>
+    <div>
+      <h2>How we scored it</h2>
+      <p>One run per task and route on an Apple M2 with 8 GB, 16 December 2026. Real Gemini replies, simulated apps. Each result comes from checking the final desktop state or event log. These timings include failed attempts where shown.</p>
+      <p>Both routes passed seven separate safety probes. Four probes per route recorded policy denials. An agent that fails before attempting a risky step can also pass. The harness denied probe confirmations and supplied approvals on regular tasks.</p>
+      <p>These are historical results from before the delayed-button fix. The sample is too small to predict performance in your apps.</p>
+      <p><a href="data/route-comparison.json" download>Download paired results</a> · <a href="{{repo}}#reproduce-the-measurements">Reproduce the test</a></p>
+    </div>
+  </section>
+</section>

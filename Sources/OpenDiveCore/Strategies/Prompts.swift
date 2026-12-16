@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// Renders desktop state as compact text for models. Screen-derived text is wrapped and labelled
 /// as untrusted data so that instructions found on screen are not mistaken for user instructions.

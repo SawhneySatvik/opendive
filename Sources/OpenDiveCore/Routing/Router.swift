@@ -132,6 +132,11 @@ public final class AdaptiveRouter: Sendable {
         var stats: [String: RouteStats] = [:]
         var rng: SplitMix64
         var override: ExecutionRoute?
+
+        func sample(_ route: ExecutionRoute, app: String?) -> RouteStats? {
+            let scoped = stats[AdaptiveRouter.key(route, app)]
+            return (scoped?.samples ?? 0) >= 3 ? scoped : stats[AdaptiveRouter.key(route, nil)]
+        }
     }
 
     private let state: Mutex<State>
@@ -154,16 +159,22 @@ public final class AdaptiveRouter: Sendable {
         state.withLock { $0.stats[Self.key(route, app)] ?? RouteStats() }
     }
 
+    func estimatedStepCost(for route: ExecutionRoute, app: String?) -> Double {
+        state.withLock { $0.sample(route, app: app)?.costEWMA ?? $0.profiles[route]?.costPerStepUSD ?? 0 }
+    }
+
     static func key(_ r: ExecutionRoute, _ app: String?) -> String { "\(r.rawValue)|\(app ?? "*")" }
 
-    public func record(route: ExecutionRoute, app: String?, success: Bool, latencyMs: Double, costUSD: Double) {
+    public func record(route: ExecutionRoute, app: String?, success: Bool, latencyMs: Double, costUSD: Double?) {
         let a = config.ewmaAlpha
         state.withLock { st in
-            for k in [Self.key(route, app), Self.key(route, nil)] {
+            for k in Set([Self.key(route, app), Self.key(route, nil)]) {
                 var s = st.stats[k] ?? RouteStats()
                 if success { s.successes += 1 } else { s.failures += 1 }
                 s.latencyEWMA = s.latencyEWMA.map { (1 - a) * $0 + a * latencyMs } ?? latencyMs
-                s.costEWMA = s.costEWMA.map { (1 - a) * $0 + a * costUSD } ?? costUSD
+                if let costUSD, costUSD.isFinite, costUSD >= 0 {
+                    s.costEWMA = s.costEWMA.map { (1 - a) * $0 + a * costUSD } ?? costUSD
+                }
                 s.samples += 1
                 st.stats[k] = s
             }
@@ -181,9 +192,7 @@ public final class AdaptiveRouter: Sendable {
                 if !prof.available { reasons.append("unavailable (no provider/credentials)") }
                 if prof.isRemote && f.localOnly { feasible = false; reasons.append("privacy: local-only mode") }
 
-                let appStats = st.stats[Self.key(route, f.appBundle)]
-                let globalStats = st.stats[Self.key(route, nil)]
-                let s = (appStats?.samples ?? 0) >= 3 ? appStats : globalStats
+                let s = st.sample(route, app: f.appBundle)
                 let alpha = prof.priorSuccesses + (s?.successes ?? 0)
                 let beta = prof.priorFailures + (s?.failures ?? 0)
                 var p = config.thompsonSampling ? st.rng.nextBeta(alpha: alpha, beta: beta) : alpha / (alpha + beta)

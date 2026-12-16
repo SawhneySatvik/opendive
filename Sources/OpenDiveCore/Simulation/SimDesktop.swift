@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// Effects triggered by simulated UI interactions.
 public indirect enum SimEffect: Sendable, Hashable {
@@ -347,6 +349,12 @@ public actor SimDesktop: DesktopObserver, ActionBackend {
                 continue
             }
             return st
+        }
+    }
+
+    public func observedMutation(at target: CGRect?, during interval: ClosedRange<UInt64>, minMagnitude: Double) async -> Bool {
+        minMagnitude <= 0.05 && mutations.contains { m in
+            interval.contains(m.ns) && (m.rect.isNull || target?.intersects(m.rect) == true)
         }
     }
 

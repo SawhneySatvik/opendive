@@ -1,0 +1,24 @@
+# OpenDive @VERSION@
+
+Apple silicon · macOS 26 or later · Developer preview
+
+Try a task without an API key. OpenDive shows you the three steps before you run them on the practice desktop. Live control is experimental.
+
+**This app is ad hoc signed and has no Apple notarization.** Gatekeeper rejected the browser download in our macOS 26.5.2 test. We recommend building from source. Review [Apple’s guidance](https://support.apple.com/en-us/102445). If you prefer to build from source, follow the [developer instructions](https://github.com/SawhneySatvik/opendive#try-the-developer-preview).
+
+1. Download the ZIP and its checksum into the same folder. Run the command below there and check for an OK result.
+2. Extract OpenDive.app and move it to Applications. Open it and look for the lens in the menu bar.
+3. Select **Try a task without a key**, review the plan and choose **Run plan**. Verify “Demo moved to 4” in the practice note and zero model calls in the result.
+4. To uninstall, quit OpenDive and move the app to Trash. Review saved keys and macOS permissions separately.
+
+~~~sh
+shasum -a 256 -c @ARCHIVE@.sha256
+~~~
+
+SHA-256
+
+~~~text
+@SHA256@
+~~~
+
+The checksum verifies the downloaded bytes. It cannot authenticate the developer. Practice needs no live desktop permissions. Configured cloud models can receive task and interface data. Keep real secrets out of examples.

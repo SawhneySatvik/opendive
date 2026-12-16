@@ -66,6 +66,10 @@ final class AppModel {
 
     // Command
     var input = ""
+    var hasDraft: Bool {
+        !isRunning && preview == nil && confirmation == nil && !voice.listening && !voice.transcribing
+            && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
     var mode: InteractionMode
     var target: ControlTarget
     var architectureOverride: Architecture?
@@ -379,10 +383,19 @@ final class AppModel {
         }
     }
 
-    func start(_ instruction: String) {
+    func reviewWithRules() {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !isRunning, preview == nil, confirmation == nil, !voice.listening, !voice.transcribing else { return }
+        input = ""
+        start(text, previewOnce: true)
+    }
+
+    func repeatLastTask() { start(instruction, previewOnce: approvedPlan) }
+
+    func start(_ instruction: String, previewOnce: Bool = false) {
         guard !isRunning, preview == nil else { return }
         previewError = nil
-        if settings.safety.previewForms && mode != .assist {
+        if previewOnce || (settings.safety.previewForms && mode != .assist) {
             voice.cancel()
             let parsed = IntentParser.parse(instruction)
             guard parsed.confidence == 1, !parsed.steps.contains(.stop) else {
@@ -427,7 +440,7 @@ final class AppModel {
         let (stream, cont) = AsyncStream<AgentEvent>.makeStream(bufferingPolicy: .unbounded)
         eventContinuation = cont
         let drain = Task { for await e in stream { self.handle(e) } }
-        let req = RunRequest(instruction: instruction, mode: mode, target: target, architecture: reviewed ? .deterministic : architectureOverride)
+        let req = RunRequest(instruction: instruction, mode: mode, target: target, architecture: architectureOverride, reviewedPlan: reviewed)
         let surface = AppSurface(sandboxPacing: target == .sandbox)
         let sim: SimDesktop? = target == .sandbox ? sandbox : nil
         let runtime = self.runtime

@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 public struct AppIdentity: Codable, Sendable, Hashable {
     public var bundleID: String?

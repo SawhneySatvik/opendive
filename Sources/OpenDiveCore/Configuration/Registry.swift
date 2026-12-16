@@ -358,11 +358,12 @@ public struct ProviderFactory: Sendable {
     }
 
     /// Router profiles for the routes the suite can serve, with priors from model locality/pricing.
-    public static func routeProfiles(_ suite: ModelSuite) -> [RouteProfile] {
+    public static func routeProfiles(_ suite: ModelSuite, unknownPriceEstimateUSD: Double = SpendLimits().unknownPriceEstimateUSD) -> [RouteProfile] {
         var p = [RouteProfile(route: .deterministic, available: true, isRemote: false, requiresVision: false, priorLatencyMs: 5,
                               costPerStepUSD: 0, priorSuccesses: 9, priorFailures: 1)]
         func stepCost(_ d: ModelDescriptor, input: Int, output: Int) -> Double {
-            d.pricing?.cost(ModelUsage(inputTokens: input, outputTokens: output)) ?? 0.02
+            guard !d.isLocal else { return 0 }
+            return d.pricing?.cost(ModelUsage(inputTokens: input, outputTokens: output)) ?? unknownPriceEstimateUSD
         }
         if let m = suite.semantic {
             let d = m.descriptor

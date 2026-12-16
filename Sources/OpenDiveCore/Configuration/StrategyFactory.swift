@@ -9,7 +9,8 @@ public enum StrategyFactory {
         public var notes: [String]
     }
 
-    public static func make(_ requested: Architecture, suite: ModelSuite, settings: OpenDiveSettings, remainingBudgetUSD: Double) -> Built {
+    public static func make(_ requested: Architecture, suite: ModelSuite, settings: OpenDiveSettings, remainingBudgetUSD: Double,
+                            reviewedPlan: Bool = false) -> Built {
         let ex = settings.execution
         func semanticAgent() -> StructuredAgentStrategy? {
             suite.semantic.map { StructuredAgentStrategy(model: $0, mode: .semantic, route: $0.descriptor.isLocal ? .semanticLocal : .semanticRemote, compact: ex.compactActions) }
@@ -25,9 +26,9 @@ public enum StrategyFactory {
         let fallback = { (why: String) -> Built in
             Built(strategy: DeterministicStrategy(), architecture: .deterministic, notes: [why + " — using rules only."])
         }
-        switch requested {
+        switch reviewedPlan ? .deterministic : requested {
         case .deterministic:
-            return Built(strategy: DeterministicStrategy(reviewed: settings.safety.previewForms), architecture: .deterministic, notes: [])
+            return Built(strategy: DeterministicStrategy(reviewed: reviewedPlan || settings.safety.previewForms), architecture: .deterministic, notes: [])
         case .semantic:
             guard let s = semanticAgent() else { return fallback("No semantic model is available") }
             return Built(strategy: s, architecture: .semantic, notes: [])
@@ -44,7 +45,8 @@ public enum StrategyFactory {
             if let c = cuAgent() { routes[.visualRemote] = c }
             var cfg = RouterConfig()
             cfg.msPerUSD = ex.msPerUSD
-            let router = AdaptiveRouter(profiles: ProviderFactory.routeProfiles(suite), config: cfg)
+            let profiles = ProviderFactory.routeProfiles(suite, unknownPriceEstimateUSD: settings.budget.unknownPriceEstimateUSD)
+            let router = AdaptiveRouter(profiles: profiles, config: cfg)
             let notes = routes.isEmpty ? ["No models are available — the adaptive router can only use rules."] : []
             return Built(strategy: AdaptiveStrategy(router: router, strategies: routes, localOnly: settings.privacy.localOnly,
                                                     budgetUSD: remainingBudgetUSD),

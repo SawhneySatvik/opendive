@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// What a provider/model can actually do. Strategies negotiate against these flags and fall back
 /// explicitly instead of assuming every model supports every modality.
@@ -142,6 +144,12 @@ public enum ProviderError: Error, Sendable, CustomStringConvertible {
 }
 
 // MARK: - Native computer-use sessions (pixel-space actions)
+
+/// Scoped to one inference, through the guarded session. Only completed tool
+/// blocks may enter the orchestrator. No partial JSON is an executable action.
+enum CompletedTool {
+    @TaskLocal static var receive: (@Sendable (ComputerCall) async throws -> Void)?
+}
 
 /// Provider-normalized computer action. Coordinates are in the *image space* of the screenshot the
 /// model saw; the orchestrator maps them to global points via `ImageSpace`.

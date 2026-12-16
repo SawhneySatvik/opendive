@@ -8,7 +8,15 @@ public protocol MonotonicClock: Sendable {
 
 public struct SystemMonotonicClock: MonotonicClock {
     public init() {}
+    #if os(Windows)
+    private static let origin = ContinuousClock.now
+    public func nowNs() -> UInt64 {
+        let delta = Self.origin.duration(to: .now).components
+        return UInt64(delta.seconds) * 1_000_000_000 + UInt64(delta.attoseconds / 1_000_000_000)
+    }
+    #else
     public func nowNs() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
+    #endif
 }
 
 /// Manually advanced clock for tests and simulations.

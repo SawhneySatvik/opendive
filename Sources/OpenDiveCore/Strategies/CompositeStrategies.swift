@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 // MARK: - Architecture C: planner / executor
 
@@ -121,7 +123,18 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
     private var parsed: ParsedInstruction?
     private var intentIndex = 0
     private var escalated = false
+    // The orchestrator re-observes after each gated wait. Keep only identity, never an action.
+    private struct PendingButton {
+        let id: ElementID
+        let app: AppIdentity
+        let window: WindowSnapshot
+        var waits: Int
+    }
+    private var pendingButton: PendingButton?
     private var lastRoute: ExecutionRoute?
+    private var lastApp: String?
+    private var lastPrice: Double?
+    private var spentUSD = 0.0
     private var lastStepStartNs: UInt64 = 0
     private var lastLatencyMs = 0.0
     private var apps: [String] = []
@@ -139,21 +152,93 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
     public func begin(_ ctx: StrategyContext) async throws {
         let a = await ctx.observer.knownApps()
         let p = IntentParser.parse(ctx.task.instruction)
-        lock.withLock { self.ctx = ctx; apps = a; parsed = p; intentIndex = 0; escalated = false; lastRoute = nil; begun = [] }
+        var tracked = ctx
+        // Observe the same usage as the orchestrator. The provider's spend guard still
+        // enforces ledger limits. Never teach the router that an unpriced response was free.
+        tracked.modelCall = { [weak self] call in
+            self?.recordPrice(call.usage.costUSD)
+            await ctx.modelCall(call)
+        }
+        lock.withLock {
+            self.ctx = tracked; apps = a; parsed = p; intentIndex = 0; escalated = false
+            lastRoute = nil; lastApp = nil; lastPrice = nil; spentUSD = 0; begun = []; pendingButton = nil
+        }
         if strategies.isEmpty { try await rulesOnly.begin(ctx) }
+    }
+
+    private func recordPrice(_ price: Double?) {
+        let (route, app) = lock.withLock { (lastRoute, lastApp) }
+        guard let route, route == .semanticRemote || route == .visualRemote else { return }
+        let measured = price.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        let charged = measured ?? router.estimatedStepCost(for: route, app: app)
+        lock.withLock { lastPrice = measured; spentUSD += charged }
+    }
+
+    private func startStep(_ route: ExecutionRoute, app: String?) {
+        lock.withLock {
+            lastRoute = route; lastApp = app; lastStepStartNs = clock.nowNs()
+            lastPrice = route == .semanticRemote || route == .visualRemote ? nil : 0
+        }
     }
 
     /// With no model routes configured the router has nothing to escalate to: behave exactly
     /// like the rules strategy (including its retry-waits for UI that appears late).
     private let rulesOnly = DeterministicStrategy()
 
+    /// An explicitly named button may be waiting for validation or a slow app response.
+    /// A wait must neither advance the instruction nor teach the router that the click succeeded.
+    private func waitForButton(_ step: IntentStep, input: StrategyInput, grounding: GroundingResult?) -> StrategyStep? {
+        guard case .activate(let target, .left, 1) = step else { return nil }
+        let state = input.state
+        let previous = lock.withLock { pendingButton }
+        let named = state.elements.filter {
+            $0.role == "AXButton" && !$0.isSecure && $0.displayName.caseInsensitiveCompare(target) == .orderedSame
+        }
+        guard previous != nil || named.contains(where: { !$0.isEnabled }) else { return nil }
+        // A Save As dialog may intentionally sit above a disabled Save in the editor.
+        // Only the focused window can supply the target, and a pending wait cannot move to it.
+        let matches = named.filter { button in
+            guard let index = button.window, state.windows.indices.contains(index) else { return false }
+            return state.windows[index] == state.focusedWindow
+        }
+        guard let app = state.frontmostApp, let window = state.focusedWindow,
+              matches.count == 1, let button = matches.first, button.pid == app.pid,
+              let frame = button.frame, !frame.isEmpty else {
+            return .fail(reason: "The requested button is no longer unambiguous in the active window.")
+        }
+        if let previous {
+            guard previous.app == app, previous.window == window, previous.id == button.id,
+                  input.outcomes.count == 1, input.outcomes.first?.succeeded == true else {
+                return .fail(reason: "The target changed or the wait was interrupted.")
+            }
+        }
+        if button.isEnabled {
+            guard case .element(let ref) = grounding?.actions.first?.target, ref.id == button.id else {
+                return .fail(reason: "Could not verify the button after waiting.")
+            }
+            lock.withLock { pendingButton = nil }
+            return nil
+        }
+        let waits = previous?.waits ?? 0
+        guard waits < 2 else { return .fail(reason: "The button is still disabled. Check the form or try again.") }
+        lock.withLock {
+            pendingButton = PendingButton(id: button.id, app: app, window: window, waits: waits + 1)
+            lastRoute = nil
+        }
+        let wait = ProposedAction(kind: .wait(seconds: waits == 0 ? 0.15 : 0.45), source: .deterministic(rule: "wait-for-button"))
+        return .act([wait], note: "Waiting for the button to become available (\(waits + 1)/2)")
+    }
+
     public func next(_ input: StrategyInput) async throws -> StrategyStep {
         guard let ctx = lock.withLock({ ctx }) else { throw ProviderError.invalidResponse("not started") }
         if strategies.isEmpty { return try await rulesOnly.next(input) }
         // Learn from the previous step.
-        if let r = lock.withLock({ lastRoute }) {
+        let (previousRoute, origin, latency, price, remaining) = lock.withLock {
+            (lastRoute, lastApp, lastLatencyMs, lastPrice, max(0, budgetUSD - spentUSD))
+        }
+        if let r = previousRoute {
             let ok = !input.outcomes.isEmpty && input.outcomes.allSatisfy(\.succeeded) && !input.notes.contains { $0.contains("not observed") }
-            router.record(route: r, app: input.state.frontmostApp?.bundleID, success: ok, latencyMs: lock.withLock { lastLatencyMs }, costUSD: 0)
+            router.record(route: r, app: origin, success: ok, latencyMs: latency, costUSD: price)
             if r == .deterministic {
                 lock.withLock { if ok { intentIndex += 1 } else { escalated = true } }
             }
@@ -162,10 +247,14 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
 
         // Sticky escalation: once a model route owns the task, keep it while it is succeeding, so
         // a model's conversation state is not split across routes.
-        if let r = lock.withLock({ lastRoute }), r != .deterministic, let s = strategies[r] {
+        if let r = previousRoute, r != .deterministic, let s = strategies[r] {
             let ok = input.outcomes.allSatisfy(\.succeeded)
             if ok {
-                lock.withLock { lastStepStartNs = clock.nowNs() }
+                let app = input.state.frontmostApp?.bundleID
+                guard router.estimatedStepCost(for: r, app: app) <= remaining else {
+                    return .fail(reason: "The next model step would exceed the remaining estimated budget.")
+                }
+                startStep(r, app: app)
                 defer { lock.withLock { lastLatencyMs = clock.nowNs().msSince(lastStepStartNs) } }
                 return try await s.next(input)
             }
@@ -176,7 +265,9 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
         let (p, idx, esc) = lock.withLock { (parsed, intentIndex, escalated) }
         if let p, p.confidence == 1, !esc {
             if idx >= p.steps.count { return .done(summary: "completed \(p.steps.count) step(s) by rules") }
+            if case .stop = p.steps[idx] { return .done(summary: "stopped by instruction") }
             grounding = DeterministicGrounder.ground(p.steps[idx], state: input.state, knownApps: lock.withLock { apps })
+            if let result = waitForButton(p.steps[idx], input: input, grounding: grounding) { return result }
             if let g = grounding, g.actions.isEmpty {  // already satisfied
                 lock.withLock { intentIndex += 1; lastRoute = nil }
                 return .act([], note: "step already satisfied")
@@ -185,7 +276,7 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
         let features = RoutingFeatures(appBundle: input.state.frontmostApp?.bundleID, intentConfidence: grounding?.confidence ?? 0,
                                        semanticCoverage: input.state.semanticCoverage, elementCount: input.state.elements.count,
                                        estimatedSteps: max(1, p?.clauses.count ?? 1), risk: .low, localOnly: localOnly,
-                                       remainingBudgetUSD: budgetUSD, hardwareLoad: 0)
+                                       remainingBudgetUSD: remaining, hardwareLoad: 0)
         let decision = router.decide(features)
         await ctx.events(.routing(decision))
         guard let route = decision.chosen else {
@@ -194,7 +285,7 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
             }
             return .fail(reason: RuleHelp.noRoute(decision))
         }
-        lock.withLock { lastRoute = route; lastStepStartNs = clock.nowNs() }
+        startStep(route, app: features.appBundle)
         defer { lock.withLock { lastLatencyMs = clock.nowNs().msSince(lastStepStartNs) } }
 
         if route == .deterministic, let g = grounding {

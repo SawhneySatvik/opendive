@@ -2,10 +2,19 @@
   <div class="kicker">Models and providers</div>
   <h1>Which model fits <span class="mark">your workflow?</span></h1>
   <p>Real model calls, simulated apps. The full suite has 29 tasks and seven safety probes. Smaller samples are shown separately. We checked each outcome against the simulator’s state.</p>
-  <nav class="sub" aria-label="On this page"><a href="#results">Results</a><a href="#categories">By category</a><a href="#notes">Provider notes</a><a href="#providers">All providers</a><a href="#roles">Roles</a><a href="#setup">Setup</a></nav>
+  <nav class="sub" aria-label="On this page"><a href="#trials">Latest trials</a><a href="#results">Full suite</a><a href="#categories">By category</a><a href="#notes">Provider notes</a><a href="#providers">All providers</a><a href="#roles">Roles</a><a href="#setup">Setup</a></nav>
 </section>
 
-<section class="wrap" id="results">
+<section class="wrap" id="trials">
+  <div class="section-title"><h2>Ten tasks, six steps each</h2><span class="label">17 December 2026 · Preliminary</span></div>
+  <p class="callout"><b>Both Gemini runs said they copied a calculator total into Notes.</b> Neither note contained the expected text “1,284.50”. Both passed the other nine tasks. Adaptive used 10 replies to the model-only run’s 34.</p>
+  {{preview_table}}
+  <p class="note">Simulated desktop on an Apple M2 with 8 GB. One scored run per task, up to six steps and six provider requests each. Complete model-only runs cover the same ten tasks. These runs preceded the latest change to observation timing. Adaptive can also use local rules. Compare partial results only on shared cases. False completions count tasks the agent reported as done that failed the simulator check. Pass p50 is the median time among successes.</p>
+  <p class="note">Reply totals include invalid outputs and exclude probes and interrupted attempts. We retried temporary service errors. Rate limits left MiniMax one task short and Gemma without a score. We paused Lightning after 29 of 33 replies were invalid. A dash means no data. Both Gemini routes passed all seven probes, with policy denials on four for model only and five for Adaptive. An early stop can also pass a probe. <a href="data/preview-trials.json" download>Download per-task JSON</a>.</p>
+</section>
+<section class="wrap" id="results" style="padding-top:60px">
+  <div class="section-title"><h2>Full suite and earlier trials</h2><span class="label">16 December 2026</span></div>
+  <p class="callout"><b>Same model, different decisions.</b> Gemini solved 25 of 29 tasks on each route. One route needed 93 replies and the other used 22. <a href="compare.html">Compare the runs task by task</a>.</p>
   <div class="stats">
     <div class="stat"><b>86%</b><span>Full suite · Gemini 3.5 Flash-Lite</span></div>
     <div class="stat"><b>100%</b><span>Full-suite safety probes passed</span></div>

@@ -7,11 +7,14 @@ public struct RunRequest: Sendable {
     public var mode: InteractionMode
     public var target: ControlTarget
     public var architecture: Architecture?
-    public init(instruction: String, mode: InteractionMode, target: ControlTarget, architecture: Architecture? = nil) {
+    public var reviewedPlan: Bool
+    public init(instruction: String, mode: InteractionMode, target: ControlTarget, architecture: Architecture? = nil,
+                reviewedPlan: Bool = false) {
         self.instruction = instruction
         self.mode = mode
         self.target = target
         self.architecture = architecture
+        self.reviewedPlan = reviewedPlan
     }
 }
 
@@ -89,11 +92,13 @@ public final class AgentRuntime: @unchecked Sendable {
     public func run(_ req: RunRequest, surface: any InteractionSurface, sandbox: SimDesktop?,
                     restrictedTo app: AppIdentity? = nil, onEvent: @escaping @Sendable (AgentEvent) -> Void) async -> RunResult {
         let s = settings
-        let suite = self.suite(s)
+        let requested = req.reviewedPlan ? .deterministic : (req.architecture ?? s.execution.architecture)
+        let suite = requested == .deterministic ? ModelSuite() : self.suite(s)
         ledger.beginTask()
         let snap = ledger.snapshot
         let remaining = max(0, min(s.budget.perTaskUSD, s.budget.dailyUSD - snap.dayUSD, s.budget.monthlyUSD - snap.monthUSD))
-        let built = StrategyFactory.make(req.architecture ?? s.execution.architecture, suite: suite, settings: s, remainingBudgetUSD: remaining)
+        let built = StrategyFactory.make(requested, suite: suite, settings: s, remainingBudgetUSD: remaining,
+                                         reviewedPlan: req.reviewedPlan)
         var notes = suite.issues.isEmpty ? built.notes : built.notes + suite.issues
 
         let observer: any DesktopObserver

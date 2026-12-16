@@ -95,6 +95,16 @@ struct RouterTests {
         let d = router().decide(RoutingFeatures(intentConfidence: 0, semanticCoverage: 0.9, elementCount: 40, estimatedSteps: 3, risk: .low, localOnly: false, remainingBudgetUSD: 0, hardwareLoad: 0))
         #expect(d.chosen == .semanticLocal)
     }
+
+    @Test func unknownPriceIsNotFreeAndAnonymousSamplesCountOnce() throws {
+        let r = router()
+        r.record(route: .semanticRemote, app: nil, success: true, latencyMs: 100, costUSD: nil)
+        let stats = r.stats(for: .semanticRemote, app: nil)
+        #expect(stats.samples == 1 && stats.costEWMA == nil)
+        let decision = r.decide(RoutingFeatures(semanticCoverage: 1, elementCount: 10, remainingBudgetUSD: 0.001))
+        let remote = try #require(decision.candidates.first { $0.route == .semanticRemote })
+        #expect(!remote.feasible && remote.reasons.contains("exceeds remaining budget"))
+    }
 }
 
 @Suite("Router stop reasons")

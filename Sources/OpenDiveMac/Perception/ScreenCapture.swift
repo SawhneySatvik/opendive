@@ -188,6 +188,15 @@ public final class ScreenCaptureEngine: NSObject, SCStreamOutput, SCStreamDelega
         }
     }
 
+    func observedMutation(at target: CGRect?, during interval: ClosedRange<UInt64>, minMagnitude: Double) -> Bool {
+        guard let target, !target.isEmpty else { return false }
+        return lock.withLock {
+            stream != nil && changes.elements.contains { c in
+                interval.contains(c.ns) && c.magnitude >= minMagnitude && c.rects.contains { $0.intersects(target) }
+            }
+        }
+    }
+
     /// Change-driven settle detection; falls back to a fixed grace delay when not streaming.
     public func waitForSettle(sinceNs: UInt64, policy: SettlePolicy) async -> SettleStatus {
         guard isRunning else {

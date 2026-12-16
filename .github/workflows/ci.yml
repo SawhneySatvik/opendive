@@ -15,8 +15,12 @@ jobs:
       - run: swift --version
       - run: swift build
       - run: swift test
+      - run: swift run --scratch-path .build/practice-only OpenDivePractice --smoke
+        env:
+          OPENDIVE_PRACTICE_ONLY: "1"
       - run: .build/debug/opendive run --arch=deterministic "Open Signup, set Name to Ada"
       - run: python3 scripts/test-mcp.py
+      - run: python3 scripts/test-benchmark-free.py
       - run: python3 scripts/build-site.py
       - run: git diff --exit-code -- site
       - run: python3 scripts/check-site.py

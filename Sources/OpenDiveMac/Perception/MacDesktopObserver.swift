@@ -91,6 +91,10 @@ public final class MacDesktopObserver: DesktopObserver, @unchecked Sendable {
         capture.regionChanged(rect, sinceNs: sinceNs)
     }
 
+    public func observedMutation(at target: CGRect?, during interval: ClosedRange<UInt64>, minMagnitude: Double) async -> Bool {
+        capture.observedMutation(at: target, during: interval, minMagnitude: minMagnitude)
+    }
+
     public func knownApps() async -> [String] {
         if let cached = lock.withLock({ appCache.isEmpty ? nil : appCache }) { return cached }
         var names = Set(await MainActor.run { NSWorkspace.shared.runningApplications.compactMap(\.localizedName) })

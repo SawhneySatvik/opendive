@@ -28,6 +28,40 @@ struct CloudProviderTests {
         #expect(transport.requests.count == 1)
     }
 
+    @Test func trialRequiresOfficialFreeRouteAndConfirmedGeminiProject() throws {
+        let gemini = try #require(ProviderEntry.presets.first { $0.id == "gemini" })
+        let flash = "gemini-3.5-flash-lite"
+        #expect(throws: ProviderError.self) { try TrialTransport(provider: gemini, model: flash, limit: 2) }
+        _ = try TrialTransport(provider: gemini, model: flash, limit: 2, freeGeminiProject: true)
+        var router = try #require(ProviderEntry.presets.first { $0.id == "openrouter" })
+        let free = "google/gemma-4-31b-it:free"
+        #expect(throws: ProviderError.self) { try TrialTransport(provider: router, model: "google/gemma-4-31b-it", limit: 2) }
+        #expect(throws: ProviderError.self) { try TrialTransport(provider: router, model: free, limit: 0) }
+        router.baseURL = "https://example.invalid/v1"
+        #expect(throws: ProviderError.self) { try TrialTransport(provider: router, model: free, limit: 1) }
+        for entry in ProviderEntry.presets where ["sarvam", "openai"].contains(entry.id) {
+            #expect(throws: ProviderError.self) { try TrialTransport(provider: entry, model: free, limit: 1) }
+        }
+    }
+
+    @Test func trialStopsAtLimitOrFirstProviderError() async throws {
+        let router = try #require(ProviderEntry.presets.first { $0.id == "openrouter" })
+        let free = "google/gemma-4-31b-it:free"
+        for status in [200, 429, 503] {
+            let transport = ReplayTransport([.init(status: status, body: Self.ok), .init(body: Self.ok)])
+            let trial = try TrialTransport(provider: router, model: free, limit: status == 200 ? 1 : 6, transport: transport)
+            let factory = ProviderFactory(credentials: StaticCredentialStore(["openrouter": "test-key"]),
+                                          transport: trial, ledger: SpendLedger(limits: SpendLimits()))
+            let model = try #require(factory.structured(router, free))
+            if status == 200 { _ = try await model.generate(Self.request()) }
+            else { await #expect(throws: ProviderError.self) { try await model.generate(Self.request()) } }
+            await #expect(throws: ProviderError.self) { try await model.generate(Self.request()) }
+            #expect(transport.requests.count == 1)
+            let record = await trial.record
+            #expect(record.attempts == 1 && record.status == (status == 200 ? "request-limit" : "http-\(status)"))
+        }
+    }
+
     @Test func clientErrorsAreNotRetried() async throws {
         let transport = ReplayTransport([.init(status: 400, body: "bad"), .init(body: Self.ok)])
         await #expect(throws: ProviderError.self) {

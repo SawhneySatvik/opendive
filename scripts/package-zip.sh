@@ -5,7 +5,12 @@ cd "$(dirname "$0")/../build"
 codesign --verify --strict OpenDive.app
 stage=$(mktemp -d zip.XXXXXX)
 zip=OpenDive-macOS.zip
-ditto -c -k --keepParent OpenDive.app "$stage/$zip"
+if [[ "${1:-}" == "--preview" ]]; then
+    # The ad hoc preview has no stapled ticket. Omit builder-specific Finder metadata.
+    ditto -c -k --norsrc --keepParent OpenDive.app "$stage/$zip"
+else
+    ditto -c -k --keepParent OpenDive.app "$stage/$zip"
+fi
 unzip -tq "$stage/$zip"
 mv "$stage/$zip" "$zip"
 rmdir "$stage"

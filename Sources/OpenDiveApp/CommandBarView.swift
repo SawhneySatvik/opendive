@@ -28,9 +28,13 @@ struct CommandBarView: View {
                     if let reason = model.pausedReason, model.isRunning {
                         PausedBanner(reason: reason).transition(.move(edge: .top).combined(with: .opacity))
                     }
-                    if !visibleActivity.isEmpty { StepTimeline(items: visibleActivity) }
-                    if let s = model.summary, !model.isRunning { SummaryCard(summary: s) }
-                    if model.activity.isEmpty && !model.isRunning && model.preview == nil && !model.voice.listening && !model.voice.transcribing { IdleSuggestions() }
+                    if model.hasDraft {
+                        DraftRouteView()
+                    } else if model.preview == nil {
+                        if !visibleActivity.isEmpty { StepTimeline(items: visibleActivity) }
+                        if let s = model.summary, !model.isRunning { SummaryCard(summary: s) }
+                        if model.activity.isEmpty && !model.isRunning && !model.voice.listening && !model.voice.transcribing { IdleSuggestions() }
+                    }
                 }
                 .padding(14)
             }
@@ -544,8 +548,10 @@ struct FooterBar: View {
             if model.target == .sandbox {
                 IconButton(symbol: "rectangle.on.rectangle", help: "Show the practice desktop") { openWindow(id: "sandbox") }
             }
-            if let m = model.modelLabel { Chip(icon: "cpu", text: Format.modelName(m.replacingOccurrences(of: " · ", with: "/")), tint: Depth.text2) }
-            else if let r = model.routeLabel { Chip(icon: "arrow.triangle.branch", text: r, tint: Depth.text2) }
+            if !model.hasDraft && model.preview == nil {
+                if let m = model.modelLabel { Chip(icon: "cpu", text: Format.modelName(m.replacingOccurrences(of: " · ", with: "/")), tint: Depth.text2) }
+                else if let r = model.routeLabel { Chip(icon: "arrow.triangle.branch", text: r, tint: Depth.text2) }
+            }
             if model.mode == .research {
                 if let p = model.perceptionMs { Chip(icon: "eye", text: Format.duration(max(p, 1))) }
                 if let m = model.lastModelMs { Chip(icon: "sparkles", text: Format.duration(m)) }

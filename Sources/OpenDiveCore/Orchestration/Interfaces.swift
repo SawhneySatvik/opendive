@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 public struct ObservationOptions: Sendable, Hashable {
     public var includeAccessibility = true
@@ -23,8 +25,15 @@ public protocol DesktopObserver: Sendable {
     func waitForSettle(sinceNs: UInt64, policy: SettlePolicy) async -> SettleStatus
     /// Whether pixels inside `rect` (global points) changed since `sinceNs`; nil when unknown.
     func regionChanged(_ rect: CGRect, sinceNs: UInt64) async -> Bool?
+    /// Positive evidence of a change at the action target during execution.
+    /// An unknown region is not evidence. A nil target requires a known global change.
+    func observedMutation(at target: CGRect?, during interval: ClosedRange<UInt64>, minMagnitude: Double) async -> Bool
     /// Application names the agent may open by name.
     func knownApps() async -> [String]
+}
+
+public extension DesktopObserver {
+    func observedMutation(at target: CGRect?, during interval: ClosedRange<UInt64>, minMagnitude: Double) async -> Bool { false }
 }
 
 public struct BackendReport: Sendable, Hashable {

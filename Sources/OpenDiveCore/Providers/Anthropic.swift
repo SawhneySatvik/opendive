@@ -109,12 +109,6 @@ enum AnthropicWire {
     }
 }
 
-/// Scoped to one inference, through the guarded session. Only completed tool
-/// blocks may enter the orchestrator. No partial JSON is an executable action.
-enum CompletedTool {
-    @TaskLocal static var receive: (@Sendable (ComputerCall) async throws -> Void)?
-}
-
 /// Assembles a streamed Messages API response into content blocks (kept verbatim for replay).
 struct AnthropicStreamAssembler {
     var blocks: [Int: [String: JSONValue]] = [:]

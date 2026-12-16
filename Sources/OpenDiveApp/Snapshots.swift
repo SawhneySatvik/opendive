@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import OpenDiveCore
+import OpenDiveMac
 
 /// Developer tool: renders the app's views to PNGs offscreen (no screen-recording permission
 /// needed) by driving real tasks in the sandbox. Requires OPENDIVE_HOME so it never touches
@@ -14,6 +15,25 @@ enum Snapshots {
         while filmCaptured < target { try? await Task.sleep(for: .milliseconds(15)) }
     }
 
+    /// Offline release check. Exercise preview generation and the practice runtime
+    /// separately. Never approve a pending plan or a confirmation in the UI.
+    static func checkPractice(_ m: AppModel) async {
+        m.target = .sandbox
+        m.mode = .copilot
+        m.input = ScenarioSuite.firstPracticeTask
+        m.reviewWithRules()
+        guard let preview = m.preview, preview.steps.count == 3, preview.target == .sandbox,
+              !m.isRunning, await m.sandbox.check(.logLacks("note:new")) else { exit(3) }
+        m.cancelPreview()
+        let task = RunRequest(instruction: preview.instruction, mode: .copilot, target: .sandbox, reviewedPlan: true)
+        let result = await m.runtime.run(task, surface: HeadlessSurface(confirmPolicy: .deny), sandbox: m.sandbox) { _ in }
+        guard let report = result.report, report.outcome == .completed, report.actionsExecuted == 3,
+              report.modelCalls == 0, report.confirmationsRequested == 0, result.architecture == .deterministic,
+              await m.sandbox.check(.logContains("note:new")), await m.sandbox.check(.value("n.body", "Demo moved to 4"))
+        else { exit(4) }
+        print("Practice verified · 3 steps · 0 model calls · \(Int(report.durationMs.rounded())) ms")
+    }
+
     static func run(to dir: URL) {
         guard ProcessInfo.processInfo.environment["OPENDIVE_HOME"] != nil else {
             print("snapshot mode requires OPENDIVE_HOME"); exit(2)
@@ -21,6 +41,10 @@ enum Snapshots {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         Task {
             let m = AppModel.shared
+            if CommandLine.arguments.contains("--check-practice") {
+                await checkPractice(m)
+                exit(0)
+            }
             m.settings.onboardingComplete = true
             try? await Task.sleep(nanoseconds: 300_000_000)
             if CommandLine.arguments.contains("--demo") {
@@ -35,6 +59,14 @@ enum Snapshots {
             shot(CommandBarView(), "command-light", width: 680, dir: dir, light: true)
             shot(MenuBarView(), "02-menubar", width: 360, dir: dir)
             shot(MenuBarView(), "menu-light", width: 360, dir: dir, light: true)
+            m.input = ScenarioSuite.firstPracticeTask
+            shot(CommandBarView(), "draft-rules", width: 680, dir: dir, light: true)
+            shot(MenuBarView(), "draft-menu", width: 360, dir: dir)
+            m.reviewWithRules()
+            shot(CommandBarView(), "review-rules", width: 680, dir: dir, light: true)
+            shot(MenuBarView(), "review-menu", width: 360, dir: dir)
+            m.cancelPreview()
+            m.input = ""
             // MOCK icon previews, without activating the microphone or requiring live permissions.
             for state in CompanionState.allCases {
                 m.snapshotState = state

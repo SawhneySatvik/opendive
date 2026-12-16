@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 import Synchronization
 
 public struct OrchestratorOptions: Sendable, Hashable {
@@ -53,6 +55,7 @@ public struct TaskReport: Codable, Sendable {
     public var corrections = 0
     public var cancellationPropagationUs: Double?
     public var verificationFailures = 0
+    public var changesDuringExecution: Int?
     /// Per-stage latency samples (ms unless suffixed `_us`).
     public var latencies: [String: [Double]] = [:]
     public var phaseTimeline: [String] = []
@@ -237,7 +240,13 @@ public actor Orchestrator {
                         state = s
                         let r = ConditionEvaluator.evaluateAll(task.successCriteria, in: s)
                         emit(.verification(actionID: nil, result: r, settleMs: 0, detail: "task success criteria"))
-                        if r == .unsatisfied && report.recoveries < options.maxRecoveries {
+                        if r == .unknown {
+                            return finish(.failed, "Could not verify the task’s success criteria.")
+                        }
+                        if r == .unsatisfied {
+                            guard report.recoveries < options.maxRecoveries else {
+                                return finish(.failed, "The task’s success criteria were not met.")
+                            }
                             report.recoveries += 1
                             notes.append("The task is not complete yet: success criteria are not met. Continue working.")
                             continue
@@ -393,7 +402,7 @@ public actor Orchestrator {
         var broken: String? = blocked ? "Earlier streamed action failed" : nil
         var current = state
         var executedAny = false
-        var lastExecEnd: UInt64 = clock.nowNs()
+        var lastExecution: ClosedRange<UInt64>?
         var executed: [(ActionProposal, DesktopState)] = []
 
         for (i, p) in proposals.enumerated() {
@@ -495,7 +504,7 @@ public actor Orchestrator {
                 report.latencies["exec_ms", default: []].append(ms)
                 if !p.kind.isReadOnly {
                     executedAny = true
-                    lastExecEnd = clock.nowNs()
+                    lastExecution = te...clock.nowNs()
                     budget.actionsExecuted += 1
                     report.actionsExecuted += 1
                     if semantic { report.semanticActions += 1 }
@@ -536,8 +545,20 @@ public actor Orchestrator {
         transition(.verifying)
         let ts = clock.nowNs()
         var settleMs = 0.0
-        if options.useSettleDetection {
-            switch await observer.waitForSettle(sinceNs: lastExecEnd, policy: options.settle) {
+        if options.useSettleDetection, let interval = lastExecution, let (last, before) = executed.last {
+            // A control can update synchronously inside the backend. Keep the full
+            // quiet period after return, even if the backend itself took longer.
+            let target: CGRect? = switch last.target {
+            case .element(let ref): before.element(ref.id)?.frame
+            case .point(let pt): CGRect(x: pt.x - 4, y: pt.y - 4, width: 8, height: 8)
+            case .none: before.focusedElement?.frame
+            }
+            var policy = options.settle
+            if await observer.observedMutation(at: target, during: interval, minMagnitude: policy.minMagnitude) {
+                policy.noChangeGraceMs = min(policy.quietMs, policy.noChangeGraceMs)
+                report.changesDuringExecution = (report.changesDuringExecution ?? 0) + 1
+            }
+            switch await observer.waitForSettle(sinceNs: interval.upperBound, policy: policy) {
             case .settled(let ms, _), .timedOut(let ms): settleMs = ms
             case .waiting: break
             }

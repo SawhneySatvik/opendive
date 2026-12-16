@@ -1,6 +1,8 @@
 import Foundation
 import Synchronization
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// An ungrounded, structured interpretation of one instruction clause.
 public enum IntentStep: Codable, Sendable, Hashable {

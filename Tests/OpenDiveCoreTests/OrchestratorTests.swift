@@ -43,6 +43,179 @@ struct OrchestratorTests {
         #expect(r.semanticActions > 0)
     }
 
+    /// MOCK backend whose target updates before the call returns.
+    private struct SlowReturn: ActionBackend {
+        let sim: SimDesktop
+        let clock: ManualClock
+        func execute(_ action: AuthorizedAction, gate: ExecutionGate, cursor: CursorMotion) async throws -> BackendReport {
+            clock.advance(ms: 10)
+            let result = try await sim.execute(action, gate: gate, cursor: cursor)
+            clock.advance(ms: 300)
+            return result
+        }
+    }
+
+    @Test func immediateChangeStillGetsAFullQuietPeriodAfterReturn() async {
+        let s = scenario("form.type-into")
+        let clock = ManualClock()
+        let sim = s.makeDesktop(clock: clock)
+        let authority = CancellationAuthority()
+        authority.grant()
+        let orchestrator = Orchestrator(observer: sim, backend: SlowReturn(sim: sim, clock: clock),
+                                        authority: authority, grant: SessionGrant(mode: .autonomous, allowedApps: ["*"]),
+                                        clock: clock)
+        let report = await orchestrator.run(task: TaskSpec(instruction: s.instruction), strategy: DeterministicStrategy())
+        #expect(report.outcome == .completed)
+        #expect(report.latencies["settle_ms"] == [SettlePolicy.default.quietMs])
+        #expect(report.changesDuringExecution == 1)
+        #expect(await sim.check(.value("a.title", "Quarterly planning")))
+    }
+
+    @Test func unrelatedPixelsAndOlderChangesDoNotShortenTheWait() async throws {
+        let clock = ManualClock()
+        let sim = scenario("form.signup").makeDesktop(clock: clock)
+        let state = try await sim.observe(.semantic)
+        let name = try #require(state.elements.first { $0.displayName == "Name" }?.frame)
+        let email = try #require(state.elements.first { $0.displayName == "Email" }?.frame)
+        let start = clock.nowNs()
+        await sim.inject([.setValue("a.name", "Grace")])
+        clock.advance(ms: 1)
+        let end = clock.nowNs()
+        #expect(await sim.observedMutation(at: name, during: start...end, minMagnitude: 0))
+        #expect(!(await sim.observedMutation(at: email, during: start...end, minMagnitude: 0)))
+        #expect(!(await sim.observedMutation(at: name, during: end...end, minMagnitude: 0)))
+        #expect(!(await sim.observedMutation(at: name, during: start...end, minMagnitude: 0.9)))
+        let result = await sim.waitForSettle(sinceNs: end, policy: .default)
+        #expect(result == .settled(afterMs: SettlePolicy.default.noChangeGraceMs, sawChange: false))
+    }
+
+    // MOCK fallback makes every avoidable model trip visible without a provider or key.
+    private func adaptive(_ model: ScriptedStructuredModel) -> any AgentStrategy {
+        var suite = ModelSuite()
+        suite.semantic = model
+        return StrategyFactory.make(.adaptive, suite: suite, settings: OpenDiveSettings(), remainingBudgetUSD: 1).strategy
+    }
+
+    @Test func quickStartUsesReviewedRulesEvenWithAModelAssigned() async throws {
+        let mock = ScriptedStructuredModel { _, _ in ["status": "fail", "message": "MOCK fallback"] }
+        var suite = ModelSuite()
+        suite.semantic = mock
+        let route = StrategyFactory.make(.semantic, suite: suite, settings: OpenDiveSettings(), remainingBudgetUSD: 1,
+                                         reviewedPlan: true)
+        #expect(route.architecture == .deterministic)
+        let (sim, o, _) = await make(scenario("nav.new-note"), confirm: .deny)
+        let result = await o.run(task: TaskSpec(instruction: ScenarioSuite.firstPracticeTask), strategy: route.strategy)
+        #expect(result.outcome == .completed && result.actionsExecuted == 3)
+        #expect(await sim.check(.value("n.body", "Demo moved to 4")))
+        #expect(mock.callCount == 0)
+        let (interrupted, other, _) = await make(scenario("dyn.dialog-interrupt"), confirm: .deny)
+        let blocked = await other.run(task: TaskSpec(instruction: scenario("dyn.dialog-interrupt").instruction), strategy: route.strategy)
+        #expect(blocked.outcome == .failed && blocked.actionsExecuted == 1)
+        #expect(await interrupted.check(.logLacks("account:created")))
+    }
+
+    @Test func explicitCriteriaMustBeVerified() async {
+        for condition in [Condition.frontmostApp("Calculator"), .elementValue(.init(name: "Absent"), equals: "1")] {
+            var options = OrchestratorOptions()
+            options.maxRecoveries = 1
+            let (_, o, _) = await make(scenario("nav.search"), options: options)
+            let result = await o.run(task: TaskSpec(instruction: "verify", successCriteria: [condition]),
+                                     strategy: ScriptedBatchStrategy(batches: []))
+            #expect(result.outcome == .failed && result.recoveries <= 1)
+        }
+        let (_, o, _) = await make(scenario("nav.search"))
+        let verified = await o.run(task: TaskSpec(instruction: "verify", successCriteria: [.frontmostApp("Library")]),
+                                   strategy: ScriptedBatchStrategy(batches: []))
+        #expect(verified.outcome == .completed)
+    }
+
+    @Test func routerPreservesPriceAndChargesTheOriginApp() async throws {
+        let (sim, o, _) = await make(scenario("nav.open-app"))
+        let mock = ScriptedStructuredModel(costPerCallUSD: 0.03) { _, n in
+            if n > 1 { return ["status": "done", "message": "MOCK done"] }
+            return ["status": "continue", "actions": [["action": "open_app", "app": "Notes"]]]
+        }
+        let profile = RouteProfile(route: .semanticRemote, available: true, isRemote: true, requiresVision: false,
+                                   priorLatencyMs: 50, costPerStepUSD: 0.02, priorSuccesses: 9, priorFailures: 1)
+        let router = AdaptiveRouter(profiles: [profile])
+        let strategy = AdaptiveStrategy(router: router, strategies: [
+            .semanticRemote: StructuredAgentStrategy(model: mock, mode: .semantic, route: .semanticRemote)
+        ], localOnly: false, budgetUSD: 0.04)
+        let r = await o.run(task: TaskSpec(instruction: "move to my notes"), strategy: strategy)
+        #expect(await sim.check(.frontmost("Notes")))
+        #expect(router.stats(for: .semanticRemote, app: "com.apple.finder").costEWMA == 0.03)
+        #expect(mock.callCount == 1 && r.outcome == .failed && r.summary.contains("budget"))
+    }
+
+    @Test(arguments: ["dyn.enable-later", "dyn.slow-load"])
+    func adaptiveWaitsForDelayedButton(id: String) async {
+        var s = scenario(id)
+        s.appLatencyMs = 600
+        let (sim, o, _) = await make(s)
+        let mock = ScriptedStructuredModel { _, _ in ["status": "fail", "message": "MOCK fallback"] }
+        let r = await o.run(task: TaskSpec(instruction: s.instruction), strategy: adaptive(mock))
+        await sim.drainPending()
+        #expect(mock.callCount == 0)
+        #expect(r.outcome == .completed)
+        for check in s.checks { #expect(await sim.check(check)) }
+        #expect(await sim.executedKinds.filter { $0 == "press" }.count == (id == "dyn.slow-load" ? 2 : 1))
+    }
+
+    @Test func adaptiveWaitIsBoundedAndDoesNotGuess() async {
+        let (sim, o, _) = await make(scenario("dyn.enable-later"))
+        let mock = ScriptedStructuredModel { _, _ in ["status": "fail", "message": "MOCK fallback"] }
+        let r = await o.run(task: TaskSpec(instruction: "click Save", maxSteps: 5), strategy: adaptive(mock))
+        #expect(r.outcome == .failed && r.steps < 5)
+        #expect(mock.callCount == 0)
+        #expect(await sim.executedKinds.isEmpty)
+    }
+
+    @Test func disabledBackgroundSaveDoesNotBlockAnExplicitSaveDialog() async {
+        let s = scenario("dyn.save-dialog")
+        let (sim, o, _) = await make(s)
+        let mock = ScriptedStructuredModel { _, _ in ["status": "fail", "message": "MOCK fallback"] }
+        let r = await o.run(task: TaskSpec(instruction: s.instruction), strategy: adaptive(mock))
+        #expect(r.outcome == .completed && mock.callCount == 0)
+        for check in s.checks { #expect(await sim.check(check)) }
+    }
+
+    @Test func stopWhileWaitingForAButton() async throws {
+        let (sim, o, authority) = await make(scenario("dyn.enable-later"))
+        let mock = ScriptedStructuredModel { _, _ in ["status": "fail", "message": "MOCK fallback"] }
+        let waiting = Mutex(false)
+        o.bus.addSink { event in
+            if case .proposal(let action) = event.kind, case .wait = action.kind {
+                waiting.withLock { $0 = true }
+            }
+        }
+        async let report = o.run(task: TaskSpec(instruction: "click Save"), strategy: adaptive(mock))
+        for _ in 0..<100 where !waiting.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(waiting.withLock { $0 })
+        o.stop(reason: "test stop")
+        await sim.inject([.enable("e.save", true)])
+        let r = await report
+        #expect(r.outcome == .cancelled && !authority.isActive)
+        #expect(await sim.executedKinds.isEmpty)
+        #expect(mock.callCount == 0)
+    }
+
+    @Test func adaptiveDoesNotFollowSaveToADifferentDialog() async throws {
+        let (sim, o, _) = await make(scenario("dyn.enable-later"))
+        let mock = ScriptedStructuredModel { _, _ in ["status": "fail", "message": "MOCK fallback"] }
+        let waiting = Mutex(false)
+        o.bus.addSink { event in
+            if case .proposal(let action) = event.kind, case .wait = action.kind {
+                waiting.withLock { $0 = true }
+            }
+        }
+        async let report = o.run(task: TaskSpec(instruction: "click Save"), strategy: adaptive(mock))
+        for _ in 0..<100 where !waiting.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(5)) }
+        await sim.inject([.openWindow(app: "Editor", window: "savedlg")])
+        let r = await report
+        #expect(r.outcome == .failed && mock.callCount == 0)
+        #expect(await sim.executedKinds.isEmpty)
+    }
+
     @Test func emergencyStopCancelsInFlightInferenceQuickly() async throws {
         let s = scenario("form.signup")
         let (sim, o, auth) = await make(s)

@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 public enum MouseButton: String, Codable, Sendable, Hashable { case left, right, middle }
 

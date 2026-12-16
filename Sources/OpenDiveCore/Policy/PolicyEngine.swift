@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// Session-scoped grant of execution authority. Created from explicit user choices; nothing in
 /// model output or screen content can modify it.

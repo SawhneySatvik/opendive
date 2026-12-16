@@ -1,5 +1,5 @@
 <div class="kicker">Docs · 01</div><h1>Start in practice.</h1>
-<p>The developer preview is available from a source checkout. You need macOS 26 or later and the Swift 6.2 toolchain from Xcode 26 or later.</p>
+<p><a href="download.html#practice">Try the scripted browser walkthrough</a> on any device. For the Mac app, use an Apple silicon Mac with macOS 26 or later and Xcode 26 with Swift 6.2 or later. Gatekeeper rejected the ad hoc preview in our download test. The steps below build the app locally.</p>
 <h2>Build and try a command</h2>
 <pre><code>git clone {{repo}}.git
 cd opendive
@@ -8,6 +8,10 @@ swift test
 .build/debug/opendive run --arch=deterministic "Open Signup, set Name to Ada"
 scripts/build-app.sh &amp;&amp; open build/OpenDive.app</code></pre>
 <p>The last command builds and opens the menu bar app. This local build uses ad hoc signing unless you supply a signing identity. See <a href="download.html">first launch instructions</a>.</p>
+<h2>Write a practice note</h2>
+<p>Choose <b>Try a task without a key</b>. Read the steps and choose <b>Run plan</b>. OpenDive writes “Demo moved to 4” in a new practice note. Nothing touches your real Notes app.</p>
+<img src="assets/app/review-rules.png" alt="OpenDive lists three practice steps for review before writing a note with rules only." loading="lazy">
+<p>When a typed command matches the rules, select <b>Review with rules only</b> to use this path once. Your model assignments stay the same. <a href="compare.html">See where models helped in 29 practice tasks</a>.</p>
 <h2>Use the menu bar</h2>
 <p>Open Settings → General and turn on <b>Show OpenDive in the menu bar</b> to put the Lens at the top of your Mac. It starts enabled. Hide the Lens to use the Dock instead. Press <kbd>⌥ Space</kbd> and use the gear to reopen Settings.</p>
 <p>Click the icon or press <kbd>⌥ Space</kbd>. Type “Open Notes” or “Open Signup, set Name to Ada” and press Return. Select Practice to see the simulated screen. To see a safe refusal, ask to send mail and cancel the confirmation.</p>

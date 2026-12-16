@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// 8-bit grayscale raster. The capture layer produces small thumbnails (e.g. 160x100) of each
 /// frame with vImage; all change detection runs on these, never on full-resolution pixels.
