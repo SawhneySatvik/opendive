@@ -1,0 +1,28 @@
+name: Prepare signed release
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  dmg:
+    if: startsWith(github.ref, 'refs/tags/v')
+    environment: release
+    runs-on: [self-hosted, macOS, ARM64, opendive-signing]
+    timeout-minutes: 60
+    env:
+      OPENDIVE_HOME: ${{ github.workspace }}/.build/release-home
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: swift test
+      - run: scripts/release.sh
+        env:
+          OPENDIVE_SIGN_IDENTITY: ${{ vars.OPENDIVE_SIGN_IDENTITY }}
+          OPENDIVE_NOTARY_PROFILE: ${{ vars.OPENDIVE_NOTARY_PROFILE }}
+      - run: |
+          dmg="build/OpenDive-${GITHUB_REF_NAME#v}-arm64.dmg"
+          gh release create "$GITHUB_REF_NAME" "$dmg" build/opendive.rb "$dmg.sha256" \
+            build/OpenDive-macOS.zip build/OpenDive-macOS.zip.sha256 \
+            --verify-tag --draft --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

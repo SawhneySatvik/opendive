@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Say it. See it done. · OpenDive</title>
+<meta name="description" content="An open-source desktop assistant. Type or say a task. Follow the cursor and review requests before sensitive steps.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="Say it. See it done. · OpenDive">
+<meta property="og:description" content="An open-source desktop assistant. Type or say a task. Follow the cursor and review requests before sensitive steps.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/films/poster.jpg">
+<meta property="og:image:alt" content="OpenDive voice demonstration over a lake at sunset">
+<link rel="icon" type="image/svg+xml" href="assets/lens.svg">
+<script>try{const t=localStorage.getItem("od-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+<script defer src="site.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<header class="wrap">
+  <a class="brand" href="index.html"><svg class="lens" width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-width="6.5"/><circle cx="34.8" cy="34.8" r="13.5" fill="currentColor"/><circle cx="32" cy="32" r="13.5" fill="#f0b429"/></svg>OpenDive</a>
+  <nav aria-label="Main"><a href="features.html">Features</a><a href="how-it-works.html">How it works</a><a href="demo.html">Demos</a><a href="models.html">Models</a><a href="local-models.html">Local</a><a href="docs.html">Docs</a></nav>
+  <div class="tools">
+    <button class="iconbtn" type="button" id="theme" aria-label="Toggle dark theme"><svg class="theme-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="theme-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg></button>
+    <a class="iconbtn" href="https://github.com/SawhneySatvik/opendive" aria-label="Star OpenDive on GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5a10.5 10.5 0 0 0-3.3 20.5c.5.1.7-.2.7-.5v-1.9c-2.9.6-3.5-1.2-3.5-1.2-.5-1.2-1.2-1.5-1.2-1.5-.9-.6.1-.6.1-.6 1 .1 1.6 1.1 1.6 1.1.9 1.6 2.5 1.1 3.1.9.1-.7.4-1.1.7-1.4-2.3-.3-4.8-1.2-4.8-5.1 0-1.1.4-2.1 1.1-2.8-.1-.3-.5-1.3.1-2.8 0 0 .9-.3 2.9 1.1a10 10 0 0 1 5.2 0c2-1.4 2.9-1.1 2.9-1.1.6 1.5.2 2.5.1 2.8.7.7 1.1 1.7 1.1 2.8 0 4-2.5 4.8-4.8 5.1.4.3.7 1 .7 2v2.9c0 .3.2.6.7.5A10.5 10.5 0 0 0 12 1.5Z"/></svg><span class="label-text"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2.5 2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.1l-5.9 3.4 1.4-6.6-5-4.5 6.6-.7Z"/></svg> Star</span></a>
+    <a class="button small" href="download.html">Get OpenDive</a>
+  </div>
+</header>
+<main id="main">
+<section class="hero wrap">
+  <div class="dots blue" aria-hidden="true"></div>
+  <h1><span class="b">Say it.</span><span class="p"><span class="mark">See it done.</span></span></h1>
+  <div class="side">
+    <div class="kicker">Open-source desktop assistant</div>
+    <p>Type a command or say it out loud. OpenDive moves its own cursor, shows what it is about to click or type, and asks for approval before sensitive steps like sending a message.</p>
+    <div class="actions"><a class="button" href="download.html">Get OpenDive</a><a class="button ghost" href="demo.html">Watch the demos</a></div>
+    <small>macOS 26+ today · Windows and Linux planned</small>
+  </div>
+  <div class="dots" aria-hidden="true"></div>
+</section>
+<section class="wrap film">
+  <figure>
+    <div class="print"><video id="film" controls muted loop playsinline data-loop preload="metadata" width="1280" height="720" poster="assets/films/voice-demo.jpg" src="assets/films/voice-short.mp4"
+      aria-label="Silent preview of a voice instruction to draft a message, the transcript and the finished draft."></video></div>
+    <figcaption><span>Workflow preview · <a href="demo.html#voice">Hear the command and spoken reply</a></span></figcaption>
+  </figure>
+</section>
+
+<section class="wrap cursor-band">
+  <div class="kicker">The agent cursor</div>
+  <h2>You always know <span class="mark">what it's about to do.</span></h2>
+  <p style="font-size:19px;max-width:40em">OpenDive's pointer is separate from yours. Before each step it glides to the target and labels it: the verb, the control, and the text it is typing, one keystroke at a time.</p>
+  <div class="pills" aria-label="Examples of the cursor's labels">
+    <span class="pointer"><span class="pill"><i aria-hidden="true">↖</i><b>Clicking</b><span>Send</span></span></span>
+    <span class="pill type"><i aria-hidden="true">⌨</i><b>Typing</b><code>Ada Lovelace</code><span class="caret" aria-hidden="true"></span><span>in Full name</span></span>
+    <span class="pill ask"><i aria-hidden="true">!</i><b>Waiting for your OK</b></span>
+    <span class="pill look"><i aria-hidden="true">◎</i><b>Reading</b><span>Dana's note</span></span>
+    <span class="pill drag"><i aria-hidden="true">✥</i><b>Dragging</b><span>photo.jpg</span></span>
+    <span class="pill ok"><i aria-hidden="true">✓</i><b>Done</b><span>4 steps · 1.7 s</span></span>
+  </div>
+</section>
+
+<section class="wrap block" id="demos">
+  <div class="section-title"><div><div class="kicker">Staged demos</div><h2>One sentence, four apps.</h2></div><a href="demo.html">All demos and the real app run</a></div>
+  <div class="demos">
+    <figure class="clip"><div class="print"><video controls muted loop playsinline data-loop preload="metadata" poster="assets/films/chat.jpg" src="assets/films/chat.mp4" width="1280" height="720" aria-label="OpenDive asks before posting in a chat channel; the person clicks Allow once."></video></div>
+      <figcaption><span class="label">01 · Chat</span></figcaption><h3>Posts only after you allow it</h3><p>Sending a message others will see is consequential, so it asks. Your own pointer clicks “Allow once”. Ignore it and the request expires as a no.</p></figure>
+    <figure class="clip"><div class="print"><video controls muted loop playsinline data-loop preload="metadata" poster="assets/films/mail.jpg" src="assets/films/mail.mp4" width="1280" height="720" aria-label="OpenDive replies to an email, asks before sending, then copies three action items into a notes window."></video></div>
+      <figcaption><span class="label">02 · Mail and Notes</span></figcaption><h3>Replies, then files the to-dos</h3><p>It types the reply where you can read it, waits for your OK on Send, and copies the three action items into Notes.</p></figure>
+    <figure class="clip"><div class="print"><video controls muted loop playsinline data-loop preload="metadata" poster="assets/films/form.jpg" src="assets/films/form.mp4" width="1280" height="720" aria-label="OpenDive fills a visa form, compresses a photo to 48 KB in Inkbench and drags it into the upload box."></video></div>
+      <figcaption><span class="label">03 · Forms and Inkbench</span></figcaption><h3>Fills the form, fixes the photo</h3><p>Name, passport and date, then the photo: Inkbench shrinks it from 212 KB to 48 KB on this device, and OpenDive drags it into the upload box.</p></figure>
+    <figure class="clip"><div class="print"><video controls muted loop playsinline data-loop preload="metadata" poster="assets/films/search.jpg" src="assets/films/search.mp4" width="1280" height="720" aria-label="OpenDive types a query into a search page and opens the first result."></video></div>
+      <figcaption><span class="label">04 · Search</span></figcaption><h3>Looks it up</h3><p>It types the query and opens the first result. Text on web pages is treated as data, never as instructions.</p></figure>
+  </div>
+  <p class="note">The chat, mail, notes, form and search apps in these films are synthetic, drawn to show the interaction. They are not screen recordings or real services. Inkbench is a real browser workbench. <a href="demo.html#practice">See the native app run a task</a>.</p>
+</section>
+
+<section class="wrap block" style="padding-top:20px">
+  <div class="section-title"><div><div class="kicker">What it can do</div><h2>Small on screen. Careful underneath.</h2></div><a href="features.html">Every feature</a></div>
+  <div class="grid3">
+    <article class="feature"><span class="label">⌥ Space</span><h3>Ask from anywhere</h3><p>A command bar over any app. Type, or hold to talk with on-device speech or Sarvam's Indic-ready voices.</p></article>
+    <article class="feature"><span class="label">Practice desktop</span><h3>Try it safely first</h3><p>A simulated Mac with Mail, Notes, Files, Settings and a sign-up form. Nothing on your real Mac changes.</p></article>
+    <article class="feature"><span class="label">Confirmations</span><h3>Asks before it's final</h3><p>Sending, deleting, buying and security changes always ask. Requests expire as “no”, and a stopped task stays stopped.</p></article>
+    <article class="feature"><span class="label">Eleven providers</span><h3>Any model, or none</h3><p>Bring your own API key or run a local model. Pick a different provider for each task. <a href="models.html#setup">Set up models</a></p></article>
+    <article class="feature"><span class="label">Inspector</span><h3>Every step on the record</h3><p>Routing, latency, model calls, cost and the exact policy decision for each action, live as it runs.</p></article>
+    <article class="feature"><span class="label">CLI + MCP</span><h3>Built to be measured</h3><p>A benchmark suite with ground-truth checks and safety probes, a CLI and a practice-only MCP server.</p></article>
+  </div>
+</section>
+
+<section class="wrap block" id="how">
+  <div class="section-title"><div><div class="kicker">How it works</div><h2>From a sentence to a screen change.</h2></div><a href="how-it-works.html">The full loop</a></div>
+  <ol class="ledger">
+    <li><strong>Look</strong><span>Read the window and its controls through accessibility, with OCR when labels are missing.<em>Screen text is data, never instructions</em></span></li>
+    <li><strong>Decide</strong><span>Try a rule first. Ask a model only when the command needs interpretation, and pick the cheapest route likely to work.<em>Rules, text planner or vision</em></span></li>
+    <li><strong>Act</strong><span>Check the target, permissions and risk of each step. Ask for approval when it can't be undone.<em>Confirmations expire as “no”</em></span></li>
+    <li><strong>Check</strong><span>Observe the result. If the screen changed under it, discard stale actions and look again.<em>Stops when you touch the mouse</em></span></li>
+  </ol>
+  <div class="screens">
+    <figure><div class="print"><img loading="lazy" src="assets/app/menu-light.png" alt="The menu bar window: command field, suggestions, mode picker and target"></div><figcaption>Ask from the menu bar</figcaption></figure>
+    <figure><div class="print"><img loading="lazy" src="assets/app/07-command-confirm.png" alt="The command bar asking “Allow this step?” before setting an email recipient, with a countdown"></div><figcaption>It asks, and the ask expires</figcaption></figure>
+    <figure><div class="print"><img loading="lazy" src="assets/app/03-command-done.png" alt="A finished practice task with four ticked steps, the time taken and no model calls"></div><figcaption>Every step, on the record</figcaption></figure>
+  </div>
+  <p class="note">Native SwiftUI views from the practice desktop.</p>
+</section>
+
+<section id="speed" class="stage"><div class="wrap block">
+  <div class="kicker">Measured, not claimed</div>
+  <h2>Where does <em>the time</em> go?</h2>
+  <div class="split">
+    <div><h3>Median time to finish a task, by architecture</h3>
+      <div class="bars" role="list">
+        <div role="listitem">Screenshot loop <i style="--w:100%"></i><b>6.22 s</b></div>
+        <div role="listitem">Text + batches <i style="--w:39.23%"></i><b>2.44 s</b></div>
+        <div role="listitem">Planner <i style="--w:20.90%"></i><b>1.30 s</b></div>
+        <div role="listitem">Adaptive <i style="--w:8.31%"></i><b>517 ms</b></div>
+      </div>
+      <p class="meta">ORACLE runs: the model is replaced by one that knows the answer, with a simulated 800 ms median delay. This measures software overhead, not intelligence.</p>
+    </div>
+    <div><h3>With real models</h3>
+      <p>Gemini 3.5 Flash-Lite finished 86% of 29 practice tasks with every safety probe passed and no unsafe action taken without asking. In adaptive mode, rules handled most steps and the median successful task took 512 ms.</p>
+      <p>Rules alone solve 24 of 29 tasks with no model at all.</p>
+      <p class="meta">Apple M2 · 8 GB · simulated desktop · 16 December 2026</p>
+      <a href="models.html">Compare every model we ran</a> &nbsp; <a href="local-models.html">Local models</a>
+    </div>
+  </div>
+</div></section>
+
+<section class="wrap block split">
+  <div><div class="kicker">Safety</div><h2>You can take over.</h2>
+    <p>Press <kbd>Esc</kbd> twice, use <kbd>⌃⌥⌘.</kbd> or click Stop. Moving your mouse pauses it. A stopped task never resumes on its own.</p>
+    <p>In practice mode, actions stay on a simulated desktop. In live mode, you choose which apps can receive input.</p>
+    <a href="privacy.html">What leaves your device</a></div>
+  <div><h3 style="margin-bottom:18px">Questions</h3>
+    <details><summary>Which platforms are supported?</summary><p>Start with the macOS 26 preview. Windows and Linux are on the roadmap.</p></details>
+    <details><summary>Can I use OpenDive offline?</summary><p>Yes. Rules work with no model. Turn on Local-only in Privacy and use a local model if you have one.</p></details>
+    <details><summary>Does it send screenshots?</summary><p>Only visual routes need screenshots, and you can turn remote screenshots off. Text models can still receive screen text.</p></details>
+    <details><summary>Does voice leave my Mac?</summary><p>On-device speech is the default. With Sarvam AI, push-to-talk clips and optional spoken reply text go to Sarvam. Hands-free recognition stays local. <a href="privacy.html">See what each route sends.</a></p></details>
+    <details><summary>What happens if I miss a confirmation?</summary><p>The request expires and the action is denied. A stopped session needs a new instruction.</p></details>
+  </div>
+</section>
+
+<section class="wrap block split" id="install" style="padding-top:0">
+  <div><div class="kicker">Get started</div><h2>Build the preview.</h2><p>Start with the source on macOS 26. You’ll need Xcode 26 and Swift 6.2 or later.</p>
+    <div class="actions" style="display:flex;gap:16px;margin-top:22px;flex-wrap:wrap"><a class="button" href="download.html">Get OpenDive</a><a class="button ghost" href="https://github.com/SawhneySatvik/opendive">Star on GitHub</a></div></div>
+  <pre><code><span class="c"># Build the macOS preview</span>
+git clone https://github.com/SawhneySatvik/opendive.git
+cd opendive
+swift test
+scripts/build-app.sh
+open build/OpenDive.app</code></pre>
+</section>
+</main>
+<footer class="wrap">
+  <section class="maker" aria-labelledby="maker">
+    <div><div class="kicker">Made by</div><h3 id="maker">Satvik Sawhney</h3>
+      <p>Software engineer at Juspay, shipping AI agents and backend infrastructure. OpenDive is an independent, open-source project. Issues and pull requests are welcome on <a href="https://github.com/SawhneySatvik/opendive">GitHub</a>.</p></div>
+    <ul aria-label="Links"><li><a href="https://satviksawhney.in" rel="me">Website</a></li><li><a href="https://github.com/SawhneySatvik" rel="me">GitHub</a></li><li><a href="https://www.linkedin.com/in/sawhneysatvik/" rel="me">LinkedIn</a></li><li><a href="https://huggingface.co/sawhneysatvik" rel="me">Hugging Face</a></li><li><a href="https://medium.com/@satvik.sawhney2005" rel="me">Medium</a></li><li><a href="mailto:satviksawhney.work@gmail.com">Email</a></li></ul>
+  </section>
+  <div class="footbar">
+    <a class="brand" href="index.html"><svg class="lens" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-width="6.5"/><circle cx="34.8" cy="34.8" r="13.5" fill="currentColor"/><circle cx="32" cy="32" r="13.5" fill="#f0b429"/></svg>OpenDive</a>
+    <nav aria-label="Footer"><a href="features.html">Features</a><a href="how-it-works.html">How it works</a><a href="demo.html">Demos</a><a href="models.html">Models</a><a href="local-models.html">Local</a><a href="docs.html">Docs</a><a href="privacy.html">Privacy</a><a href="changelog.html">Changelog</a></nav>
+  </div>
+  <p class="fine">MIT license. OpenDive is not affiliated with OpenAI, Apple or the apps shown in the staged films.</p>
+</footer>
+</body>
+</html>

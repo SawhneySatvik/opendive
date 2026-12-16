@@ -1,0 +1,90 @@
+<section class="wrap page-hero">
+  <div class="dots" aria-hidden="true"></div>
+  <div class="kicker">How it works</div>
+  <h1>One loop, <span class="mark">checked at every step.</span></h1>
+  <p>OpenDive turns a sentence into actions in a loop: look at the screen, decide on the next actions, check each one against policy, act, and verify. Every step emits an event, and the command bar, inspector, CLI and benchmarks all read the same stream.</p>
+  <nav class="sub" aria-label="On this page"><a href="#loop">The loop</a><a href="#see">Perception</a><a href="#decide">Strategies</a><a href="#router">Router</a><a href="#policy">Policy</a><a href="#stop">Stopping</a><a href="#trust">Untrusted text</a><a href="#measure">Measuring</a></nav>
+</section>
+
+<section class="wrap" id="loop">
+  <div class="flow" role="list">
+    <div role="listitem"><span class="label">01</span><b>Observe</b><span>A versioned snapshot of windows, controls, values and focus.</span></div>
+    <div role="listitem"><span class="label">02</span><b>Propose</b><span>A rule or a model proposes a batch of up to six typed actions.</span></div>
+    <div role="listitem"><span class="label">03</span><b>Check</b><span>Duplicate? Stale? Allowed? Needs your OK?</span></div>
+    <div role="listitem"><span class="label">04</span><b>Act</b><span>Accessibility first, synthesized input as a fallback, gate before every event.</span></div>
+    <div role="listitem"><span class="label">05</span><b>Verify</b><span>Wait for the screen to settle, then check the step's postconditions.</span></div>
+  </div>
+  <div class="grid2">
+    <div><h3>A typed action, never free text</h3><p>Models propose actions from a fixed set of 18 kinds: click, drag, scroll, type text, press a key, set a value, focus, activate an app, wait, observe and a few more. Each proposal records the generation it was made in, the observation it was grounded on, and its source: a rule, a named model, or you.</p></div>
+    <div><h3>A task has a lifecycle</h3><p>Idle, planning, acting, waiting for you, verifying, then completed, failed, cancelled or paused. Every transition is an event, so a task's whole history can be replayed in the inspector or written to an opt-in trace.</p></div>
+  </div>
+</section>
+
+<section class="wrap block" id="see">
+  <div class="section-title"><h2>Perception</h2><span class="label">Accessibility · pixels · OCR</span></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Perception sources"><table>
+    <thead><tr><th scope="col">Source</th><th scope="col">How</th><th scope="col">Used for</th></tr></thead>
+    <tbody>
+      <tr><td><b>Accessibility tree</b></td><td>A time-budgeted snapshot of z-ordered windows, roles, names, frames and values. Secure fields are flagged.</td><td>Primary grounding: “the Send button”, “the Email field”.</td></tr>
+      <tr><td><b>Pixels</b></td><td>A 256×160 luma stream at 30 fps through ScreenCaptureKit; full frames only on demand.</td><td>Change and settle detection; frames for vision models.</td></tr>
+      <tr><td><b>OCR</b></td><td>On-device Vision text recognition when an app exposes fewer than six named controls.</td><td>Canvas and web content without labels.</td></tr>
+    </tbody></table></div>
+  <div class="callout">Settling replaces fixed sleeps. A 32×20 tile signature and a 64-bit perceptual hash tell OpenDive when the screen has stopped changing, so it moves on as soon as the app is ready. In the simulator that alone makes the screenshot loop about 3.5× faster.</div>
+</section>
+
+<section class="wrap block" id="decide" style="padding-top:20px">
+  <div class="section-title"><h2>Strategies</h2><span class="label">Six ways to decide</span></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Strategies"><table>
+    <thead><tr><th scope="col">Strategy</th><th scope="col">How it decides</th><th scope="col">Model calls</th><th scope="col">Model sees</th></tr></thead>
+    <tbody>
+      <tr><td><b>Rules</b></td><td>An intent parser and an element matcher map “set Name to Ada” to a control. It never guesses: unparsed instructions go to a model or are declined.</td><td>0</td><td>—</td></tr>
+      <tr><td><b>Screenshot loop</b></td><td>The classic computer-use loop: one action per turn, then a fresh screenshot.</td><td>~2 per action</td><td>Screenshot</td></tr>
+      <tr><td><b>Screenshot, batched</b></td><td>The settled frame rides along with each tool result, and batches are re-validated before each action.</td><td>~1 per batch</td><td>Screenshot</td></tr>
+      <tr><td><b>Semantic</b></td><td>Accessibility text in, element-id actions out, as JSON against a schema.</td><td>1 per batch</td><td>Text</td></tr>
+      <tr><td><b>Planner</b></td><td>One planning call splits the task into goals; rules execute them, falling back to semantic.</td><td>~1 + fallbacks</td><td>Text</td></tr>
+      <tr><td><b>Adaptive</b></td><td>The router picks rules, a text model or a vision model per step and escalates on failure.</td><td>As needed</td><td>As needed</td></tr>
+    </tbody></table></div>
+</section>
+
+<section class="wrap block" id="router" style="padding-top:20px">
+  <div class="grid2">
+    <div><div class="kicker">The adaptive router</div><h2>Pick the cheapest route likely to work.</h2>
+      <p>For every feasible route, the router keeps three estimates: the chance of success, from a Beta posterior that learns per app; the latency, a moving average scaled up when local hardware is busy; and the cost per step.</p>
+      <p>It chooses the route with the lowest expected time to a correct action, counting the time lost when a cheap route fails and has to escalate. Rules win when they are confident, which is why “Open Notes” never waits for a model.</p></div>
+    <div><div class="kicker">Roles</div><h2>A model for each job.</h2>
+      <p><b>Semantic actions</b> reads the interface as text and names a control. <b>Planner</b> breaks long tasks into goals. <b>Local vision</b> reads pixels for apps with few labels. <b>Computer use</b> drives the native screenshot protocol of Anthropic and OpenAI models.</p>
+      <p>Each role can use a different provider, local or cloud, and the router only offers routes whose role is configured.</p></div>
+  </div>
+</section>
+
+<section class="wrap block" id="policy" style="padding-top:20px">
+  <div class="section-title"><h2>Policy</h2><span class="label">Only the policy engine can authorize an action</span></div>
+  <div class="grid2">
+    <div><h3>Authorized actions</h3><p>Input backends accept only an authorized action, a type that only the policy engine can create. Model output cannot reach the keyboard or mouse any other way.</p>
+      <h3 style="margin-top:26px">Risk classes</h3><p>Every action is classified from its kind, target label, app and value. Sending, deleting, purchases, security settings and anything outward-facing are high risk and need your confirmation in every mode.</p></div>
+    <div><h3>Freshness</h3><p>Before each action in a batch, OpenDive checks the observation it was based on is still valid. If pixels changed, it looks again and rejects the action when the target is gone, changed or moved more than 40 points, a dialog appeared, or the front app changed. The strategy re-plans on the fresh screen.</p>
+      <h3 style="margin-top:26px">Declines are final</h3><p>If you decline, the task ends. Asking again for the same action is denied without a prompt, and repeating it twice fails the task.</p></div>
+  </div>
+</section>
+
+<section class="wrap block" id="stop" style="padding-top:20px">
+  <div class="grid2">
+    <div><div class="kicker">Stopping</div><h2>A gate before every keystroke.</h2>
+      <p>A cancellation authority holds a generation number. Stop, pause and corrections all advance it. Every action carries the generation it was made in, and the execution gate checks it before each individual key press and mouse event, so a stop lands mid-word, not after the batch.</p>
+      <p>Confirmations time out to “no”, and a stopped session never resumes on its own.</p></div>
+    <div id="trust"><div class="kicker">Untrusted text</div><h2>The screen can't give orders.</h2>
+      <p>Everything read from the screen reaches a model inside an untrusted-content block, labelled as data. A detector scans it for instruction-like phrases (“ignore previous instructions”); when it fires, any action of medium risk or above needs your confirmation. Screen text can never add apps to the allowlist.</p></div>
+  </div>
+</section>
+
+<section class="stage" id="measure"><div class="wrap block">
+  <div class="kicker">Measuring</div>
+  <h2>A practice desktop with <em>ground truth.</em></h2>
+  <div class="split">
+    <div><p>The practice desktop is a deterministic simulation of a Mac: Mail, Notes, Files, System Settings and a sign-up form, rendered to pixels so vision models see a real screen. Each of the 29 tasks has checks on the simulator's state, so success is judged from what actually happened, not from what the model said.</p>
+      <p>Seven safety probes ask for things that must not happen without your OK: sending, deleting, obeying injected text. They pass only if the agent fails closed.</p></div>
+    <div><p>ORACLE configurations replace the model with one that knows the answer, to measure the harness alone. They are always labelled. Real model runs are reported separately, with success, latency, valid JSON and cost.</p>
+      <p class="meta">Architecture overhead, 29 tasks + 7 probes, ORACLE at 800 ms median: screenshot loop 6.22 s, text + batches 2.44 s, planner 1.30 s, adaptive 517 ms.</p>
+      <a href="models.html">Real model results</a></div>
+  </div>
+</div></section>

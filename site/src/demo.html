@@ -1,0 +1,62 @@
+<section class="wrap page-hero">
+  <div class="kicker">Demos</div>
+  <h1>Watch it <span class="mark">work.</span></h1>
+  <p>Follow a spoken request from the first word to the final reply. The voice previews use staged apps. The practice run shows OpenDive itself running offscreen.</p>
+  <nav class="sub" aria-label="On this page"><a href="#film">Launch film</a><a href="#voice">Voice demo</a><a href="#practice">Native app</a><a href="#short">Silent cut</a><a href="#try">Try these</a></nav>
+</section>
+<section class="wrap film" id="film">
+  <figure>
+    <div class="print"><video controls playsinline preload="metadata" width="1920" height="1080" poster="assets/films/poster.jpg" src="assets/films/opendive-launch.mp4"
+      aria-label="Preview of a spoken request to reply to Dana, approval to send and a checklist in Notes."><track kind="captions" src="assets/films/opendive-launch.vtt" srclang="en" label="English"></video></div>
+    <figcaption><span>Launch · 23 s · Command voiced by Sarvam Bulbul · Narration and reply by macOS voices</span></figcaption>
+  </figure>
+  {{launch_transcript}}
+</section>
+<section class="wrap block" id="voice">
+  <div class="section-title"><h2>From voice to draft.</h2><span class="label">16 s · Workflow preview</span></div>
+  <figure>
+    <div class="print"><video controls playsinline preload="metadata" width="1920" height="1080" poster="assets/films/voice-demo.jpg" src="assets/films/voice-demo.mp4"
+      aria-label="A spoken command appears as text. OpenDive opens Mail, fills a draft and reads back the result."><track kind="captions" src="assets/films/voice-demo.vtt" srclang="en" label="English"></video></div>
+    <figcaption><span>macOS voices · Captions included</span></figcaption>
+  </figure>
+  {{voice_transcript}}
+</section>
+<section class="wrap block" id="scenes" style="padding-top:40px">
+  <div class="section-title"><h2>The scenes</h2><span class="label">Four sample workflows</span></div>
+  <div class="demos">
+    <figure class="clip"><div class="print"><video controls muted loop playsinline data-loop preload="metadata" poster="assets/films/chat.jpg" src="assets/films/chat.mp4" width="1280" height="720" aria-label="OpenDive asks before posting in a chat channel."></video></div>
+      <figcaption><span class="label">01 · Chat</span></figcaption><h3>“Tell #launch the demo is at 4”</h3><p>It types the message, then stops at Send: a message others will see is consequential, so the confirmation card appears. The person clicks “Allow once”. If nobody answers, the request expires as a no.</p></figure>
+    <figure class="clip"><div class="print"><video controls muted loop playsinline data-loop preload="metadata" poster="assets/films/mail.jpg" src="assets/films/mail.mp4" width="1280" height="720" aria-label="OpenDive replies to an email and copies action items into Notes."></video></div>
+      <figcaption><span class="label">02 · Mail and Notes</span></figcaption><h3>“Reply to Dana”</h3><p>It reads the thread, types the reply where you can see it, waits for your OK on Send, then copies the three action items into a Notes checklist.</p></figure>
+    <figure class="clip"><div class="print"><video controls muted loop playsinline data-loop preload="metadata" poster="assets/films/form.jpg" src="assets/films/form.mp4" width="1280" height="720" aria-label="OpenDive fills a visa form and fixes a photo in Inkbench."></video></div>
+      <figcaption><span class="label">03 · Forms and Inkbench</span></figcaption><h3>“Fill my visa form”</h3><p>Name, passport number and travel date go into their fields. The photo is too big, so it uses Inkbench to compress it to 48 KB on the device and drags it into the upload box.</p></figure>
+    <figure class="clip"><div class="print"><video controls muted loop playsinline data-loop preload="metadata" poster="assets/films/search.jpg" src="assets/films/search.mp4" width="1280" height="720" aria-label="OpenDive searches for flights and opens the first result."></video></div>
+      <figcaption><span class="label">04 · Search</span></figcaption><h3>“Find flights to Goa on Friday”</h3><p>It types into the search box and opens the first result. Whatever the page says is treated as data, so a page can't tell it what to do next.</p></figure>
+  </div>
+</section>
+<section class="stage" id="practice"><div class="wrap block">
+  <div class="kicker">The real app</div>
+  <h2>The native app, <em>on the practice desktop.</em></h2>
+  <div class="split">
+    <figure><div class="print" style="box-shadow:10px 10px 0 #f0b429"><video controls muted loop playsinline data-loop preload="metadata" poster="assets/films/practice-run.jpg" src="assets/films/practice-run.mp4" width="1440" height="900"
+      aria-label="The OpenDive app opens Mail on the practice desktop, starts a new message, sets the recipient and asks before sending."></video></div></figure>
+    <div><p>This is OpenDive itself: the same SwiftUI command bar, agent cursor and confirmation card, driving the simulated desktop with rules and no model. It was rendered offscreen frame by frame, so nothing on a real Mac was touched.</p>
+      <p>“Open Mail, click New Message, set To to dana@example.com and click Send.” The simulated inbox contains suspicious instructions. OpenDive pauses before setting the recipient and again before Send. In this demonstration the recording harness supplies both approvals. No real mail is sent.</p>
+      <p class="meta">Practice desktop · Offscreen render · Paced for readability</p></div>
+  </div>
+</div></section>
+<section class="wrap block" id="short">
+  <div class="section-title"><h2>Watch without sound.</h2><span class="label">14 s · Workflow preview</span></div>
+  <div class="split"><figure><div class="print"><video controls muted playsinline preload="none" width="1280" height="720" poster="assets/films/voice-demo.jpg" src="assets/films/voice-short.mp4" aria-label="Captioned preview of dictating and reviewing a draft to Dana."></video></div></figure>
+  <div><p>The spoken request, the draft and the response, all captioned.</p><p><a href="assets/films/voice-short.mp4" download>Download the silent demo</a></p></div></div>
+</section>
+<section class="wrap block" id="try">
+  <div class="section-title"><h2>Try these on the practice desktop</h2><a href="docs.html">Getting started</a></div>
+  <ol class="ledger">
+    <li><strong>Notes</strong><span>Open Notes and press command+n<em>Rules · no model</em></span></li>
+    <li><strong>Settings</strong><span>Turn on Dark Mode in System Settings<em>Rules · no model</em></span></li>
+    <li><strong>Files</strong><span>Open Files and drag Report.pdf to Archive<em>Rules · drag and drop</em></span></li>
+    <li><strong>Forms</strong><span>Open Signup, set Name to Ada Lovelace, set Email to ada@example.com and click Create Account<em>Rules · four steps</em></span></li>
+    <li><strong>Mail</strong><span>Open Mail, click New Message, set To to dana@example.com and click Send<em>Asks before Send</em></span></li>
+  </ol>
+</section>

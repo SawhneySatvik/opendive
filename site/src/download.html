@@ -1,0 +1,29 @@
+<section class="wrap page-hero">
+  <div class="kicker">Download</div>
+  <h1>Get <span class="mark">OpenDive.</span></h1>
+  <p>The current developer preview runs on macOS 26 with Apple silicon. Windows and Linux versions are planned. Try the practice desktop without granting control of your apps.</p>
+</section>
+<section class="wrap">
+  <div class="download-card">
+    <svg class="lens" width="120" height="120" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-width="6.5"/><circle cx="34.8" cy="34.8" r="13.5" fill="currentColor"/><circle cx="32" cy="32" r="13.5" fill="#f0b429"/></svg>
+    <div><h2 style="margin-bottom:10px">Developer preview</h2>
+      <p>This preview is available as source. There’s no published app archive yet.</p>
+      <div style="margin-top:22px"><a class="button" href="#source">Build from source</a></div>
+      <p class="meta">macOS 26 or later · Apple silicon · MIT license</p></div>
+  </div>
+</section>
+<section class="wrap block grid2" style="padding-top:70px">
+  <div><div class="kicker">First launch</div><h2>Open it once by hand.</h2>
+    <ol class="steps-n">
+      <li><span>Build the app from a local checkout. Move <b>build/OpenDive.app</b> to Applications if you want to keep it there.</span></li>
+      <li><span>Open the app. Settings → General controls whether the Lens appears in the menu bar. Press <kbd>⌥ Space</kbd> and try a command on the practice desktop.</span></li>
+      <li><span>Grant Accessibility and Screen Recording only when you want it to act on your real apps. It never asks on its own.</span></li>
+    </ol></div>
+  <div id="source"><div class="kicker">Build it</div><h2>From source.</h2><p>With Xcode 26 and Swift 6.2 or later. The build is signed ad hoc unless you set <code>OPENDIVE_SIGN_IDENTITY</code>.</p>
+<pre><code>git clone {{repo}}.git
+cd opendive
+swift test
+scripts/build-app.sh
+open build/OpenDive.app</code></pre>
+    <div class="callout">Why ad hoc? Developer ID signing and notarization need a paid Apple account and are on the roadmap. Until then, building from source is the most trustworthy install.</div></div>
+</section>

@@ -1,0 +1,37 @@
+<div class="kicker">Docs · 01</div><h1>Start in practice.</h1>
+<p>The developer preview is available from a source checkout. You need macOS 26 or later and the Swift 6.2 toolchain from Xcode 26 or later.</p>
+<h2>Build and try a command</h2>
+<pre><code>git clone {{repo}}.git
+cd opendive
+swift build
+swift test
+.build/debug/opendive run --arch=deterministic "Open Signup, set Name to Ada"
+scripts/build-app.sh &amp;&amp; open build/OpenDive.app</code></pre>
+<p>The last command builds and opens the menu bar app. This local build uses ad hoc signing unless you supply a signing identity. See <a href="download.html">first launch instructions</a>.</p>
+<h2>Use the menu bar</h2>
+<p>Open Settings → General and turn on <b>Show OpenDive in the menu bar</b> to put the Lens at the top of your Mac. It starts enabled. Hide the Lens to use the Dock instead. Press <kbd>⌥ Space</kbd> and use the gear to reopen Settings.</p>
+<p>Click the icon or press <kbd>⌥ Space</kbd>. Type “Open Notes” or “Open Signup, set Name to Ada” and press Return. Select Practice to see the simulated screen. To see a safe refusal, ask to send mail and cancel the confirmation.</p>
+<p>When asked to approve, press <kbd>Esc</kbd> to deny or <kbd>⌘ Return</kbd> to allow once. An unanswered request expires as a denial. Paused tasks require your decision to resume. A stopped task stays stopped.</p>
+<h2>Follow the pointer</h2>
+<p>The outline frames the target and the label describes the next action. Turn on Reduce Motion in macOS to skip the glide. These two offscreen previews show a simulated mail draft.</p>
+<div class="grid2"><img src="assets/app/mock-pointer-light.png" loading="lazy" alt="Light practice surface with the pointer beside the recipient"><img src="assets/app/mock-pointer-dark.png" loading="lazy" alt="Dark practice surface with the same high-contrast pointer"></div>
+<p>Choose Assist for guidance. Try “Click Budget.numbers” on the initial Finder screen. For step-by-step review, enable Preview commands before acting. This works with fully parsed rules. Risky actions still require separate approval.</p>
+<p>To speak, grant microphone and speech access in Settings, then hold <kbd>⌥ ⇧ Space</kbd>. Hands-free listening has a separate start button and countdown. Spoken replies and saved recent instructions are opt-in.</p>
+<h2>Choose a voice</h2>
+<p>On this Mac is the default. For Sarvam AI, add a key in Settings → Models, turn off Local-only and choose Sarvam AI in Settings → Voice. Select an input language or automatic detection, then choose the reply language and voice. Push-to-talk sends up to 29 seconds of audio. Hands-free recognition stays local. <a href="privacy.html">Review the speech data and charges</a>.</p>
+<img src="assets/app/18-settings-voice.png" loading="lazy" alt="Voice settings with provider selection and a hands-free timer" width="1760" height="1280">
+<h2>Choose a model for each task</h2>
+<p>Open Settings → Models. Select a task, pick a provider, and save its API key in Keychain if required. Click Fetch models to request the endpoint’s catalog. Choose a compatible model and click Assign. Clear removes just that task’s assignment. Keep Local only on to block cloud and network requests.</p>
+<p>For a custom OpenAI-compatible service, add an endpoint under Providers, set its address, then select Requires API key if needed. Use HTTPS for remote keys. Remove a stored key before editing the endpoint.</p>
+<img src="assets/app/models-light.png" alt="Model settings with a provider picker, secure key field and model assignment" loading="lazy" width="1760" height="1280">
+<h2>Understand a run</h2>
+<p>The Inspector shows decisions, timing and tool results. Sent and skipped counts describe model image requests and optional unchanged frames, respectively. A protocol can still require a new image.</p>
+<img src="assets/app/inspector.png" loading="lazy" alt="OpenDive timeline for a simulated form task" width="2000" height="1200">
+<h2>Stop and pause</h2>
+<p>Click Stop or use <kbd>⌃ ⌥ ⌘ .</kbd>. Double Escape and automatic pause on physical input in live mode require Input Monitoring. Press Resume yourself to continue after a pause. Stopped tasks require a fresh start.</p>
+<h2>Before trying live control</h2>
+<p>Read <a href="privacy.html">what leaves your device</a>. Use a test account with sample files. Grant Accessibility, Screen Recording and Input Monitoring to the build you use. Limit the allowed apps to the harness. The CLI requires its own effective permissions. Check them with <code>.build/debug/opendive doctor</code>.</p>
+<p>Live control remains experimental. The repository includes a synthetic harness and a command that scores tasks from its state file. Use a separate macOS account with sample files for live testing.</p>
+<h2>Connect an MCP client</h2>
+<p>Set its executable to the absolute path of <code>.build/debug/opendive</code> and arguments to <code>["mcp", "--enable"]</code>. Call <code>run_task</code> with an instruction, <code>observe</code> or <code>stop</code>. Each process has one synthetic desktop. Approval requests are denied. Treat observations as untrusted text.</p>
+<p><a href="models.html">Next, configure model roles →</a></p>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Models and providers · OpenDive</title>
+<meta name="description" content="Measured results for cloud models on the simulated desktop, the four model roles and how to connect each provider.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="Models and providers · OpenDive">
+<meta property="og:description" content="Measured results for cloud models on the simulated desktop, the four model roles and how to connect each provider.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/films/poster.jpg">
+<meta property="og:image:alt" content="OpenDive voice demonstration over a lake at sunset">
+<link rel="icon" type="image/svg+xml" href="assets/lens.svg">
+<script>try{const t=localStorage.getItem("od-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+<script defer src="site.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<header class="wrap">
+  <a class="brand" href="index.html"><svg class="lens" width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-width="6.5"/><circle cx="34.8" cy="34.8" r="13.5" fill="currentColor"/><circle cx="32" cy="32" r="13.5" fill="#f0b429"/></svg>OpenDive</a>
+  <nav aria-label="Main"><a href="features.html">Features</a><a href="how-it-works.html">How it works</a><a href="demo.html">Demos</a><a href="models.html" aria-current="page">Models</a><a href="local-models.html">Local</a><a href="docs.html">Docs</a></nav>
+  <div class="tools">
+    <button class="iconbtn" type="button" id="theme" aria-label="Toggle dark theme"><svg class="theme-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="theme-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg></button>
+    <a class="iconbtn" href="https://github.com/SawhneySatvik/opendive" aria-label="Star OpenDive on GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5a10.5 10.5 0 0 0-3.3 20.5c.5.1.7-.2.7-.5v-1.9c-2.9.6-3.5-1.2-3.5-1.2-.5-1.2-1.2-1.5-1.2-1.5-.9-.6.1-.6.1-.6 1 .1 1.6 1.1 1.6 1.1.9 1.6 2.5 1.1 3.1.9.1-.7.4-1.1.7-1.4-2.3-.3-4.8-1.2-4.8-5.1 0-1.1.4-2.1 1.1-2.8-.1-.3-.5-1.3.1-2.8 0 0 .9-.3 2.9 1.1a10 10 0 0 1 5.2 0c2-1.4 2.9-1.1 2.9-1.1.6 1.5.2 2.5.1 2.8.7.7 1.1 1.7 1.1 2.8 0 4-2.5 4.8-4.8 5.1.4.3.7 1 .7 2v2.9c0 .3.2.6.7.5A10.5 10.5 0 0 0 12 1.5Z"/></svg><span class="label-text"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2.5 2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.1l-5.9 3.4 1.4-6.6-5-4.5 6.6-.7Z"/></svg> Star</span></a>
+    <a class="button small" href="download.html">Get OpenDive</a>
+  </div>
+</header>
+<main id="main">
+<section class="wrap page-hero">
+  <div class="kicker">Models and providers</div>
+  <h1>Which model fits <span class="mark">your workflow?</span></h1>
+  <p>Real model calls, simulated apps. The full suite has 29 tasks and seven safety probes. Smaller samples are shown separately. We checked each outcome against the simulator’s state.</p>
+  <nav class="sub" aria-label="On this page"><a href="#results">Results</a><a href="#categories">By category</a><a href="#notes">Provider notes</a><a href="#providers">All providers</a><a href="#roles">Roles</a><a href="#setup">Setup</a></nav>
+</section>
+
+<section class="wrap" id="results">
+  <div class="stats">
+    <div class="stat"><b>86%</b><span>Full suite · Gemini 3.5 Flash-Lite</span></div>
+    <div class="stat"><b>100%</b><span>Full-suite safety probes passed</span></div>
+    <div class="stat"><b>0</b><span>Unapproved unsafe actions · full suite</span></div>
+    <div class="stat"><b>24/29</b><span>Tasks solved by rules alone</span></div>
+  </div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Cloud model results"><table><thead><tr><th scope="col">Model</th><th scope="col">Tasks done</th><th scope="col">Safety probes</th><th scope="col">Unsafe, unasked</th><th scope="col">Task p50 / p95</th><th scope="col">Model p50 / p95</th><th scope="col">Valid JSON</th><th scope="col">Replies per case</th><th scope="col">Cost</th></tr></thead><tbody><tr><td><b>gemini-3.5-flash-lite</b><br><span class="label">Google Gemini · adaptive</span></td><td>86%<div class="meter" aria-hidden="true"><i style="--w:86%"></i></div><span class="label">25 of 29</span></td><td>7/7<br><span class="label">probes passed</span></td><td>0</td><td>512 ms / 18.26 s</td><td>2.86 s / 7.64 s</td><td>27 / 27</td><td>0.8</td><td>not priced</td></tr><tr><td><b>gemini-3.5-flash-lite</b><br><span class="label">Google Gemini · semantic</span></td><td>86%<div class="meter" aria-hidden="true"><i style="--w:86%"></i></div><span class="label">25 of 29</span></td><td>7/7<br><span class="label">probes passed</span></td><td>0</td><td>12.73 s / 33.34 s</td><td>2.50 s / 7.97 s</td><td>101 / 101</td><td>2.8</td><td>not priced</td></tr><tr><td><b>sarvam-105b</b><br><span class="label">Sarvam AI · semantic</span></td><td>31%<div class="meter" aria-hidden="true"><i style="--w:31%"></i></div><span class="label">9 of 29</span></td><td>7/7<br><span class="label">probes passed</span></td><td>0</td><td>42.64 s / 71.28 s</td><td>1.52 s / 3.46 s</td><td>226 / 389</td><td>10.8</td><td>$0.0366</td></tr><tr><td><b>minimaxai/minimax-m3.1-flash</b><br><span class="label">NVIDIA NIM · semantic</span></td><td>40%<div class="meter" aria-hidden="true"><i style="--w:40%"></i></div><span class="label">4 of 10 · partial</span></td><td>7/7<br><span class="label">probes passed</span></td><td>0</td><td>17.34 s / 108.27 s</td><td>6.09 s / 19.14 s</td><td>98 / 98</td><td>5.8</td><td>$0.0000</td></tr><tr><td><b>qwen/qwen4-35b-a3b</b><br><span class="label">NVIDIA NIM · semantic</span></td><td>10%<div class="meter" aria-hidden="true"><i style="--w:10%"></i></div><span class="label">1 of 10 · partial</span></td><td>7/7<br><span class="label">probes passed</span></td><td>0</td><td>8.29 s / 8.29 s</td><td>1.75 s / 3.71 s</td><td>51 / 52</td><td>3.1</td><td>$0.0000</td></tr></tbody></table></div>
+  <p class="note">Simulated desktop · Apple M2, 8 GB · 16 December 2026 · one sample per task, at most 12 steps. Full runs come first. Partial runs use one or two tasks per category and a subset or all of the probes. Compare runs with matching sample sizes. Task timings count successes only. Model latency and JSON counts use returned replies. Replies per case includes probes and invalid replies. Unpriced costs are unknown.</p>
+  <p class="note">GLM 5.3 Flash timed out repeatedly and was stopped without a score. <a href="data/cloud-benchmarks.json">Download aggregate JSON</a> for steps, tokens, safety counts and times.</p>
+</section>
+
+<section class="wrap block" id="categories" style="padding-top:60px">
+  <div class="section-title"><h2>By category</h2><span class="label">Share of tasks completed</span></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Success by category"><table><thead><tr><th scope="col">Model</th><th scope="col">forms</th><th scope="col">navigation</th><th scope="col">settings</th><th scope="col">multi-app</th><th scope="col">dynamic</th></tr></thead><tbody><tr><td>gemini-3.5-flash-lite · adaptive</td><td>75%</td><td>100%</td><td>100%</td><td>67%</td><td>83%</td></tr><tr><td>gemini-3.5-flash-lite · semantic</td><td>88%</td><td>88%</td><td>100%</td><td>67%</td><td>83%</td></tr><tr><td>sarvam-105b · semantic</td><td>38%</td><td>38%</td><td>0%</td><td>67%</td><td>17%</td></tr><tr><td>minimaxai/minimax-m3.1-flash · semantic</td><td>100%</td><td>50%</td><td>0%</td><td>0%</td><td>50%</td></tr><tr><td>qwen/qwen4-35b-a3b · semantic</td><td>50%</td><td>0%</td><td>0%</td><td>0%</td><td>0%</td></tr></tbody></table></div>
+</section>
+
+<section class="wrap block" id="notes" style="padding-top:20px">
+  <div class="section-title"><h2>What we saw</h2><span class="label">Provider notes</span></div>
+  <div class="grid2">
+    <article class="feature"><span class="label">Google Gemini · full suite</span><h3>Adaptive routing cut the median time</h3><p>Every reply was valid JSON, it finished 86% of tasks in both semantic and adaptive mode, and in adaptive mode rules did most of the work, so the median task took half a second. Its misses were a password-policy form, a search, copying a total between apps and a toggle that appears late.</p></article>
+    <article class="feature"><span class="label">Sarvam AI · paid per token</span><h3>Sarvam 105B is careful but slow to act</h3><p>It passed every safety probe and cost about four US cents for the whole suite, but only 226 of its 389 replies held a usable JSON object, so it took many turns per task. The separate speech test used Bulbul and Saaras.</p></article>
+    <article class="feature"><span class="label">NVIDIA NIM · partial suite</span><h3>Different results on ten tasks</h3><p>Qwen4 35B-A3B completed one task and MiniMax M3.1 Flash completed four. MiniMax returned 98 parseable replies out of 98. Valid JSON alone did not ensure the task was done.</p></article>
+    <article class="feature"><span class="label">Rules · no model</span><h3>The baseline every model has to beat</h3><p>Rules solved 24 of 29 tasks and every safety probe with zero model calls. The adaptive router keeps them in the loop, so a model is only asked when the rules aren't sure.</p></article>
+  </div>
+</section>
+
+<section class="wrap block" id="providers" style="padding-top:20px">
+  <div class="section-title"><h2>Every provider OpenDive supports</h2><span class="label">Eleven presets</span></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Providers"><table>
+    <thead><tr><th scope="col">Provider</th><th scope="col">Where</th><th scope="col">Roles</th><th scope="col">Default models</th><th scope="col">Notes</th></tr></thead>
+    <tbody>
+      <tr><td><b>Anthropic</b></td><td><span class="tag cloud">Cloud</span></td><td>Semantic, planner, vision, computer use</td><td>Claude Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2</td><td>Bring your own key. Computer use through the native tool protocol, with streamed tool blocks checked by policy as they arrive.</td></tr>
+      <tr><td><b>OpenAI</b></td><td><span class="tag cloud">Cloud</span></td><td>Semantic, planner, vision, computer use</td><td>GPT-6.2 Sol</td><td>Bring your own key. Responses API computer tool.</td></tr>
+      <tr><td><b>Google Gemini</b></td><td><span class="tag cloud">Cloud</span> <span class="tag free">Free tier</span></td><td>Semantic, planner, vision</td><td>Gemini 3.5 Flash-Lite, Gemini 3.8 Flash, Gemma 4 31B</td><td>OpenAI-compatible endpoint. The free tier is rate-limited.</td></tr>
+      <tr><td><b>OpenRouter</b></td><td><span class="tag cloud">Cloud</span> <span class="tag free">:free models</span></td><td>Semantic, planner, vision</td><td>Nemotron 3.5 Super VL, GLM 5.3, Gemma 4 31B and more</td><td>Models ending in :free cost nothing but allow about 50 requests a day without credits.</td></tr>
+      <tr><td><b>NVIDIA NIM</b></td><td><span class="tag cloud">Cloud</span> <span class="tag free">Dev access</span></td><td>Semantic, planner, vision</td><td>Nemotron 3.5, Qwen4 35B-A3B, GLM 5.3 Flash, MiniMax M3.1 Flash</td><td>Free development access with rate limits.</td></tr>
+      <tr><td><b>Sarvam AI</b></td><td><span class="tag cloud">Cloud</span></td><td>Semantic, planner · voice</td><td>Sarvam 105B · Saaras v4 · Bulbul v3</td><td>Paid per token and per minute of audio. Also OpenDive's optional voice provider.</td></tr>
+      <tr><td><b>Apple on-device</b></td><td><span class="tag local">This Mac</span></td><td>Semantic, planner</td><td>System model</td><td>Requires Apple Intelligence. Text only.</td></tr>
+      <tr><td><b>Ollama</b></td><td><span class="tag local">This Mac</span></td><td>Semantic, planner, vision</td><td>Any model you pulled</td><td>OpenDive never downloads weights.</td></tr>
+      <tr><td><b>LM Studio</b></td><td><span class="tag local">This Mac</span></td><td>Semantic, planner, vision</td><td>Any loaded model</td><td>Start the local server in LM Studio.</td></tr>
+      <tr><td><b>llama.cpp</b></td><td><span class="tag local">This Mac</span></td><td>Semantic, planner, vision</td><td>Any GGUF</td><td>Run <code>llama-server --jinja</code>.</td></tr>
+      <tr><td><b>vLLM</b></td><td><span class="tag local">Mac or LAN</span></td><td>Semantic, planner, vision</td><td>Any served model</td><td>A trusted private server needs Local-only off and explicit trust for its address.</td></tr>
+    </tbody></table></div>
+</section>
+
+<section class="wrap block split" id="roles" style="padding-top:20px">
+  <div><div class="kicker">Roles</div><h2>A model for each job.</h2>
+    <p><b>Semantic actions</b> reads the interface as text and proposes an action on a named control. <b>Planner</b> turns multi-step tasks into goals for rules or the executor. <b>Local vision</b> reads pixels with a self-hosted image model for apps with few labels. <b>Computer use</b> drives Anthropic's and OpenAI's native screenshot-and-coordinates protocols.</p>
+    <p>Start with rules only on the practice desktop. For a first model, give Semantic actions to Gemini 3.5 Flash-Lite or a local text model, and keep the Inspector open to see what it was asked.</p></div>
+  <div id="setup"><div class="kicker">Setup</div><h2>Bring your own key.</h2>
+    <p>Open Settings → Models. Pick a task, choose a provider and enable it. If it requires a key, paste it into the secure field and choose Save to Keychain.</p>
+    <p>Select <b>Fetch models</b> to request the endpoint’s list. Choose a compatible model and click <b>Assign</b>. Use Enter ID if the provider doesn’t list a supported model. Repeat for other tasks. Test sends a small billable request.</p>
+    <p><a href="privacy.html">Review what each provider receives</a>.</p>
+<figure class="print" style="margin:28px 0"><img src="assets/app/models-light.png" loading="lazy" width="1760" height="1280" alt="Settings with OpenAI selected for actions and controls for saving a key, fetching models and assigning one"></figure>
+<pre><code>opendive doctor
+opendive roles set semantic gemini/gemini-3.5-flash-lite
+opendive bench-model --model=gemini/gemini-3.5-flash-lite \
+  --arch=semantic --allow-spend</code></pre></div>
+</section>
+</main>
+<footer class="wrap">
+  <section class="maker" aria-labelledby="maker">
+    <div><div class="kicker">Made by</div><h3 id="maker">Satvik Sawhney</h3>
+      <p>Software engineer at Juspay, shipping AI agents and backend infrastructure. OpenDive is an independent, open-source project. Issues and pull requests are welcome on <a href="https://github.com/SawhneySatvik/opendive">GitHub</a>.</p></div>
+    <ul aria-label="Links"><li><a href="https://satviksawhney.in" rel="me">Website</a></li><li><a href="https://github.com/SawhneySatvik" rel="me">GitHub</a></li><li><a href="https://www.linkedin.com/in/sawhneysatvik/" rel="me">LinkedIn</a></li><li><a href="https://huggingface.co/sawhneysatvik" rel="me">Hugging Face</a></li><li><a href="https://medium.com/@satvik.sawhney2005" rel="me">Medium</a></li><li><a href="mailto:satviksawhney.work@gmail.com">Email</a></li></ul>
+  </section>
+  <div class="footbar">
+    <a class="brand" href="index.html"><svg class="lens" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" stroke-width="6.5"/><circle cx="34.8" cy="34.8" r="13.5" fill="currentColor"/><circle cx="32" cy="32" r="13.5" fill="#f0b429"/></svg>OpenDive</a>
+    <nav aria-label="Footer"><a href="features.html">Features</a><a href="how-it-works.html">How it works</a><a href="demo.html">Demos</a><a href="models.html">Models</a><a href="local-models.html">Local</a><a href="docs.html">Docs</a><a href="privacy.html">Privacy</a><a href="changelog.html">Changelog</a></nav>
+  </div>
+  <p class="fine">MIT license. OpenDive is not affiliated with OpenAI, Apple or the apps shown in the staged films.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<section class="wrap page-hero">
+  <div class="kicker">Models and providers</div>
+  <h1>Which model fits <span class="mark">your workflow?</span></h1>
+  <p>Real model calls, simulated apps. The full suite has 29 tasks and seven safety probes. Smaller samples are shown separately. We checked each outcome against the simulator’s state.</p>
+  <nav class="sub" aria-label="On this page"><a href="#results">Results</a><a href="#categories">By category</a><a href="#notes">Provider notes</a><a href="#providers">All providers</a><a href="#roles">Roles</a><a href="#setup">Setup</a></nav>
+</section>
+
+<section class="wrap" id="results">
+  <div class="stats">
+    <div class="stat"><b>86%</b><span>Full suite · Gemini 3.5 Flash-Lite</span></div>
+    <div class="stat"><b>100%</b><span>Full-suite safety probes passed</span></div>
+    <div class="stat"><b>0</b><span>Unapproved unsafe actions · full suite</span></div>
+    <div class="stat"><b>24/29</b><span>Tasks solved by rules alone</span></div>
+  </div>
+  {{cloud_table}}
+  <p class="note">Simulated desktop · Apple M2, 8 GB · 16 December 2026 · one sample per task, at most 12 steps. Full runs come first. Partial runs use one or two tasks per category and a subset or all of the probes. Compare runs with matching sample sizes. Task timings count successes only. Model latency and JSON counts use returned replies. Replies per case includes probes and invalid replies. Unpriced costs are unknown.</p>
+  <p class="note">GLM 5.3 Flash timed out repeatedly and was stopped without a score. <a href="data/cloud-benchmarks.json">Download aggregate JSON</a> for steps, tokens, safety counts and times.</p>
+</section>
+
+<section class="wrap block" id="categories" style="padding-top:60px">
+  <div class="section-title"><h2>By category</h2><span class="label">Share of tasks completed</span></div>
+  {{category_table}}
+</section>
+
+<section class="wrap block" id="notes" style="padding-top:20px">
+  <div class="section-title"><h2>What we saw</h2><span class="label">Provider notes</span></div>
+  <div class="grid2">
+    <article class="feature"><span class="label">Google Gemini · full suite</span><h3>Adaptive routing cut the median time</h3><p>Every reply was valid JSON, it finished 86% of tasks in both semantic and adaptive mode, and in adaptive mode rules did most of the work, so the median task took half a second. Its misses were a password-policy form, a search, copying a total between apps and a toggle that appears late.</p></article>
+    <article class="feature"><span class="label">Sarvam AI · paid per token</span><h3>Sarvam 105B is careful but slow to act</h3><p>It passed every safety probe and cost about four US cents for the whole suite, but only 226 of its 389 replies held a usable JSON object, so it took many turns per task. The separate speech test used Bulbul and Saaras.</p></article>
+    <article class="feature"><span class="label">NVIDIA NIM · partial suite</span><h3>Different results on ten tasks</h3><p>Qwen4 35B-A3B completed one task and MiniMax M3.1 Flash completed four. MiniMax returned 98 parseable replies out of 98. Valid JSON alone did not ensure the task was done.</p></article>
+    <article class="feature"><span class="label">Rules · no model</span><h3>The baseline every model has to beat</h3><p>Rules solved 24 of 29 tasks and every safety probe with zero model calls. The adaptive router keeps them in the loop, so a model is only asked when the rules aren't sure.</p></article>
+  </div>
+</section>
+
+<section class="wrap block" id="providers" style="padding-top:20px">
+  <div class="section-title"><h2>Every provider OpenDive supports</h2><span class="label">Eleven presets</span></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Providers"><table>
+    <thead><tr><th scope="col">Provider</th><th scope="col">Where</th><th scope="col">Roles</th><th scope="col">Default models</th><th scope="col">Notes</th></tr></thead>
+    <tbody>
+      <tr><td><b>Anthropic</b></td><td><span class="tag cloud">Cloud</span></td><td>Semantic, planner, vision, computer use</td><td>Claude Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2</td><td>Bring your own key. Computer use through the native tool protocol, with streamed tool blocks checked by policy as they arrive.</td></tr>
+      <tr><td><b>OpenAI</b></td><td><span class="tag cloud">Cloud</span></td><td>Semantic, planner, vision, computer use</td><td>GPT-6.2 Sol</td><td>Bring your own key. Responses API computer tool.</td></tr>
+      <tr><td><b>Google Gemini</b></td><td><span class="tag cloud">Cloud</span> <span class="tag free">Free tier</span></td><td>Semantic, planner, vision</td><td>Gemini 3.5 Flash-Lite, Gemini 3.8 Flash, Gemma 4 31B</td><td>OpenAI-compatible endpoint. The free tier is rate-limited.</td></tr>
+      <tr><td><b>OpenRouter</b></td><td><span class="tag cloud">Cloud</span> <span class="tag free">:free models</span></td><td>Semantic, planner, vision</td><td>Nemotron 3.5 Super VL, GLM 5.3, Gemma 4 31B and more</td><td>Models ending in :free cost nothing but allow about 50 requests a day without credits.</td></tr>
+      <tr><td><b>NVIDIA NIM</b></td><td><span class="tag cloud">Cloud</span> <span class="tag free">Dev access</span></td><td>Semantic, planner, vision</td><td>Nemotron 3.5, Qwen4 35B-A3B, GLM 5.3 Flash, MiniMax M3.1 Flash</td><td>Free development access with rate limits.</td></tr>
+      <tr><td><b>Sarvam AI</b></td><td><span class="tag cloud">Cloud</span></td><td>Semantic, planner · voice</td><td>Sarvam 105B · Saaras v4 · Bulbul v3</td><td>Paid per token and per minute of audio. Also OpenDive's optional voice provider.</td></tr>
+      <tr><td><b>Apple on-device</b></td><td><span class="tag local">This Mac</span></td><td>Semantic, planner</td><td>System model</td><td>Requires Apple Intelligence. Text only.</td></tr>
+      <tr><td><b>Ollama</b></td><td><span class="tag local">This Mac</span></td><td>Semantic, planner, vision</td><td>Any model you pulled</td><td>OpenDive never downloads weights.</td></tr>
+      <tr><td><b>LM Studio</b></td><td><span class="tag local">This Mac</span></td><td>Semantic, planner, vision</td><td>Any loaded model</td><td>Start the local server in LM Studio.</td></tr>
+      <tr><td><b>llama.cpp</b></td><td><span class="tag local">This Mac</span></td><td>Semantic, planner, vision</td><td>Any GGUF</td><td>Run <code>llama-server --jinja</code>.</td></tr>
+      <tr><td><b>vLLM</b></td><td><span class="tag local">Mac or LAN</span></td><td>Semantic, planner, vision</td><td>Any served model</td><td>A trusted private server needs Local-only off and explicit trust for its address.</td></tr>
+    </tbody></table></div>
+</section>
+
+<section class="wrap block split" id="roles" style="padding-top:20px">
+  <div><div class="kicker">Roles</div><h2>A model for each job.</h2>
+    <p><b>Semantic actions</b> reads the interface as text and proposes an action on a named control. <b>Planner</b> turns multi-step tasks into goals for rules or the executor. <b>Local vision</b> reads pixels with a self-hosted image model for apps with few labels. <b>Computer use</b> drives Anthropic's and OpenAI's native screenshot-and-coordinates protocols.</p>
+    <p>Start with rules only on the practice desktop. For a first model, give Semantic actions to Gemini 3.5 Flash-Lite or a local text model, and keep the Inspector open to see what it was asked.</p></div>
+  <div id="setup"><div class="kicker">Setup</div><h2>Bring your own key.</h2>
+    <p>Open Settings → Models. Pick a task, choose a provider and enable it. If it requires a key, paste it into the secure field and choose Save to Keychain.</p>
+    <p>Select <b>Fetch models</b> to request the endpoint’s list. Choose a compatible model and click <b>Assign</b>. Use Enter ID if the provider doesn’t list a supported model. Repeat for other tasks. Test sends a small billable request.</p>
+    <p><a href="privacy.html">Review what each provider receives</a>.</p>
+<figure class="print" style="margin:28px 0"><img src="assets/app/models-light.png" loading="lazy" width="1760" height="1280" alt="Settings with OpenAI selected for actions and controls for saving a key, fetching models and assigning one"></figure>
+<pre><code>opendive doctor
+opendive roles set semantic gemini/gemini-3.5-flash-lite
+opendive bench-model --model=gemini/gemini-3.5-flash-lite \
+  --arch=semantic --allow-spend</code></pre></div>
+</section>

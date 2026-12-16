@@ -1,0 +1,35 @@
+name: Bug report
+description: Report a problem with a reproducible synthetic example
+body:
+  - type: markdown
+    attributes:
+      value: Keep security concerns private. Remove personal data, keys, screen text and raw traces.
+  - type: input
+    id: environment
+    attributes:
+      label: macOS version, chip and OpenDive version or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target
+      options:
+        - Practice desktop
+        - This Mac
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How to reproduce
+      description: Include the mode and model route. Use synthetic input.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true

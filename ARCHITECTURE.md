@@ -1,0 +1,23 @@
+# How OpenDive runs a task
+
+The current macOS client is a native Swift application. Windows and Linux clients are planned. The menu bar panel, command bar and inspector share one task controller. The CLI is another entry point to the same engine. Practice runs against a simulated desktop by default.
+
+## Follow an instruction
+
+1. **Look.** The observer produces a desktop state with stable target references. The Mac observer uses Accessibility and can capture pixels for vision or OCR. Change detection can skip redundant frames.
+2. **Decide.** Rules parse supported commands. Other routes use the configured text, planning or vision role. Screen text is untrusted data inside the state renderer's untrusted block. A model may propose actions, never authorize them.
+3. **Act.** The policy engine validates input, risk, app scope and target freshness. Only it can mint an authorized action. A reviewed plan still faces the step checks. Denial and expiry prevent execution. Assist provides guidance without posting input.
+4. **Check.** The observer reads the outcome. Events feed the inspector, status views and evaluations. The execution gate checks for intervention between primitive events. Resuming a pause requires a user decision. Stop ends that task.
+
+An Anthropic computer-use tool block may enter this loop as soon as the block completes. Batched steps still pass through the same gate individually.
+
+## Where to change behavior
+
+- [OpenDiveCore](Sources/OpenDiveCore) contains value types, policy, orchestration, rules, model adapters, simulation and evaluation. Keep operating system APIs behind protocols.
+- [OpenDiveMac](Sources/OpenDiveMac) adapts observation, permissions, input, storage and voice. It also provides the pointer layout calculations.
+- [OpenDiveApp](Sources/OpenDiveApp) presents SwiftUI views and the overlay. The pointer is an annotation. Click feedback follows an execution event.
+- [CLI](Sources/opendive) includes the opt-in practice-only MCP server. [OpenDiveHarness](Sources/OpenDiveHarness) supplies a separate synthetic target for permissioned testing.
+
+## Reproduce a change
+
+Use the [contributor guide](CONTRIBUTING.md) for offline tests. Test policy changes against refusal, stale-screen and stop cases in the simulator. ORACLE routes use known solutions to measure overhead. Keep their results separate from actual model measurements. See [data handling](PRIVACY.md) and [security](SECURITY.md) before trying real applications.

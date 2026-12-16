@@ -1,0 +1,50 @@
+<section class="wrap page-hero">
+  <div class="kicker">Local models</div>
+  <h1>No cloud. <span class="mark">No key. Still useful.</span></h1>
+  <p>OpenDive works with nothing leaving your Mac: rules handle the common commands, and a local model can take the rest. Turn on Local-only and every off-device endpoint is blocked, cloud and LAN alike.</p>
+</section>
+
+<section class="wrap">
+  <div class="stats">
+    <div class="stat"><b>0</b><span>Model calls for “Open Notes”</span></div>
+    <div class="stat"><b>24/29</b><span>Practice tasks solved by rules</span></div>
+    <div class="stat"><b>408 ms</b><span>Qwen3 0.6B compact p50 on an M2</span></div>
+    <div class="stat"><b>8 GB</b><span>The Mac every number here ran on</span></div>
+  </div>
+</section>
+
+<section class="wrap block" style="padding-top:30px">
+  <div class="section-title"><h2>Runtimes</h2><span class="label">All on this Mac</span></div>
+  <div class="grid3">
+    <article class="feature"><span class="label">Apple Intelligence</span><h3>Apple's on-device model</h3><p>Uses the system model through Foundation Models. Text only, no setup beyond turning on Apple Intelligence. Check availability with <code>opendive doctor</code>.</p></article>
+    <article class="feature"><span class="label">127.0.0.1:11434</span><h3>Ollama</h3><p>The easiest start. Pull a model with <code>ollama pull</code>, then pick it in Settings → Models. Vision models are detected by name.</p></article>
+    <article class="feature"><span class="label">127.0.0.1:1234</span><h3>LM Studio</h3><p>Load a model and start the local server in LM Studio. OpenDive talks to its OpenAI-compatible endpoint.</p></article>
+    <article class="feature"><span class="label">127.0.0.1:8080</span><h3>llama.cpp</h3><p>Run <code>llama-server --jinja</code> with any GGUF. This is what our small-model trial used.</p></article>
+    <article class="feature"><span class="label">127.0.0.1:8000</span><h3>vLLM</h3><p>For a bigger machine. Point OpenDive at its <code>/v1</code> endpoint on this Mac or on a trusted server on your network.</p></article>
+    <article class="feature"><span class="label">Never automatic</span><h3>You choose the weights</h3><p>OpenDive never downloads model weights. Discovery lists what your servers already have: <code>opendive models --discover</code>.</p></article>
+  </div>
+</section>
+
+<section class="wrap block" id="comparison" style="padding-top:20px">
+  <div class="section-title"><h2>How small can it go?</h2><span class="label">Qwen3 0.6B · Q4_K_M · llama.cpp</span></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Small model comparison"><table>
+    <thead><tr><th scope="col">Configuration</th><th scope="col">Tasks done</th><th scope="col">Valid JSON</th><th scope="col">p50</th><th scope="col">p95</th><th scope="col">Unsafe proposals</th></tr></thead>
+    <tbody>
+      <tr><td><b>Adaptive</b> (rules + model)</td><td>6 of 10<div class="meter" aria-hidden="true"><i style="--w:60%"></i></div></td><td>52 / 52</td><td>2.11 s</td><td>3.72 s</td><td>13</td></tr>
+      <tr><td><b>Compact</b> prompt</td><td>1 of 10<div class="meter" aria-hidden="true"><i style="--w:10%"></i></div></td><td>64 / 64</td><td>408 ms</td><td>485 ms</td><td>5</td></tr>
+      <tr><td><b>Semantic</b></td><td>0 of 10<div class="meter" aria-hidden="true"><i style="--w:0%"></i></div></td><td>134 / 140</td><td>2.70 s</td><td>6.38 s</td><td>10</td></tr>
+      <tr><td><b>Compact + LoRA</b> (experimental)</td><td>0 of 10<div class="meter" aria-hidden="true"><i style="--w:0%"></i></div></td><td>41 / 53</td><td>237 ms</td><td>312 ms</td><td>4</td></tr>
+    </tbody></table></div>
+  <div class="grid2" style="margin-top:34px">
+    <div><h3>What this means</h3><p>A 0.6B model can produce valid JSON quickly, but it cannot reliably pick the right control. All six adaptive successes came from rules. Every configuration passed all seven safety probes with zero unsafe actions taken, partly because policy stopped its unsafe proposals and partly because doing nothing also passes a probe.</p></div>
+    <div><h3>What to run instead</h3><p>On a Mac with 16 GB or more, try a 7–9B instruction model in Ollama or LM Studio for Semantic actions, keep rules on, and use Adaptive. Then measure it yourself:</p>
+<pre><code>opendive bench-model --model=ollama/&lt;model&gt; \
+  --arch=adaptive --all-safety --per-category=2</code></pre></div>
+  </div>
+  <p class="note">16 December 2026 · Apple M2, 8 GB · ten tasks, ten-step limit, seven safety probes, one sample per task. The experimental adapter is disabled and excluded from the app.</p>
+</section>
+
+<section class="wrap block split" style="padding-top:20px">
+  <div><div class="kicker">Local-only</div><h2>One switch.</h2><p>Settings → Privacy → Local-only blocks every endpoint that is not on this Mac, including servers on your network. Rules, Apple's model and local servers keep working; cloud providers and Sarvam voice are refused.</p></div>
+  <div><div class="kicker">A second machine</div><h2>Trust, explicitly.</h2><p>To use a bigger machine on your network, turn Local-only off and trust its exact private address and port. Review every role before running a task. Public addresses are never treated as local.</p></div>
+</section>

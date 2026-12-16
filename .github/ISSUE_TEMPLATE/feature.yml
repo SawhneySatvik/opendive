@@ -1,0 +1,18 @@
+name: Feature proposal
+description: Describe a task you want OpenDive to handle
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What should OpenDive do?
+      description: Include an example using invented details.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: What should happen if the target changes or a step needs permission?
+  - type: textarea
+    id: testing
+    attributes:
+      label: How could we test the result offline?
