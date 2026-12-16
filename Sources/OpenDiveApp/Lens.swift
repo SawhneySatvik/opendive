@@ -29,7 +29,7 @@ extension CompanionState {
     }
 }
 
-/// The companion: two riso plates, a ring and an overprinted core.
+/// The companion: an ink ring and a highlighter core printed over an offset ink plate.
 /// One drawing at every size; state changes colour, glyph and motion.
 struct Lens: View {
     var state: CompanionState
@@ -99,7 +99,7 @@ struct Lens: View {
         // Two flat plates, printed slightly out of register: the second plate peeks out below-right and
         // overprints the first (the top plate prints over it). No glow, no specular highlight.
         // Explicit frames, not `inset(by:)`: offscreen renders mis-place inset circles.
-        let plates = (state == .idle || state == .thinking) ? [theme.secondary, theme.primary] : [state.color, state.color]
+        let plates = (state == .idle || state == .thinking) ? [theme.primary, Depth.plate] : [state.color, state.color]
         let d = s * 0.56, off = s * 0.035
         return ZStack {
             Circle().fill(plates[1]).frame(width: d, height: d).offset(x: off, y: off).opacity(state == .idle || state == .thinking ? 0.9 : 0)

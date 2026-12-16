@@ -2,7 +2,7 @@ import SwiftUI
 import OpenDiveCore
 
 /// "Depth" design language, printed: Inkbench's ledger paper (light) and stage (dark) surfaces with the
-/// two riso plates, blue and pink, as the brand. Colour is flat spot ink, never a
+/// highlighter and ink printed as two plates for the brand. Colour is flat spot ink, never a
 /// glow; panels sit on a misregistered second plate. Surfaces are our own fills (no backdrop sampling) so
 /// offscreen renders, films and the website match the live app.
 struct Theme {
@@ -12,16 +12,24 @@ struct Theme {
 
     var gradientColors: [Color] {
         switch accent {
-        case .aurora: return [Depth.blue, Depth.pink]
-        case .ocean: return [Depth.blue, Depth.azure]
-        case .ember: return [Depth.coral, Depth.highlighter]
-        case .mono: return [Depth.ink, Depth.text2]
+        case .aurora: return [Depth.highlighter, Depth.ink]
+        case .ocean: return [Depth.azure, Depth.ink]
+        case .ember: return [Depth.ember, Depth.ink]
+        case .mono: return [Depth.ink, Depth.highlighter]
         }
     }
-    /// The first plate: buttons, rings, focus.
+    /// The first plate: primary buttons, the Lens core, highlights.
     var primary: Color { gradientColors[0] }
-    /// The second plate: the misregistered offset under panels and pressed buttons.
+    /// The second plate: the offset print under panels and pressed buttons.
     var secondary: Color { gradientColors[1] }
+    /// Text and glyphs printed on the first plate.
+    var onPrimary: Color {
+        switch accent {
+        case .aurora: Color(light: 0x1B1611, dark: 0x1B1611)
+        case .mono: Depth.onPlate
+        case .ocean, .ember: Color(light: 0xFBF5E6, dark: 0x17130F)
+        }
+    }
     /// Spot colour: riso prints flat, so the "gradient" is the first plate alone.
     var gradient: LinearGradient { LinearGradient(colors: [primary, primary], startPoint: .top, endPoint: .bottom) }
     var angular: AngularGradient { AngularGradient(colors: gradientColors + [gradientColors[0]], center: .center) }
@@ -39,9 +47,9 @@ struct Theme {
 extension AccentTheme {
     var displayName: String {
         switch self {
-        case .aurora: "Riso"
+        case .aurora: "Highlighter"
         case .ocean: "Rule blue"
-        case .ember: "Turmeric"
+        case .ember: "Ember"
         case .mono: "Ink"
         }
     }
@@ -63,18 +71,22 @@ enum Depth {
     static let text2 = Color(light: 0x6E5F4C, dark: 0xA8977D)
     static let text3 = Color(light: 0x958570, dark: 0x7A6A55)
 
-    /// Riso blue plate. `lagoon` is the historical name of the primary brand token.
-    static let blue = Color(light: 0x1C4FC4, dark: 0x86A2FF)
-    static let pink = Color(light: 0xE0367F, dark: 0xFF73B0)
+    /// Inkbench's highlighter: the brand plate. `turmeric` is its readable ink on paper.
     static let highlighter = Color(light: 0xF0B429, dark: 0xF0B429)
-    static let lagoon = blue
+    static let turmeric = Color(light: 0x8A5A00, dark: 0xF0B429)
+    static let ember = Color(light: 0xD9452F, dark: 0xFF7A5C)
+    /// Historical token names kept for compatibility: `lagoon` is now the ink stroke of the Lens and
+    /// focus rings, `azure` the ledger's rule blue, `coral` the margin red, `amber` turmeric ink.
+    static let lagoon = ink
     static let azure = Color(light: 0x3D6A9A, dark: 0xA9BCCB)
     static let coral = Color(light: 0xB4232A, dark: 0xF06A52)
-    static let amber = Color(light: 0x8A5A00, dark: 0xF0B429)
+    static let amber = turmeric
     static let mint = Color(light: 0x1C7A3A, dark: 0x7FD196)
-    static let rose = pink
+    static let rose = ember
+    /// The plate printed under panels: ink on paper, a dim highlighter on stage.
+    static let plate = Color(lightRGBA: (0x1B1611, 0.92), darkRGBA: (0xF0B429, 0.55))
 
-    static let brand = LinearGradient(colors: [blue, blue], startPoint: .top, endPoint: .bottom)
+    static let brand = LinearGradient(colors: [highlighter, highlighter], startPoint: .top, endPoint: .bottom)
 
     enum Radius {
         static let panel: CGFloat = 14
@@ -167,11 +179,11 @@ struct GlassBackground: View {
         let dark = scheme == .dark
         ZStack {
             shape.fill(Depth.surface)
-            Halftone(spacing: 10, radius: 2.6, color: theme.secondary, fade: true).opacity(dark ? 0.13 : 0.24).clipShape(shape)
+            Halftone(spacing: 10, radius: 2.6, color: Depth.highlighter, fade: true).opacity(dark ? 0.16 : 0.42).clipShape(shape)
             Halftone(spacing: 5, radius: 0.5, color: Depth.ink).opacity(dark ? 0.06 : 0.07).clipShape(shape)
         }
         .overlay(shape.strokeBorder(Depth.rule, lineWidth: 1.25))
-        .background(shape.fill(theme.secondary.opacity(plate ? (dark ? 0.75 : 0.9) : 0)).offset(x: 4, y: 4))
+        .background(shape.fill(plate ? Depth.plate : .clear).offset(x: 4, y: 4))
         .shadow(color: .black.opacity(shadow ? (dark ? 0.45 : 0.16) : 0), radius: 24, y: 14)
     }
 }
@@ -273,7 +285,7 @@ struct DepthButtonStyle: ButtonStyle {
             .offset(x: pressed && kind != .quiet ? 1.5 : 0, y: pressed && kind != .quiet ? 1.5 : 0)
             .background {
                 switch kind {
-                case .primary: shape.fill(theme.secondary).offset(x: lift, y: lift)
+                case .primary: shape.fill(Depth.plate).offset(x: lift, y: lift)
                 case .danger: shape.fill(Depth.ink).offset(x: lift, y: lift)
                 default: EmptyView()
                 }
@@ -285,7 +297,8 @@ struct DepthButtonStyle: ButtonStyle {
 
     private var foreground: Color {
         switch kind {
-        case .primary, .danger: Depth.onPlate
+        case .primary: theme.onPrimary
+        case .danger: Depth.onPlate
         case .secondary, .quiet: Depth.text
         }
     }

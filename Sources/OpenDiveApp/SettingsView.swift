@@ -139,6 +139,12 @@ struct GeneralPane: View {
     var body: some View {
         @Bindable var model = model
         Form {
+            Section("Menu bar") {
+                Toggle("Show OpenDive in the menu bar", isOn: $model.settings.appearance.showInMenuBar)
+                    .disabled(model.isRunning || model.voice.listening)
+                Text("Turn this off to use the Dock instead. Your command bar shortcut works in both modes.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
             Section("Default mode") {
                 Picker("Mode", selection: $model.settings.safety.defaultMode) {
                     ForEach(InteractionMode.allCases, id: \.self) { m in Label(m.title, systemImage: m.icon).tag(m) }
@@ -279,15 +285,52 @@ struct VoicePane: View {
                 Toggle("Stop words interrupt the agent (barge-in)", isOn: $model.settings.voice.bargeIn)
                 Toggle("Show live interpretation while speaking", isOn: $model.settings.voice.liveInterpretation)
             } footer: {
-                Text("Transcription runs on this Mac with Apple's speech model. Audio is processed in memory and never saved.")
+                Text(model.settings.voice.provider == .sarvam
+                     ? "Push-to-talk clips (up to 29 seconds) go to Sarvam AI from memory. Hands-free sessions stay on this Mac. Nothing is saved."
+                     : "Transcription runs on this Mac with Apple's speech model. Audio is processed in memory and never saved.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Section {
+                Picker("Voice provider", selection: $model.settings.voice.provider) {
+                    ForEach(VoiceProvider.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if model.settings.voice.provider == .sarvam {
+                    let ready = model.sarvamSpeech() != nil
+                    HStack(spacing: 8) {
+                        Image(systemName: ready ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                            .foregroundStyle(ready ? Theme.success : Depth.coral)
+                        Text(ready ? "Sarvam key found" : (model.settings.privacy.localOnly
+                             ? "Local-only is on, so Sarvam voice is blocked"
+                             : "Add a Sarvam key in Settings › Models"))
+                            .font(.system(size: 12))
+                    }
+                    Picker("Speech language", selection: $model.settings.voice.sarvamLanguage) {
+                        ForEach(SarvamSpeech.transcriptionLanguages, id: \.code) { Text($0.name).tag($0.code) }
+                    }
+                    Picker("Reply voice", selection: $model.settings.voice.sarvamSpeaker) {
+                        ForEach(SarvamSpeech.speakers, id: \.self) { Text($0.capitalized).tag($0) }
+                    }
+                    Picker("Reply language", selection: $model.settings.voice.sarvamReplyLanguage) {
+                        ForEach(SarvamSpeech.transcriptionLanguages.filter { SarvamSpeech.speechLanguages.contains($0.code) }, id: \.code) {
+                            Text($0.name).tag($0.code)
+                        }
+                    }
+                }
+            } header: {
+                Text("Provider")
+            } footer: {
+                Text(model.settings.voice.provider == .sarvam
+                     ? "Saaras v4 transcribes English and 22 Indian languages, and Bulbul v3 speaks replies. About ₹0.49 per minute of speech and ₹3 per 1,000 reply characters, counted against your spending limits."
+                     : "Choose Sarvam AI for Indian languages and voices. It needs a Sarvam key and sends audio to Sarvam's servers.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
             Section("Hands-free sessions") {
                 Stepper("Auto-off after \(model.settings.voice.handsFreeSeconds) seconds",
                         value: $model.settings.voice.handsFreeSeconds, in: 15...600, step: 15)
                 Text("Start a timed session in the menu bar. Each final utterance runs as a command. Stop ends listening.").font(.caption)
-                Toggle("Speak task replies on this Mac", isOn: $model.settings.voice.speakReplies)
-                Text("Silent while listening. Replies may contain private text.").font(.caption)
+                Toggle("Speak task replies", isOn: $model.settings.voice.speakReplies)
+                Text(model.settings.voice.provider == .sarvam ? "When enabled, up to 280 characters of the reply go to Sarvam for speech synthesis. Replies can include private text." : "Spoken on this Mac. Silent while listening. Replies may contain private text.").font(.caption)
             }
             Section("Language") {
                 Picker("Language", selection: $model.settings.voice.locale) {

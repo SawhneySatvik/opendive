@@ -13,6 +13,15 @@ struct ConfigurationTests {
         #expect(throws: PlatformError.self) { try s.encoded() }
     }
 
+    @Test func menuBarPreferenceSurvivesAnUpgradeAndRelaunch() throws {
+        var settings = try OpenDiveSettings.decode(Data(#"{"appearance":{"panelWidth":610}}"#.utf8))
+        #expect(settings.appearance.showInMenuBar)
+        #expect(settings.appearance.panelWidth == 610)
+        settings.appearance.showInMenuBar = false
+        let reopened = try OpenDiveSettings.decode(settings.encoded())
+        #expect(!reopened.appearance.showInMenuBar)
+    }
+
     @Test func safeDefaultsAndLANTrust() throws {
         var s = try OpenDiveSettings.decode(Data("{}".utf8))
         #expect(!s.voice.speakReplies && !s.privacy.keepHistory && !s.safety.previewForms && !s.execution.compactActions)
@@ -190,5 +199,25 @@ struct ConfigurationTests {
         #expect(IntentParser.parse("Fill in the signup form with name Ada and email ada@example.com").confidence < 1)
         #expect(IntentParser.parse("type \"hello and bye\" into Body").confidence == 1, "quoted text may contain 'and'")
         for e in ScenarioSuite.practiceExamples { #expect(IntentParser.parse(e).confidence == 1, "\(e)") }
+    }
+}
+
+@Suite struct VoiceProviderSettingsTests {
+    @Test func oldSettingsDecodeWithOnDeviceVoice() throws {
+        let old = #"{"voice":{"enabled":true,"locale":"en-GB"}}"#
+        let s = try OpenDiveSettings.decode(Data(old.utf8))
+        #expect(s.voice.provider == .onDevice)
+        #expect(s.voice.locale == "en-GB")
+        #expect(s.voice.sarvamLanguage == "unknown")
+        #expect(s.voice.sarvamSpeaker == "shubh")
+    }
+
+    @Test func sarvamVoiceRoundTrips() throws {
+        var s = OpenDiveSettings()
+        s.voice.provider = .sarvam
+        s.voice.sarvamLanguage = "ta-IN"
+        let back = try OpenDiveSettings.decode(try JSONEncoder().encode(s))
+        #expect(back.voice.provider == .sarvam)
+        #expect(back.voice.sarvamLanguage == "ta-IN")
     }
 }

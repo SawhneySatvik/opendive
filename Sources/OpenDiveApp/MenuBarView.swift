@@ -10,8 +10,6 @@ struct MenuBarIcon: View {
             .accessibilityLabel("OpenDive, \(model.companion.headline)")
             .task {
                 guard !CommandLine.arguments.contains(where: { $0.hasPrefix("--snapshot=") }) else { return }
-                HotkeyBinder.apply(model)
-                model.applyAppearance()
                 if !model.settings.onboardingComplete {
                     openWindow(id: "welcome")
                     NSApp.activate()
@@ -730,8 +728,8 @@ struct OnboardingBackdrop: View {
     var body: some View {
         ZStack {
             Depth.canvas
-            Halftone(spacing: 12, radius: 4, color: theme.secondary, fade: true).opacity(scheme == .dark ? 0.18 : 0.3)
-            Halftone(spacing: 12, radius: 3.2, color: theme.primary, fade: true).opacity(scheme == .dark ? 0.14 : 0.22)
+            Halftone(spacing: 12, radius: 4, color: Depth.highlighter, fade: true).opacity(scheme == .dark ? 0.2 : 0.5)
+            Halftone(spacing: 12, radius: 3.2, color: Depth.ember, fade: true).opacity(scheme == .dark ? 0.12 : 0.18)
                 .scaleEffect(x: -1, y: -1)
             Halftone(spacing: 5, radius: 0.5, color: Depth.ink).opacity(0.06)
         }

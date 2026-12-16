@@ -4,7 +4,8 @@ import AVFoundation
 import OpenDiveCore
 import OpenDiveMac
 
-/// Push-to-talk voice input: on-device streaming transcription, live waveform, barge-in.
+/// Push-to-talk voice input: on-device streaming transcription, live waveform, barge-in. With Sarvam
+/// chosen in Settings › Voice, push-to-talk clips are transcribed by Saaras and replies spoken by Bulbul.
 /// Audio is processed in memory and never written to disk.
 @MainActor @Observable
 final class VoiceController {
@@ -33,11 +34,55 @@ final class VoiceController {
     private(set) var deadline: Date?
     private let synthesizer = AVSpeechSynthesizer()
 
-    func silence() { synthesizer.stopSpeaking(at: .immediate) }
+    // Cloud voice (Sarvam). `makeSarvam` returns nil when there is no key or Local-only is on.
+    var provider: VoiceProvider = .onDevice
+    var sarvamLanguage = "unknown"
+    var sarvamSpeaker = "shubh"
+    var sarvamReplyLanguage = "en-IN"
+    /// App and contact names that bias transcription toward words the user is likely to say.
+    var keyterms: [String] = ["OpenDive", "Notes", "Mail", "Signup", "Files", "System Settings"]
+    var makeSarvam: (() -> SarvamSpeech?)?
+    /// Spending: `authorizeSpend` throws when a remote call would exceed a limit; `recordSpend` books its cost.
+    var authorizeSpend: (() throws -> Void)?
+    var recordSpend: ((Double) -> Void)?
+    /// True while a recorded clip is with the cloud transcriber.
+    private(set) var transcribing = false
+    private(set) var lastLanguage: String?
+    private var recorder: ClipRecorder?
+    private var player: AVAudioPlayer?
+    private var speechTask: Task<Void, Never>?
+
+    var usesCloudVoice: Bool { provider == .sarvam }
+
+    func silence() {
+        synthesizer.stopSpeaking(at: .immediate)
+        speechTask?.cancel()
+        speechTask = nil
+        player?.stop()
+        player = nil
+    }
 
     func speak(_ text: String, locale: String) {
-        guard !listening, !text.isEmpty, !SecretHeuristics.containsSecret(text),
-              let voice = AVSpeechSynthesisVoice(language: locale) else { return }
+        guard !listening, !text.isEmpty, !SecretHeuristics.containsSecret(text) else { return }
+        if provider == .sarvam, let sarvam = makeSarvam?() {
+            silence()
+            let utterance = String(text.prefix(280)), language = sarvamReplyLanguage, speaker = sarvamSpeaker
+            speechTask = Task { [weak self] in
+                do {
+                    try Task.checkCancellation()
+                    try self?.authorizeSpend?()
+                    let wav = try await sarvam.synthesize(text: utterance, language: language, speaker: speaker)
+                    self?.recordSpend?(SarvamSpeech.speechCostUSD(characters: utterance.count))
+                    guard !Task.isCancelled, let self, !self.listening else { return }
+                    self.player = try AVAudioPlayer(data: wav)
+                    self.player?.play()
+                } catch {
+                    if !Task.isCancelled { self?.error = "Sarvam could not speak the reply: \(error)" }
+                }
+            }
+            return
+        }
+        guard let voice = AVSpeechSynthesisVoice(language: locale) else { return }
         silence()
         let utterance = AVSpeechUtterance(string: String(text.prefix(280)))
         utterance.voice = voice
@@ -46,6 +91,7 @@ final class VoiceController {
 
     func begin(localeID: String, handsFreeSeconds: Int? = nil) {
         guard !listening, starting == nil else { return }
+        if transcribing { cancel() }
         starting = Task { [weak self] in
             guard let self, !Task.isCancelled else { return }
             self.starting = nil
@@ -82,6 +128,10 @@ final class VoiceController {
             cancel()
             return
         }
+        if provider == .sarvam && handsFreeSeconds == nil {
+            startClip(id)
+            return
+        }
         let svc = SpeechService(locale: Locale(identifier: localeID))
         service = svc
         do {
@@ -101,8 +151,67 @@ final class VoiceController {
         }
     }
 
+    /// Push-to-talk with a cloud transcriber: record a clip in memory, send it when the key is released.
+    private func startClip(_ id: UUID) {
+        guard makeSarvam?() != nil else {
+            error = "Sarvam voice needs a Sarvam key in Settings › Models and Local-only turned off."
+            cancel()
+            return
+        }
+        let rec = ClipRecorder()
+        do {
+            let stream = try rec.start()
+            recorder = rec
+            consumer = Task { [weak self] in
+                for await event in stream {
+                    guard let self, self.sessionID == id, !Task.isCancelled else { return }
+                    // The recorder stops itself at the clip limit; send what it has.
+                    if case .stopped = event { self.finishClip(); return }
+                    self.handle(event)
+                }
+            }
+        } catch {
+            self.error = "\(error)"
+            cancel()
+        }
+    }
+
+    private func finishClip() {
+        guard let rec = recorder, let id = sessionID else { return }
+        recorder = nil
+        consumer?.cancel()
+        consumer = nil
+        let wav = rec.stop()
+        listening = false
+        speaking = false
+        levels = Array(repeating: 0, count: levels.count)
+        guard let wav, let sarvam = makeSarvam?() else { cancel(); return }
+        transcribing = true
+        let language = sarvamLanguage, terms = keyterms
+        consumer = Task { [weak self] in
+            do {
+                guard !Task.isCancelled, self?.sessionID == id else { return }
+                try self?.authorizeSpend?()
+                let t = try await sarvam.transcribe(wav: wav, language: language, keyterms: terms)
+                self?.recordSpend?(SarvamSpeech.transcriptionCostUSD(seconds: WAV.duration(wav) ?? 0))
+                guard !Task.isCancelled, let self, self.sessionID == id else { return }
+                self.transcribing = false
+                self.sessionID = nil
+                self.lastLanguage = t.languageCode
+                guard !t.text.isEmpty else { self.error = "Sarvam didn't hear any words. Try again a little closer to the microphone."; return }
+                if case .stop = self.speculator.ingest(final: t.text) { self.onStop?() } else { self.onFinal?(t.text) }
+            } catch {
+                guard let self, self.sessionID == id else { return }
+                self.transcribing = false
+                self.sessionID = nil
+                self.error = "Sarvam transcription failed: \(error)"
+            }
+        }
+    }
+
     func finish() {
         if starting != nil { cancel(); return }
+        if recorder != nil { finishClip(); return }
         guard listening else { return }
         guard deadline == nil, consumer != nil else { cancel(); return }
         let svc = service
@@ -121,6 +230,9 @@ final class VoiceController {
         consumer = nil
         let svc = service
         service = nil
+        recorder?.cancel()
+        recorder = nil
+        transcribing = false
         listening = false
         speaking = false
         partial = ""

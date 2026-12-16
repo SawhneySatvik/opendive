@@ -24,6 +24,7 @@ struct CursorIntent: Equatable {
         case .done: return Depth.mint
         case .paused: return Depth.amber
         case .think, .look: return Depth.azure
+        case .type: return Depth.turmeric
         default: return Depth.lagoon
         }
     }

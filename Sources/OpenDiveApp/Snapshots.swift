@@ -77,6 +77,7 @@ enum Snapshots {
             for (i, p) in [SettingsPane.models, .general, .appearance, .privacy, .execution, .permissions].enumerated() {
                 shot(SettingsView(initial: p), String(format: "%02d-settings-%@", 11 + i, p.rawValue), width: 880, height: 640, dir: dir)
             }
+            shot(SettingsView(initial: .voice), "18-settings-voice", width: 880, height: 640, dir: dir)
             shot(OnboardingView(), "17-onboarding", width: 620, height: 500, dir: dir)
             print("snapshots written to \(dir.path)")
             exit(0)
@@ -158,6 +159,9 @@ enum Snapshots {
         let content = ZStack(alignment: .top) {
             FilmDesktop()
             CommandBarView().padding(.top, 96)
+            // The agent's overlay sits above every window, the command bar included, as it does live.
+            OverlayView(geometry: OverlayGeometry(origin: .zero, scale: 1), showEdgeGlow: false).frame(width: 1440, height: 900)
+                .allowsHitTesting(false)
         }
         .environment(m).environment(\.theme, m.theme).frame(width: 1440, height: 900)
         let host = NSHostingView(rootView: content)
@@ -207,11 +211,23 @@ enum Snapshots {
         marks["submitted"] = clock
         m.submit()
         let runStart = Date(), base = clock
+        // Script the synthetic demonstration only. Give each prompt its own reading time.
+        guard m.target == .sandbox, m.architectureOverride == .deterministic else { exit(2) }
         var approveAt: Date?
+        var prompt = 0
         while Date().timeIntervalSince(runStart) < 60 {
             let t = base + Date().timeIntervalSince(runStart)
-            if m.confirmation != nil && approveAt == nil { approveAt = Date().addingTimeInterval(2.4); marks["confirmation"] = t }
-            if let a = approveAt, Date() >= a, m.confirmation != nil { marks["approved"] = t; m.resolveConfirmation(true) }
+            if m.confirmation == nil {
+                approveAt = nil
+            } else if approveAt == nil {
+                prompt += 1
+                marks["confirmation-\(prompt)"] = t
+                approveAt = Date().addingTimeInterval(2.4)
+            } else if let a = approveAt, Date() >= a, m.target == .sandbox {
+                marks["approved-\(prompt)"] = t
+                approveAt = nil
+                m.resolveConfirmation(true)
+            }
             if !m.isRunning && marks["finished"] == nil { marks["finished"] = t }
             capture(t)
             if let f = marks["finished"], t - f > 3 { break }
@@ -285,7 +301,6 @@ private struct FilmDesktop: View {
             } else {
                 Color.black.frame(width: 1440, height: 900)
             }
-            OverlayView(geometry: OverlayGeometry(origin: .zero, scale: 1), showEdgeGlow: false).frame(width: 1440, height: 900)
         }
         .frame(width: 1440, height: 900)
     }

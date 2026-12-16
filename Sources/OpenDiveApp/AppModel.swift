@@ -140,8 +140,15 @@ final class AppModel {
         voice.onFinal = { [weak self] text in self?.voiceFinal(text) }
         voice.onStop = { [weak self] in self?.stop(reason: "you said stop") }
         voice.isAgentRunning = { [weak self] in self?.isRunning ?? false }
+        voice.makeSarvam = { [weak self] in self?.sarvamSpeech() }
+        voice.authorizeSpend = { [weak self] in try self?.runtime.ledger.authorize(isLocal: false) }
+        voice.recordSpend = { [weak self] usd in self?.runtime.ledger.record(costUSD: usd, isLocal: false) }
         voice.bargeInEnabled = s.voice.bargeIn
         voice.liveInterpretation = s.voice.liveInterpretation
+        voice.provider = s.voice.provider
+        voice.sarvamLanguage = s.voice.sarvamLanguage
+        voice.sarvamSpeaker = s.voice.sarvamSpeaker
+        voice.sarvamReplyLanguage = s.voice.sarvamReplyLanguage
         renderSandbox()
         if !CommandLine.arguments.contains(where: { $0.hasPrefix("--snapshot=") }) {
             Task { await refreshProviders(probe: true) }
@@ -166,17 +173,37 @@ final class AppModel {
             guard !Task.isCancelled else { return }
             try? runtime.update(s)
         }
-        if !s.voice.enabled && old.voice.enabled { voice.cancel() }
+        if s.cancelsVoiceSession(comparedTo: old) { voice.cancel() }
         if !s.voice.speakReplies && old.voice.speakReplies { voice.silence() }
         if !s.privacy.keepHistory && old.privacy.keepHistory { clearHistory(); historyStore.delete("recent") }
+        if s.appearance.showInMenuBar != old.appearance.showInMenuBar || s.onboardingComplete != old.onboardingComplete {
+            applyMenuPlacement()
+        }
         if s.hotkeys != old.hotkeys { HotkeyBinder.apply(self) }
         voice.bargeInEnabled = s.voice.bargeIn
         voice.liveInterpretation = s.voice.liveInterpretation
+        voice.provider = s.voice.provider
+        voice.sarvamLanguage = s.voice.sarvamLanguage
+        voice.sarvamSpeaker = s.voice.sarvamSpeaker
+        voice.sarvamReplyLanguage = s.voice.sarvamReplyLanguage
         if s.appearance.panelPlacement != old.appearance.panelPlacement || s.appearance.panelWidth != old.appearance.panelWidth {
             if PanelController.shared.visible { PanelController.shared.show() }
         }
         if s.appearance.mode != old.appearance.mode { applyAppearance() }
         if s.budget != old.budget { runtime.ledger.setLimits(s.budget.limits); spend = runtime.ledger.snapshot }
+    }
+
+    var menuInserted: Bool {
+        get { settings.appearance.showInMenuBar || !settings.onboardingComplete }
+        set {
+            guard settings.onboardingComplete, newValue != settings.appearance.showInMenuBar else { return }
+            settings.appearance.showInMenuBar = newValue
+        }
+    }
+
+    func applyMenuPlacement() {
+        guard !CommandLine.arguments.contains(where: { $0.hasPrefix("--snapshot=") }) else { return }
+        NSApp.setActivationPolicy(menuInserted ? .accessory : .regular)
     }
 
     func applyAppearance() {
@@ -489,6 +516,12 @@ final class AppModel {
         guard settings.voice.enabled, preview == nil, confirmation == nil else { return }
         PanelController.shared.show()
         voice.begin(localeID: settings.voice.locale, handsFreeSeconds: handsFree ? settings.voice.handsFreeSeconds : nil)
+    }
+
+    /// Sarvam speech client, or nil when the user hasn't stored a Sarvam key or Local-only is on.
+    func sarvamSpeech() -> SarvamSpeech? {
+        guard !settings.privacy.localOnly, let key = runtime.credentials.apiKey(for: "sarvam"), !key.isEmpty else { return nil }
+        return SarvamSpeech(apiKey: key)
     }
 
     private func voiceFinal(_ text: String) {

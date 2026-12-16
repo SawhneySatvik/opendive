@@ -8,7 +8,8 @@ struct OpenDiveMain: App {
     @State private var model = AppModel.shared
 
     var body: some Scene {
-        MenuBarExtra {
+        @Bindable var model = model
+        MenuBarExtra(isInserted: $model.menuInserted) {
             MenuBarView().environment(model)
         } label: {
             MenuBarIcon().environment(model)
@@ -39,13 +40,24 @@ struct OpenDiveMain: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
         if let dir = CommandLine.arguments.first(where: { $0.hasPrefix("--snapshot=") })?.dropFirst(11) {
+            NSApp.setActivationPolicy(.accessory)
             MainActor.assumeIsolated { Snapshots.run(to: URL(fileURLWithPath: String(dir))) }
+            return
+        } else {
+            let model = AppModel.shared
+            model.applyMenuPlacement()
+            HotkeyBinder.apply(model)
+            model.applyAppearance()
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { OverlayController.shared.rebuild() }
         }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { PanelController.shared.show() }
+        return true
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

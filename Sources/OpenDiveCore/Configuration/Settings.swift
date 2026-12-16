@@ -162,7 +162,21 @@ public struct VoiceSettings: Codable, Sendable, Hashable {
     public var bargeIn = true
     public var handsFreeSeconds = 120
     public var speakReplies = false
+    /// Who transcribes push-to-talk speech and speaks replies. `.onDevice` never leaves the Mac;
+    /// `.sarvam` sends each clip (at most 29 s, from memory) to Sarvam AI and is refused under Local-only.
+    public var provider: VoiceProvider = .onDevice
+    /// Saaras language code; "unknown" detects the language automatically.
+    public var sarvamLanguage = "unknown"
+    /// Bulbul v3 voice and language for spoken replies.
+    public var sarvamSpeaker = "shubh"
+    public var sarvamReplyLanguage = "en-IN"
     public init() {}
+}
+
+public enum VoiceProvider: String, Codable, Sendable, CaseIterable, Identifiable {
+    case onDevice, sarvam
+    public var id: String { rawValue }
+    public var title: String { self == .onDevice ? "On this Mac" : "Sarvam AI" }
 }
 
 public struct HotkeySettings: Codable, Sendable, Hashable {
@@ -197,6 +211,8 @@ public enum AppearanceMode: String, Codable, Sendable, CaseIterable, Identifiabl
 }
 
 public struct AppearanceSettings: Codable, Sendable, Hashable {
+    /// Keep OpenDive reachable from the Dock when its menu extra is hidden.
+    public var showInMenuBar = true
     public var theme: AccentTheme = .aurora
     public var mode: AppearanceMode = .system
     public var cursorStyle: CursorStyle = .comet
@@ -247,6 +263,12 @@ public struct OpenDiveSettings: Codable, Sendable, Hashable {
     public var safety = SafetySettings()
     public var budget = BudgetSettings()
     public var voice = VoiceSettings()
+
+    /// A pending voice request must never cross a provider or privacy boundary.
+    public func cancelsVoiceSession(comparedTo old: Self) -> Bool {
+        (!voice.enabled && old.voice.enabled) || voice.provider != old.voice.provider
+            || (privacy.localOnly && !old.privacy.localOnly && old.voice.provider == .sarvam)
+    }
     public var hotkeys = HotkeySettings()
     public var appearance = AppearanceSettings()
     public var execution = ExecutionSettings()
