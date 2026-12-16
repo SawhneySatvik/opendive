@@ -79,23 +79,25 @@ struct RoutingTab: View {
                             Text(String(format: "decided in %.0f µs", d.decisionLatencyUs)).font(.system(size: 10, design: .monospaced)).foregroundStyle(.tertiary)
                         }
                         Text(d.explanation).font(.system(size: 11)).foregroundStyle(.secondary).textSelection(.enabled)
-                        Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
-                            GridRow {
-                                ForEach(["Route", "P(success)", "Latency", "E[T]", "E[C]", "J", "Feasible"], id: \.self) {
-                                    Text($0).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                                }
-                            }
-                            ForEach(d.candidates, id: \.route) { c in
+                        if !d.candidates.isEmpty {
+                            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
                                 GridRow {
-                                    Text(EventText.route(c.route)).fontWeight(c.route == d.chosen ? .semibold : .regular)
-                                    Text(String(format: "%.2f", c.pSuccess))
-                                    Text("\(Int(c.latencyMs)) ms")
-                                    Text("\(Int(c.expectedTimeMs)) ms")
-                                    Text(String(format: "$%.4f", c.expectedCostUSD))
-                                    Text(c.feasible ? "\(Int(c.objective))" : "—")
-                                    Text(c.feasible ? "yes" : (c.reasons.first ?? "no")).foregroundStyle(c.feasible ? Color.primary : Color.secondary)
+                                    ForEach(["Route", "P(success)", "Latency", "E[T]", "E[C]", "J", "Feasible"], id: \.self) {
+                                        Text($0).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                                    }
                                 }
-                                .font(.system(size: 11, design: .monospaced))
+                                ForEach(d.candidates, id: \.route) { c in
+                                    GridRow {
+                                        Text(EventText.route(c.route)).fontWeight(c.route == d.chosen ? .semibold : .regular)
+                                        Text(String(format: "%.2f", c.pSuccess))
+                                        Text("\(Int(c.latencyMs)) ms")
+                                        Text("\(Int(c.expectedTimeMs)) ms")
+                                        Text(String(format: "$%.4f", c.expectedCostUSD))
+                                        Text(c.feasible ? "\(Int(c.objective))" : "—")
+                                        Text(c.feasible ? "yes" : (c.reasons.first ?? "no")).foregroundStyle(c.feasible ? Color.primary : Color.secondary)
+                                    }
+                                    .font(.system(size: 11, design: .monospaced))
+                                }
                             }
                         }
                     }

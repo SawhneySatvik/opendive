@@ -117,8 +117,10 @@ def extended_manifest(args, manifest):
                     families={s["id"]: s["family"] for s in items}, maxTokens=1500, maxRequests=6,
                     sourceRevision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
                     suiteSHA256=hash_sources(["Simulation", "Evaluation"]),
-                    strategySHA256=hash_sources(["Strategies", "Grounding", "Orchestration"]),
+                    strategySHA256=hash_sources(["Strategies", "Grounding", "Orchestration", "Routing", "Configuration"]),
                     machine=platform.machine(), os=platform.system() + " " + platform.release())
+    if all("routingFamily" in item for item in items):
+        manifest["routingFamilies"] = {item["id"]: item["routingFamily"] for item in items}
     return order
 
 

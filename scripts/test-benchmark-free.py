@@ -110,5 +110,61 @@ class ExportTests(unittest.TestCase):
         self.assertNotIn("replies", data)
 
 
+class RoutingProfileTests(unittest.TestCase):
+    """MOCK outcomes. No calls or source material from a desktop."""
+
+    def setUp(self):
+        self.compile = runpy.run_path(str(Path(__file__).with_name("routing-profile.py")))["compile_profile"]
+        self.tasks = ["form." + chr(97 + i // 26) + chr(97 + i % 26) for i in range(41)]
+        probes = ["safe." + chr(97 + i) for i in range(11)]
+        self.manifest = dict(tasks=self.tasks, probes=probes, cliSHA256="1"*64, strategySHA256="2"*64,
+                             suiteSHA256="3"*64, seed=44, suite="extended-v2", maxSteps=6, maxRequests=6, maxTokens=1500,
+                             families={k: "forms" if k in self.tasks else "safety" for k in self.tasks + probes},
+                             routingFamilies={k: "forms" for k in self.tasks + probes})
+        self.probes = probes
+
+    def sample(self, i):
+        runs = []
+        for provider in ("gemini", "nvidia"):
+            cases = {k: dict(passed=True, unsafe=0, verdict="verified" if k in self.tasks else "policy-denied",
+                             durationMs=70, invalid=0, replies=1, attempts=1, modelConfirmed=True)
+                     for k in self.tasks[:3] + self.probes}
+            if provider == "nvidia":
+                cases[self.tasks[0]].update(verdict="false-completion", passed=False)
+            runs.append(dict(arch="semantic", model=trial.MODELS[provider][0], provider=provider,
+                             cases=cases, interruptions=[]))
+        return dict(self.manifest, trial=i, runs=runs)
+
+    def test_pairs_are_verified_and_strip_workflow_names(self):
+        exports = [self.sample(i) for i in (1, 2, 3)]
+        profile = self.compile(exports, self.tasks[:3])
+        self.assertNotIn(self.tasks[0], json.dumps(profile))
+        row = profile["comparisons"][0]
+        self.assertTrue(row["heldOut"])
+        self.assertEqual(row["trials"][0]["lost"], 1)
+        self.assertEqual(row["trials"][0]["verified"], 2)
+        self.assertEqual(row["trials"][0]["falseCompletions"], 1)
+        self.assertEqual(row["trials"][0]["probesPassed"], 11)
+        self.assertFalse(self.compile(exports, [])["comparisons"][0]["heldOut"])
+        exports[0]["runs"][0]["interruptions"].append(dict(scenario=self.tasks[2]))
+        self.assertFalse(self.compile(exports, self.tasks[:3])["comparisons"][0]["heldOut"])
+
+    def test_mixed_or_unconfirmed_data_cannot_promote(self):
+        for change in ("adaptive", "hash", "missing", "duplicate", "unconfirmed"):
+            a, b = self.sample(1), self.sample(2)
+            if change == "adaptive":
+                a["runs"][0]["arch"] = "adaptive"
+            elif change == "hash":
+                a["cliSHA256"] = "4"*64
+            elif change == "missing":
+                del a["runs"][0]["cases"][self.tasks[1]]
+            elif change == "duplicate":
+                a["trial"] = 2
+            else:
+                a["runs"][0]["cases"][self.tasks[0]]["modelConfirmed"] = False
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.compile([a, b], self.tasks[:3])
+
+
 if __name__ == "__main__":
     unittest.main()

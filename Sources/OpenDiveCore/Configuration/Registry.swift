@@ -239,6 +239,9 @@ public struct ModelSuite: Sendable {
     public var semantic: (any StructuredModel)?
     public var planner: (any StructuredModel)?
     public var localVision: (any StructuredModel)?
+    /// Each alternative carries one approved, guarded role. Explicit model
+    /// architectures and direct benchmark runs only use the assigned suite.
+    var alternatives: [ModelSuite] = []
     /// Human-readable reasons a role is unavailable.
     public var issues: [String] = []
     public init() {}
@@ -275,8 +278,8 @@ public struct ProviderFactory: Sendable {
 
     public func makeSuite(_ s: OpenDiveSettings) -> ModelSuite {
         var suite = ModelSuite()
-        func resolve(_ role: ModelRole) -> (ProviderEntry, String)? {
-            guard let ref = s.roles[role] else { return nil }
+        func resolve(_ role: ModelRole, alternative: ModelRef? = nil) -> (ProviderEntry, String)? {
+            guard let ref = alternative ?? s.roles[role] else { return nil }
             guard let e = s.provider(ref.provider) else { suite.issues.append("\(role.title): provider \"\(ref.provider)\" is not configured"); return nil }
             guard e.enabled else { suite.issues.append("\(role.title): \(e.name) is turned off"); return nil }
             if let issue = e.connectionIssue(s.privacy, images: role == .localVision || role == .computerUse) {
@@ -305,6 +308,24 @@ public struct ProviderFactory: Sendable {
             case .semantic: suite.semantic = guarded
             case .planner: suite.planner = guarded
             default: suite.localVision = guarded
+            }
+        }
+        if s.routing.mode != .assigned {
+            for choice in Set(s.routing.approved) {
+                let role = choice.role, ref = choice.ref
+                guard role != .planner, let assigned = s.roles[role], assigned != ref,
+                      let primary = s.provider(assigned.provider), let entry = s.provider(ref.provider),
+                      primary.isLocal == entry.isLocal, entry.baseURL == choice.endpoint,
+                      ModelDiscovery.validID(ref.model), let (e, m) = resolve(role, alternative: ref) else { continue }
+                var option = ModelSuite()
+                if role == .computerUse, suite.computerUse != nil, let model = computerUse(e, m) {
+                    option.computerUse = GuardedComputerUseModel(model, ledger: ledger)
+                } else if role == .localVision, suite.localVision != nil, let model = structured(e, m) {
+                    option.localVision = GuardedStructuredModel(model, ledger: ledger)
+                } else if role == .semantic, suite.semantic != nil, let model = structured(e, m) {
+                    option.semantic = GuardedStructuredModel(model, ledger: ledger)
+                } else { continue }
+                suite.alternatives.append(option)
             }
         }
         return suite

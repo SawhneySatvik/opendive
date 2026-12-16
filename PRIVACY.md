@@ -8,6 +8,10 @@ Practice is the default. Actions change simulated apps. The words you enter are 
 
 Local-only is off by default. Remote screenshots are allowed by default for configured visual routes. A configured cloud key or matching environment variable can make a default role available. Turning off remote screenshots still allows text, including text read from the screen. The live app allowlist limits input. It does not crop captured pixels to those apps.
 
+## Adaptive alternatives
+
+In Settings → Models, approving an alternative associates a model with a role and endpoint. Shadow mode only compares scores on this Mac. Reviewed mode may send the selected role’s normal inputs to an approved alternative instead of the assigned endpoint. Provider charges may apply. Choose Assigned only or remove the alternative to stop further selection. A new profile starts in Shadow. Profiles contain model identifiers and aggregate results. OpenDive does not train on your desktop sessions.
+
 ## What each route receives
 
 - **Rules only** uses the parser and screen on this Mac. No prompt goes to a model. In live mode the app being controlled can use its own network or sync services.

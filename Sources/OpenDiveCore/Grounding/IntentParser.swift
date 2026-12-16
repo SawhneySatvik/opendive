@@ -190,6 +190,10 @@ public enum IntentParser {
         return unquote(t)
     }
 
+    static func appearanceOption(_ target: String) -> String? {
+        match(target, #"^(light|dark|auto) appearance$"#)?[1]
+    }
+
     static func parseClauseRaw(_ raw: String) -> [IntentStep]? {
         let c = raw.trimmingCharacters(in: CharacterSet(charactersIn: " .!,?")).replacingOccurrences(of: "^(?:please|now|and)\\s+", with: "", options: [.regularExpression, .caseInsensitive])
         let lower = c.lowercased()
@@ -206,6 +210,9 @@ public enum IntentParser {
         }
         if let m = match(c, #"^(?:open|launch|start) (?:the )?app(?:lication)? (.+)$"#) {
             return [.openApp(unquote(m[1]))]
+        }
+        if let m = match(c, #"^(?:set|switch|change) (?:the )?appearance to (light|dark|auto)(?: mode)?$"#) {
+            return [.toggle(target: "\(m[1]) appearance", on: true)]
         }
         if let m = match(c, #"^scroll (?:to (?:the )?)?(top|bottom)$"#) {
             return [.key(KeyCombo(key: m[1].lowercased() == "top" ? "home" : "end"), repeatCount: 1)]
@@ -395,6 +402,18 @@ public enum DeterministicGrounder {
                                                             postconditions: [.elementValue(query(e), equals: value)], source: src)],
                                    confidence: conf(m), note: "set")
         case .toggle(let target, let on):
+            if let name = IntentParser.appearanceOption(target), on == true {
+                guard state.frontmostApp?.bundleID == "com.apple.systempreferences",
+                      state.accessibilityComplete, state.focusedWindow?.title == "Appearance",
+                      state.windows.first == state.focusedWindow, !state.windows.contains(where: \.isModal) else { return nil }
+                let q = ElementQuery(role: "AXRadioButton", name: name)
+                let controls = state.elements.filter(q.matches)
+                guard controls.count == 1, let e = controls.first, e.isEnabled, !e.isSecure,
+                      e.pid == state.frontmostApp?.pid, e.window == 0 else { return nil }
+                let press = ProposedAction(kind: .press, target: .element(ElementRef(e)),
+                                           postconditions: [.elementSelected(q, true)], source: src)
+                return GroundingResult(actions: e.isSelected || e.value == "1" ? [] : [press], confidence: 1, note: "appearance")
+            }
             guard let m = find(target, roles: ["AXCheckBox", "AXSwitch", "AXRadioButton"]) else { return nil }
             let e = m.element
             let isOn = e.isSelected || e.value == "1"

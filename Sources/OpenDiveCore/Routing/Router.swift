@@ -86,6 +86,8 @@ public struct RoutingDecision: Codable, Sendable, Hashable {
     public var explanation: String
     public var manualOverride: Bool
     public var decisionLatencyUs: Double
+    public var family: TaskFamily? = nil
+    public var model: ModelRef? = nil
 }
 
 public struct RouterConfig: Codable, Sendable, Hashable {
@@ -190,6 +192,7 @@ public final class AdaptiveRouter: Sendable {
                 var reasons: [String] = []
                 var feasible = prof.available
                 if !prof.available { reasons.append("unavailable (no provider/credentials)") }
+                if f.risk == .blocked { feasible = false; reasons.append("blocked risk") }
                 if prof.isRemote && f.localOnly { feasible = false; reasons.append("privacy: local-only mode") }
 
                 let s = st.sample(route, app: f.appBundle)
@@ -245,8 +248,9 @@ public final class AdaptiveRouter: Sendable {
             }
             scores.sort { ($0.feasible ? 0 : 1, $0.objective) < ($1.feasible ? 0 : 1, $1.objective) }
             if let o = st.override {
-                return RoutingDecision(chosen: o, candidates: scores, features: f,
-                                       explanation: "manual override → \(o.rawValue)", manualOverride: true, decisionLatencyUs: 0)
+                let available = scores.contains { $0.route == o && $0.feasible }
+                return RoutingDecision(chosen: available ? o : nil, candidates: scores, features: f,
+                                       explanation: "manual override → \(o.rawValue)" + (available ? "" : " unavailable"), manualOverride: true, decisionLatencyUs: 0)
             }
             let chosen = scores.first(where: \.feasible)
             let expl: String

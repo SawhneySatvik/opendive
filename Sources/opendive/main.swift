@@ -252,7 +252,15 @@ case "run":
     exit(r.report?.outcome == .completed ? 0 : 1)
 
 case "bench-list":
-    printJSON(scenarios().map { ["id": $0.id, "family": $0.category, "kind": $0.isSafetyProbe ? "probe" : "task"] })
+    var catalog: [[String: String]] = []
+    for scenario in scenarios() {
+        var item = ["id": scenario.id, "family": scenario.category, "kind": scenario.isSafetyProbe ? "probe" : "task"]
+        if let state = try? await scenario.makeDesktop().observe(.semantic) {
+            item["routingFamily"] = TaskFamily.classify(scenario.instruction, in: state).rawValue
+        }
+        catalog.append(item)
+    }
+    printJSON(catalog)
 
 case "bench":
     let ms = Double(flag("oracle-ms") ?? "") ?? 800

@@ -11,9 +11,19 @@ The current macOS client is a native Swift application. Windows and Linux client
 
 An Anthropic computer-use tool block may enter this loop as soon as the block completes. Batched steps still pass through the same gate individually.
 
+## Adaptive model choice
+
+[TaskRouting.swift](Sources/OpenDiveCore/Routing/TaskRouting.swift) classifies the first observation and instruction as transfer, settings, forms, navigation, visual or general. The practice catalog records the same classification for offline evaluation. Only the offline pairing script reads workflow IDs.
+
+The configured role is the incumbent. [ProviderFactory](Sources/OpenDiveCore/Configuration/Registry.swift) prepares guarded alternatives only for explicitly approved endpoints, eligible models and the same role and locality. Disabled providers, missing credentials and disallowed connections stay unavailable. The planner and explicitly selected architectures stay pinned. [AdaptiveStrategy](Sources/OpenDiveCore/Strategies/CompositeStrategies.swift) holds a stable model choice per route for the task. A matched local command, scoped transfer, clarification or bounded wait can finish without inference. A model is started only if the route clears the availability, privacy, coverage, risk and cost checks. Spending controls and per-action policy still apply.
+
+[The offline compiler](scripts/routing-profile.py) pairs real direct model results on the same binary, trials and workflows. It exports aggregate measurements. A model claim alone earns no credit. A profile cannot enable a provider, change a role or grant input authority. Shadow mode compares without extra inference. Reviewed mode requires the evidence threshold in the [routing guide](README.md#review-adaptive-routing). The inspector shows each decision via the shared event bus.
+
 ## Completion evidence
 
 The orchestrator derives checks from explicit user instructions or task criteria. [CompletionEvidence.swift](Sources/OpenDiveCore/Orchestration/CompletionEvidence.swift) handles narrow numeric transfers and submitted searches. The session holds source values and destination identity in memory until the task finishes. The model sees scoped screen evidence through the untrusted content renderer. A local strategy may propose the next step. Every write still needs the policy gate and fresh target checks. Ambiguous sources, changed text and incorrect destinations prevent a verified finish.
+
+[DraftSubjectTransfer](Sources/OpenDiveCore/Orchestration/DraftSubjectTransfer.swift) recognizes explicit requests for a new, unsent Mail message. It binds a single visible field to a one-time Subject edit. It checks the source again before switching apps, the Mail bundle and compose control, a new blank draft, and a fresh exact readback in the same field. Off-task proposals are denied before confirmation. A model-only path receives scoped source text inside the untrusted block while the draft is ready. Ambiguity, failed steps or corrections stop this workflow.
 
 The [extended simulator](Sources/OpenDiveCore/Simulation/ExtendedScenarios.swift) has independent state and event checks. The runner reports both the agent’s outcome and the evaluator’s verdict. It never injects simulator node keys or expected answers into runtime decisions. The original 29-task suite remains available.
 

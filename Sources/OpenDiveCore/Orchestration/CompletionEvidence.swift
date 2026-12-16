@@ -129,6 +129,9 @@ enum CompletionEvidence {
         switch last {
         case .typeText(let value, .some(let field)):
             return [.elementValueContains(ElementQuery(name: label(field)), value)]
+        case .toggle(let target, true) where IntentParser.appearanceOption(target) != nil:
+            return [.frontmostApp("com.apple.systempreferences"),
+                    .elementSelected(ElementQuery(role: "AXRadioButton", name: IntentParser.appearanceOption(target)), true)]
         case .toggle(let target, .some(let on)) where text.lowercased().contains("checkbox"):
             return [.elementSelected(ElementQuery(name: label(target)), on)]
         case .openApp(let name): return [.frontmostApp(name)]

@@ -156,10 +156,7 @@ public enum ModelDiscovery {
         public var sizeBytes: Int64?
     }
 
-    public static func validID(_ id: String) -> Bool {
-        !id.isEmpty && id.utf8.count <= 256 && !SecretHeuristics.containsSecret(id) &&
-            !id.unicodeScalars.contains { CharacterSet.whitespacesAndNewlines.union(.controlCharacters).contains($0) }
-    }
+    public static func validID(_ id: String) -> Bool { ModelRef.validID(id) }
 
     private static func ids(_ data: Data, _ response: HTTPURLResponse, key: String?) throws -> [String] {
         guard (200..<300).contains(response.statusCode) else {

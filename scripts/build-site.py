@@ -241,11 +241,17 @@ def cloud_table():
             + "".join(rows) + "</tbody></table></div>")
 
 
-def verification_table():
-    data = json.loads((Path(SITE) / "data" / "verification-trials.json").read_text())
+def verification_table(filename="verification-trials.json"):
+    data = json.loads((Path(SITE) / "data" / filename).read_text())
     rows = []
     for run in data["runs"]:
-        route = {"adaptive": "Gemini 3.5 Flash-Lite · Adaptive", "deterministic": "Rules"}[run["arch"]]
+        if run["arch"] == "deterministic":
+            route = "Rules"
+        elif run["arch"] == "adaptive" and run["model"] == "gemini-3.5-flash-lite":
+            route = "Gemini 3.5 Flash-Lite · Adaptive"
+        else:
+            # Direct trials and provider interruptions are documented separately.
+            continue
         tasks = [run["cases"][t] for t in data["tasks"] if t in run["cases"]]
         probes = [run["cases"][t] for t in data["probes"] if t in run["cases"]]
         passed = sum(t["passed"] for t in tasks)
@@ -525,6 +531,7 @@ def main():
             "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
     subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table, "{{paired_results}}": paired_results,
             "{{preview_panel}}": lambda: panel,
+            "{{routing_table}}": lambda: verification_table("routing-trials.json"),
             "{{preview_table}}": preview_table, "{{extended_table}}": extended_table, "{{verification_table}}": verification_table,
             "{{launch_film}}": lambda: film,
             "{{voice_transcript}}": lambda: transcript("voice-demo", "Read the voice demo transcript"),

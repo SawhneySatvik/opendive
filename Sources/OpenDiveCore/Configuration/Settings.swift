@@ -37,34 +37,6 @@ public enum Architecture: String, Codable, Sendable, CaseIterable, Identifiable 
 /// Where actions land. The sandbox is a simulated desktop with sample files. The user’s own apps are unaffected.
 public enum ControlTarget: String, Codable, Sendable, CaseIterable { case sandbox, live }
 
-public struct ModelRef: Codable, Sendable, Hashable, CustomStringConvertible {
-    public var provider: String
-    public var model: String
-    public init(provider: String, model: String) { self.provider = provider; self.model = model }
-    public var description: String { "\(provider)/\(model)" }
-}
-
-public enum ModelRole: String, Codable, Sendable, CaseIterable, Identifiable {
-    case computerUse, semantic, planner, localVision
-    public var id: String { rawValue }
-    public var title: String {
-        switch self {
-        case .computerUse: return "Computer use"
-        case .semantic: return "Semantic actions"
-        case .planner: return "Planner"
-        case .localVision: return "Local vision"
-        }
-    }
-    public var help: String {
-        switch self {
-        case .computerUse: return "A native computer-use model that sees screenshots and acts with coordinates (Claude or OpenAI)."
-        case .semantic: return "Any model with structured output. Reads the accessibility tree and names elements to act on."
-        case .planner: return "Breaks multi-step tasks into short steps. Can be a small, fast model."
-        case .localVision: return "A vision-capable model on a local server (e.g. Ollama) for apps without accessibility."
-        }
-    }
-}
-
 public struct RoleAssignments: Codable, Sendable, Hashable {
     public var computerUse: ModelRef?
     public var semantic: ModelRef?
@@ -259,6 +231,7 @@ public struct OpenDiveSettings: Codable, Sendable, Hashable {
     public var onboardingComplete = false
     public var providers: [ProviderEntry] = ProviderEntry.presets
     public var roles = RoleAssignments.defaults
+    public var routing = TaskRoutingSettings()
     public var privacy = PrivacySettings()
     public var safety = SafetySettings()
     public var budget = BudgetSettings()
@@ -298,6 +271,10 @@ public struct OpenDiveSettings: Codable, Sendable, Hashable {
     }
 
     public func encoded() throws -> Data {
+        for approval in routing.approved where !approval.endpoint.isEmpty {
+            guard let url = URLComponents(string: approval.endpoint), url.user == nil, url.password == nil,
+                  url.query == nil, url.fragment == nil else { throw PlatformError("Invalid routing endpoint.") }
+        }
         for p in providers where p.kind != .appleOnDevice {
             for value in [p.baseURL, p.trustedServerURL].compactMap({ $0 }) where !value.isEmpty {
                 guard let u = URLComponents(string: value), u.user == nil, u.password == nil,

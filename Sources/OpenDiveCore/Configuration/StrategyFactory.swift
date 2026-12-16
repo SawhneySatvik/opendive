@@ -12,11 +12,11 @@ public enum StrategyFactory {
     public static func make(_ requested: Architecture, suite: ModelSuite, settings: OpenDiveSettings, remainingBudgetUSD: Double,
                             reviewedPlan: Bool = false) -> Built {
         let ex = settings.execution
-        func semanticAgent() -> StructuredAgentStrategy? {
-            suite.semantic.map { StructuredAgentStrategy(model: $0, mode: .semantic, route: $0.descriptor.isLocal ? .semanticLocal : .semanticRemote, compact: ex.compactActions) }
+        func semanticAgent(_ models: ModelSuite) -> StructuredAgentStrategy? {
+            models.semantic.map { StructuredAgentStrategy(model: $0, mode: .semantic, route: $0.descriptor.isLocal ? .semanticLocal : .semanticRemote, compact: ex.compactActions) }
         }
-        func cuAgent() -> ComputerUseStrategy? {
-            suite.computerUse.map {
+        func cuAgent(_ models: ModelSuite) -> ComputerUseStrategy? {
+            models.computerUse.map {
                 var o = ComputerUseOptions()
                 o.autoAttachFrame = ex.autoAttachFrame
                 o.preferredLongEdge = ex.screenshotLongEdge
@@ -30,26 +30,38 @@ public enum StrategyFactory {
         case .deterministic:
             return Built(strategy: DeterministicStrategy(reviewed: reviewedPlan || settings.safety.previewForms), architecture: .deterministic, notes: [])
         case .semantic:
-            guard let s = semanticAgent() else { return fallback("No semantic model is available") }
+            guard let s = semanticAgent(suite) else { return fallback("No semantic model is available") }
             return Built(strategy: s, architecture: .semantic, notes: [])
         case .computerUse:
-            guard let c = cuAgent() else { return fallback("No computer-use model is available") }
+            guard let c = cuAgent(suite) else { return fallback("No computer-use model is available") }
             return Built(strategy: c, architecture: .computerUse, notes: [])
         case .plannerExecutor:
             guard let planner = suite.planner ?? suite.semantic else { return fallback("No planner model is available") }
-            return Built(strategy: PlannerExecutorStrategy(planner: planner, executor: semanticAgent()), architecture: .plannerExecutor, notes: [])
+            return Built(strategy: PlannerExecutorStrategy(planner: planner, executor: semanticAgent(suite)), architecture: .plannerExecutor, notes: [])
         case .adaptive:
-            var routes: [ExecutionRoute: any AgentStrategy] = [:]
-            if let s = semanticAgent() { routes[s.route] = s }
-            if let v = suite.localVision { routes[.visualLocal] = StructuredAgentStrategy(model: v, mode: .visual, route: .visualLocal) }
-            if let c = cuAgent() { routes[.visualRemote] = c }
+            func options(_ models: ModelSuite) -> [TaskModelOption] {
+                let profiles = ProviderFactory.routeProfiles(models, unknownPriceEstimateUSD: settings.budget.unknownPriceEstimateUSD)
+                var result: [TaskModelOption] = []
+                func add(_ role: ModelRole, _ route: ExecutionRoute, _ d: ModelDescriptor, _ strategy: any AgentStrategy) {
+                    guard let profile = profiles.first(where: { $0.route == route }) else { return }
+                    result.append(TaskModelOption(ref: ModelRef(provider: d.provider, model: d.model), role: role,
+                                                  profile: profile, strategy: strategy, priceKnown: d.isLocal || d.pricing != nil))
+                }
+                if let s = semanticAgent(models) { add(.semantic, s.route, s.model.descriptor, s) }
+                if let v = models.localVision {
+                    add(.localVision, .visualLocal, v.descriptor, StructuredAgentStrategy(model: v, mode: .visual, route: .visualLocal))
+                }
+                if let c = cuAgent(models), let d = models.computerUse?.descriptor { add(.computerUse, .visualRemote, d, c) }
+                return result
+            }
+            let assigned = options(suite)
             var cfg = RouterConfig()
             cfg.msPerUSD = ex.msPerUSD
             let profiles = ProviderFactory.routeProfiles(suite, unknownPriceEstimateUSD: settings.budget.unknownPriceEstimateUSD)
             let router = AdaptiveRouter(profiles: profiles, config: cfg)
-            let notes = routes.isEmpty ? ["No models are available — the adaptive router can only use rules."] : []
-            return Built(strategy: AdaptiveStrategy(router: router, strategies: routes, localOnly: settings.privacy.localOnly,
-                                                    budgetUSD: remainingBudgetUSD),
+            let notes = assigned.isEmpty ? ["No models are available — the adaptive router can only use rules."] : []
+            return Built(strategy: AdaptiveStrategy(router: router, assigned: assigned, alternatives: suite.alternatives.flatMap(options),
+                                                    routing: settings.routing, localOnly: settings.privacy.localOnly, budgetUSD: remainingBudgetUSD),
                          architecture: .adaptive, notes: notes)
         }
     }

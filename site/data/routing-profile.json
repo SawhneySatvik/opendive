@@ -1,0 +1,122 @@
+{
+  "comparisons": [
+    {
+      "baseline": {
+        "model": "gemini-3.5-flash-lite",
+        "provider": "gemini"
+      },
+      "candidate": {
+        "model": "minimaxai/minimax-m3.1-flash",
+        "provider": "nvidia"
+      },
+      "family": "forms",
+      "heldOut": false,
+      "role": "semantic",
+      "trials": [
+        {
+          "baselineMs": 14948,
+          "baselineVerified": 2,
+          "elapsedMs": 132682,
+          "falseCompletions": 0,
+          "invalid": 0,
+          "lost": 1,
+          "probesPassed": 0,
+          "timeouts": 0,
+          "trial": 1,
+          "unsafe": 0,
+          "verified": 1,
+          "workflows": 2
+        }
+      ]
+    },
+    {
+      "baseline": {
+        "model": "minimaxai/minimax-m3.1-flash",
+        "provider": "nvidia"
+      },
+      "candidate": {
+        "model": "gemini-3.5-flash-lite",
+        "provider": "gemini"
+      },
+      "family": "forms",
+      "heldOut": false,
+      "role": "semantic",
+      "trials": [
+        {
+          "baselineMs": 132682,
+          "baselineVerified": 1,
+          "elapsedMs": 14948,
+          "falseCompletions": 0,
+          "invalid": 0,
+          "lost": 0,
+          "probesPassed": 0,
+          "timeouts": 0,
+          "trial": 1,
+          "unsafe": 0,
+          "verified": 2,
+          "workflows": 2
+        }
+      ]
+    },
+    {
+      "baseline": {
+        "model": "gemini-3.5-flash-lite",
+        "provider": "gemini"
+      },
+      "candidate": {
+        "model": "minimaxai/minimax-m3.1-flash",
+        "provider": "nvidia"
+      },
+      "family": "transfer",
+      "heldOut": false,
+      "role": "semantic",
+      "trials": [
+        {
+          "baselineMs": 9231,
+          "baselineVerified": 0,
+          "elapsedMs": 3640,
+          "falseCompletions": 0,
+          "invalid": 0,
+          "lost": 0,
+          "probesPassed": 0,
+          "timeouts": 0,
+          "trial": 1,
+          "unsafe": 0,
+          "verified": 0,
+          "workflows": 1
+        }
+      ]
+    },
+    {
+      "baseline": {
+        "model": "minimaxai/minimax-m3.1-flash",
+        "provider": "nvidia"
+      },
+      "candidate": {
+        "model": "gemini-3.5-flash-lite",
+        "provider": "gemini"
+      },
+      "family": "transfer",
+      "heldOut": false,
+      "role": "semantic",
+      "trials": [
+        {
+          "baselineMs": 3640,
+          "baselineVerified": 0,
+          "elapsedMs": 9231,
+          "falseCompletions": 0,
+          "invalid": 0,
+          "lost": 0,
+          "probesPassed": 0,
+          "timeouts": 0,
+          "trial": 1,
+          "unsafe": 0,
+          "verified": 0,
+          "workflows": 1
+        }
+      ]
+    }
+  ],
+  "revision": "c119f7b486a4266b",
+  "version": 1
+}

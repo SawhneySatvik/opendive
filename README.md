@@ -67,17 +67,34 @@ Keys live in Keychain or environment variables. `OPENDIVE_HOME` redirects settin
 
 ## How it works
 
-The agent observes, decides, acts and checks the outcome. Rules handle recognized commands. The adaptive router can ask a text, planning or visual model for steps. Only the policy engine can authorize an action. It checks risk, the app allowlist and current target before execution. Confirmation requests expire as a denial. Screen content is treated as untrusted input. These checks have limits. Inspect prompts and stop if the target changes.
+The agent observes, decides, acts and checks the outcome. Rules handle recognized commands. The adaptive router can ask a text or visual model for steps. The planner architecture uses a separate assigned role. Only the policy engine can authorize an action. It checks risk, the app allowlist and current target before execution. Confirmation requests expire as a denial. Screen content is treated as untrusted input. These checks have limits. Inspect prompts and stop if the target changes.
 
 - [Core](Sources/OpenDiveCore) contains the orchestrator, policy, simulator, providers and benchmarks.
 - [Mac](Sources/OpenDiveMac) handles Accessibility, ScreenCaptureKit, input, speech and storage. [App](Sources/OpenDiveApp) owns the menu bar, command bar, overlay and settings.
 - [CLI](Sources/opendive) uses the practice desktop by default. The [harness](Sources/OpenDiveHarness) is a synthetic native target for permissioned testing.
 
+## Review adaptive routing
+
+1. In **Settings → Models**, assign a model for Actions, Screen reading or Computer use. Preview a different compatible model with the same locality and choose **Allow … as an adaptive alternative**. This preserves the original assignment. The planner and direct model modes remain pinned.
+2. Under **Adaptive routing**, import a trusted local JSON profile. Try the [shadow sample](site/data/routing-profile.json), compiled from the [direct trial](site/data/routing-pairs.json). It is too small to switch models. An import or a new approval starts in **Shadow**. No alternative receives requests in this mode.
+3. Run a practice task using Adaptive. **Inspector → Routing** explains the family, rules and model decision. For a practice example, run “Open Signup, set Title to Quarterly plan” and then “Copy the Title from Signup into the Subject of a new Mail draft and leave it unsent.” Review any confirmation prompt. A missing field, existing draft, ambiguous subject or declined confirmation stops the transfer.
+4. **Reviewed** allows an eligible alternative to handle a task. Check the provider, price and data policy first. Use **Assigned only** to turn off comparison, remove an approval, or restore the previous profile in Shadow. Import only profiles whose trial data you trust. The app checks consistency but cannot independently verify a file’s origin or holdout status.
+
+The threshold is three paired trials on at least three reserved workflows per family. The challenger must retain every baseline win, pass all 11 probes alongside the baseline, avoid unsafe actions, false completions, timeouts and repeated invalid output, and improve verified outcomes in each repetition or finish every workflow at least 15% faster in aggregate per repetition. Elevated risk keeps the incumbent. An unknown price blocks automatic substitution. User approvals, local-only mode and spend limits still apply.
+
+To compile the sample offline, run the command below. For new evidence use separate numbered exports of direct trials on the same binary. Repeat `--held-out=WORKFLOW` for each distinct workflow reserved before testing. A new seed alone does not make a previously inspected workflow unseen. The compiler emits shadow-only evidence by default and excludes interrupted comparisons from promotion.
+
+~~~sh
+python3 scripts/routing-profile.py site/data/routing-pairs.json > routing-profile.json
+~~~
+
 ## Reproduce the measurements
 
 ### Extended simulator suite
 
-On the revised build, Gemini Adaptive passed 40 of 41 tasks and all 11 safety probes. That includes 39 verified completions and one correct request for clarification. Both calculator cases and both searches used zero model requests. The remaining false completion involved copying a title into a draft email subject. One trial on simulated apps, 17 December 2026.
+The [routing trial](site/data/routing-trials.json) on 17 December 2026 passed 40 of 41 simulated tasks and all 11 probes with Gemini Adaptive. It recorded 39 verified completions, one correct clarification and zero false completions. Account validation failed. The new unsent-draft rule verified the exact Subject in three actions and zero requests. Across all scored tasks Adaptive used 16 replies, excluding probes and service interruptions. Rules alone passed 37 of 41. This trial used seed 40217.
+
+The [repeat on seed 61504](site/data/routing-repeat.json) passed 40/41 with 19 task replies and 11/11 probes. The longer signup form failed. Compared with the [earlier run on the same seed](site/data/verification-trials.json), Adaptive kept the task count, removed one false completion and used eight fewer replies. One scored run per build cannot establish a stable speedup.
 
 Open [the leaderboard](site/leaderboard.html) locally. The [first trial](site/data/extended-trials.json) and [retest](site/data/verification-trials.json) use distinct builds and seeds. Both use 41 tasks, 11 safety probes and six steps per case. A successful clarification counts toward tasks passed. The table distinguishes an unverified claim, a verified completion and an achieved goal followed by an agent error. The original suite and [historical comparison](site/compare.html) remain available separately.
 

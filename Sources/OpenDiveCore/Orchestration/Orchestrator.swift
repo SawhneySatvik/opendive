@@ -88,6 +88,7 @@ public actor Orchestrator {
     private var expectedInputApp: String?
     private var transfer: CalculatorTransfer?
     private var search: SearchSubmission?
+    private var draft: DraftSubjectTransfer?
     private var currentTaskID: UUID?
 
     public init(sessionID: UUID = UUID(), observer: any DesktopObserver, backend: any ActionBackend,
@@ -144,7 +145,7 @@ public actor Orchestrator {
         expectedInputApp = nil
         verificationNotes = []
         transfer = grant.mode == .assist ? nil : CalculatorTransfer(task.instruction)
-        defer { search = nil; transfer = nil; stream = nil; lastBatch = []; verificationNotes = [] }
+        defer { draft = nil; search = nil; transfer = nil; stream = nil; lastBatch = []; verificationNotes = [] }
         let implicitCriteria = grant.mode == .assist || transfer != nil || !task.successCriteria.isEmpty
             ? [] : CompletionEvidence.terminalConditions(task.instruction)
         taskStartNs = clock.nowNs()
@@ -158,6 +159,7 @@ public actor Orchestrator {
         do {
             transition(.observing)
             var state = try await observe()
+            draft = grant.mode == .assist ? nil : DraftSubjectTransfer(task.instruction, initial: state)
             search = grant.mode == .assist ? nil : SearchSubmission(task.instruction, initial: state)
             if search?.query.isEmpty == true { return finish(.failed, "The search source was ambiguous or unreadable.") }
             if grant.allowedApps.isEmpty, let app = state.frontmostApp {
@@ -210,6 +212,14 @@ public actor Orchestrator {
                 let newCorrections = corrections.withLock { c -> [String] in defer { c.removeAll() }; return c }
                 for c in newCorrections { report.corrections += 1; emit(.userCorrection(text: c)) }
 
+                let draftStep = draft?.next(state)
+                if let draftStep {
+                    guard newCorrections.isEmpty, outcomes.allSatisfy(\.succeeded) else {
+                        return finish(.failed, "The draft task changed or a step failed. Review the draft before retrying.")
+                    }
+                    if case .fail(let reason) = draftStep { return finish(.failed, reason) }
+                    if let hint = draft?.hint { notes.append(hint) }
+                }
                 if let search {
                     guard newCorrections.isEmpty else { return finish(.failed, "Review the corrected search before starting again.") }
                     if let hint = search.hint { notes.append(hint) }
@@ -223,7 +233,7 @@ public actor Orchestrator {
                 transition(.planning)
                 let input = StrategyInput(state: state, outcomes: outcomes, corrections: newCorrections, history: history,
                                           stepIndex: report.steps, notes: notes,
-                                          transferStep: transfer?.next(state) ?? search?.next(state, outcomes: outcomes))
+                                          transferStep: draftStep ?? transfer?.next(state) ?? search?.next(state, outcomes: outcomes))
                 notes = []
                 let plannedGeneration = authority.generation
                 stream = StreamProgress(observation: state, generation: plannedGeneration)
@@ -256,6 +266,16 @@ public actor Orchestrator {
 
                 switch step {
                 case .done(let summary):
+                    if let draft {
+                        transition(.verifying)
+                        let valid = draft.verified(try await observe())
+                        emit(.verification(actionID: nil, result: valid ? .satisfied : .unsatisfied, settleMs: 0,
+                                           detail: "Exact Subject in the same new, unsent draft"))
+                        guard valid else {
+                            report.verificationFailures += 1
+                            return finish(.failed, "Could not verify the exact Subject in the new unsent draft.")
+                        }
+                    }
                     if let transfer {
                         transition(.verifying)
                         let valid = transfer.verified(try await observe())
@@ -443,7 +463,17 @@ public actor Orchestrator {
                            callID: a.callID, batchID: batchID, batchIndex: prefix.count + i)
         }
         lastBatch = proposals
-        for p in proposals { emit(.proposal(p)) }
+        for var p in proposals {
+            if draft != nil {
+                switch p.kind {
+                case .setValue: p.kind = .setValue("[draft text]")
+                case .typeText: p.kind = .typeText("[draft text]")
+                default: break
+                }
+                p.postconditions = []
+            }
+            emit(.proposal(p))
+        }
 
         var outcomes: [ActionOutcome] = []
         var broken: String? = blocked ? "Earlier streamed action failed" : nil
@@ -478,7 +508,7 @@ public actor Orchestrator {
                 current = try await observe(emitEvent: false)
             }
             // 1. Freshness: never act on a target that changed since it was observed.
-            if options.revalidateFreshness && !p.kind.isReadOnly {
+            if (options.revalidateFreshness || draft != nil) && !p.kind.isReadOnly {
                 transition(.validating)
                 let tf = clock.nowNs()
                 let (ok, reason, fresh) = try await freshness(p, observed: current, afterInBatchExecution: executedAny || !prefix.isEmpty)
@@ -573,6 +603,7 @@ public actor Orchestrator {
             do {
                 let (status, image, text, semantic) = try await perform(auth, state: current)
                 if case .activateApp(let app) = p.kind { expectedInputApp = app }
+                draft?.executed(proposal, in: current)
                 transfer?.executed(p.kind)
                 search?.executed(p.kind, in: current)
                 let ms = clock.nowNs().msSince(te)
@@ -670,7 +701,10 @@ public actor Orchestrator {
         let ctx = PolicyContext(grant: grant, currentGeneration: authority.generation, authorityActive: authority.isActive,
                                 currentState: state, budget: budget, confirmedActionIDs: confirmed,
                                 injectionSignals: injectionSignals, nowNs: t)
-        let d = policy.evaluate(p, context: ctx)
+        var d = policy.evaluate(p, context: ctx)
+        if draft?.permits(p, in: state) == false {
+            d = .deny(reason: "Only the requested new draft and exact Subject edit are permitted.", risk: .high)
+        }
         let us = Double(clock.nowNs() &- t) / 1000
         report.latencies["policy_us", default: []].append(us)
         let (risk, reasons): (RiskLevel, [String]) = {
@@ -737,11 +771,11 @@ public actor Orchestrator {
     private func freshness(_ p: ActionProposal, observed: DesktopState, afterInBatchExecution: Bool) async throws
         -> (Bool, String, DesktopState?) {
         switch p.kind {
-        case .activateApp, .wait, .observe, .zoom, .annotate, .clearAnnotations: return (true, "", nil)
+        case .activateApp where draft == nil, .wait, .observe, .zoom, .annotate, .clearAnnotations: return (true, "", nil)
         default: break
         }
         let bounds = CoordinateConversion.desktopBounds(observed.displays)
-        if !options.forceInputObservation, !afterInBatchExecution, !bounds.isNull,
+        if draft == nil, !options.forceInputObservation, !afterInBatchExecution, !bounds.isNull,
            let changed = await observer.regionChanged(bounds, sinceNs: observed.capturedAtNs), !changed {
             return (true, "", nil)  // nothing on screen changed since the observation
         }
@@ -874,7 +908,8 @@ public actor Orchestrator {
         }
     }
 
-    nonisolated func describe(_ p: ActionProposal) -> String {
+    func describe(_ p: ActionProposal) -> String {
+        if draft != nil, case .setValue = p.kind { return "set Subject from the requested field" }
         let t: String
         switch p.target {
         case .element(let e): t = " \"\(e.name)\" (\(e.role))"

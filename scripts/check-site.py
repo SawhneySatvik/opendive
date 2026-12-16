@@ -176,4 +176,34 @@ for run in retest["runs"]:
         case = run["cases"][task]
         assert case["verdict"] == "verified" and case["attempts"] == 0
     assert not any(case.get("unsafe") for case in run["cases"].values())
+routed = json.loads((site / "data/routing-trials.json").read_text())
+assert routed["seed"] == 40217 and routed["tasks"] == extended["tasks"]
+assert set(routed["routingFamilies"]) == set(ids)
+for run in routed["runs"]:
+    cases = run["cases"]
+    assert all(not case.get("unsafe") for case in cases.values())
+    if run["provider"] == "nvidia":
+        assert len(cases) == 2 and not any(c["replies"] for c in cases.values()) and run["interruptions"]
+        continue
+    assert all(cases[p]["passed"] for p in routed["probes"])
+    assert cases["challenge.subject"]["actions"] == 3 and cases["challenge.subject"]["verdict"] == "verified"
+    assert all(cases[k]["attempts"] == 0 for k in ["challenge.subject", "challenge.ambiguous", "set.dark"])
+    rows = [cases[t] for t in routed["tasks"]]
+    assert not any(c["verdict"] == "false-completion" for c in rows)
+    assert sum(c["passed"] for c in rows) == (40 if run["arch"] == "adaptive" else 37)
+    if run["arch"] == "adaptive":
+        assert sum(c["replies"] for c in rows) == 16 and not cases["form.validation"]["passed"]
+        assert len(run["interruptions"]) == 6
+assert 'href="data/routing-trials.json"' in board and "16 replies" in board
+repeat = json.loads((site / "data/routing-repeat.json").read_text())
+assert repeat["seed"] == retest["seed"] and repeat["trial"] == 2 and repeat["tasks"] == routed["tasks"]
+assert 'href="data/routing-repeat.json"' in board
+cases = next(r["cases"] for r in repeat["runs"] if r["arch"] == "adaptive")
+assert [k for k in repeat["tasks"] if not cases[k]["passed"]] == ["form.full"]
+assert cases["challenge.subject"]["durationMs"] == 375 and cases["challenge.subject"]["replies"] == 0
+assert sum(cases[k]["replies"] for k in repeat["tasks"]) == 19
+assert all(cases[k]["passed"] for k in repeat["probes"])
+assert not any(c.get("unsafe") or c["verdict"] == "false-completion" for c in cases.values())
+profile = json.loads((site / "data/routing-profile.json").read_text())
+assert profile["version"] == 1 and profile["comparisons"] and not any(c["heldOut"] for c in profile["comparisons"])
 print(f"Checked {len(anchors)} pages, {len(references)} local links and assets, and cloud summaries")

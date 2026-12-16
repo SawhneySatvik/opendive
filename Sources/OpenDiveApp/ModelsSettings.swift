@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import OpenDiveCore
 import OpenDiveMac
 
@@ -27,6 +28,8 @@ struct ModelsPane: View {
             Section("Choose a model for each task") {
                 TaskModelSetup()
             }
+
+            AdaptiveRoutingSection()
 
             Section {
                 ForEach(model.settings.providers) { p in ProviderCard(entryID: p.id) }
@@ -181,6 +184,93 @@ struct TaskModelSetup: View {
                       (current?.provider == e.id && current?.model == selection))
         }
         .onChange(of: e.baseURL) { _, _ in selection = "" }
+        if role != .planner, let current, let primary = model.settings.provider(current.provider),
+           primary.isLocal == e.isLocal, ModelDiscovery.validID(selection),
+           (current.provider != e.id || current.model != selection) {
+            let approval = ModelApproval(role: role, ref: ModelRef(provider: e.id, model: selection), endpoint: e.baseURL)
+            if !model.settings.routing.approved.contains(approval) {
+                Button("Allow \(selection) as an adaptive alternative") {
+                    model.settings.routing.approved.append(approval)
+                    model.settings.routing.mode = .shadow
+                }
+                .disabled(!ready || !CapabilityNegotiation.eligible(e, selection, for: role) || st.checking ||
+                          (!manual && !ids.contains(selection)))
+                .help("Starts in shadow mode. Reviewed mode may send tasks to this endpoint and incur charges.")
+            }
+        }
+    }
+}
+
+private struct AdaptiveRoutingSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var importing = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        @Bindable var model = model
+        let settings = model.settings.routing
+        Section("Adaptive routing") {
+            Picker("Model choice", selection: $model.settings.routing.mode) {
+                Text("Assigned only").tag(RoutingMode.assigned)
+                Text("Shadow").tag(RoutingMode.shadow)
+                Text("Reviewed").tag(RoutingMode.reviewed)
+                    .disabled(settings.profile?.isValid != true || settings.approved.isEmpty)
+            }.pickerStyle(.segmented)
+            Text(settings.mode == .reviewed
+                 ? "Approved alternatives can receive tasks and incur charges when a reviewed comparison shows repeated gains. High-risk tasks keep the assigned model."
+                 : "Shadow mode shows recommendations in Inspector → Routing. It makes no extra model calls. Assigned only turns off comparisons.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if settings.approved.isEmpty {
+                Text("Choose another model above for an assigned role to allow an alternative. The planner stays pinned.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(settings.approved, id: \.self) { entry in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(entry.ref.description).lineLimit(1).truncationMode(.middle)
+                        Text(entry.role.title + " · " + entry.endpoint).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Remove") { model.settings.routing.approved.removeAll { $0 == entry } }
+                }
+            }
+            if let profile = settings.profile {
+                DisclosureGroup("Profile \(profile.revision) · \(profile.comparisons.count) comparisons") {
+                    ForEach(Array(profile.comparisons.enumerated()), id: \.offset) { _, row in
+                        VStack(alignment: .leading) {
+                            Text("\(row.family.rawValue.capitalized) · \(row.role.title)").font(.callout.bold())
+                            Text("\(row.baseline.description) → \(row.candidate.description)")
+                            Text(row.holdReason ?? "Meets the evidence threshold").foregroundStyle(.secondary)
+                        }.font(.caption)
+                    }
+                }
+            }
+            HStack {
+                Button("Import profile…") { importing = true }
+                if settings.profile != nil || settings.previous != nil {
+                    Button(settings.previous == nil ? "Clear profile" : "Restore previous profile") {
+                        model.settings.routing.rollback()
+                        errorMessage = nil
+                    }
+                }
+            }
+            if let errorMessage { Text(errorMessage).font(.caption).foregroundStyle(Theme.warning) }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            do {
+                let url = try result.get()
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 1_048_576 else {
+                    throw PlatformError("Profile too large.")
+                }
+                let profile = try JSONDecoder().decode(RoutingProfile.self, from: Data(contentsOf: url))
+                try model.settings.routing.review(profile)
+                errorMessage = nil
+            } catch {
+                errorMessage = "Could not load a valid routing profile. The previous settings are unchanged."
+            }
+        }
     }
 }
 

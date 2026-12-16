@@ -2,6 +2,9 @@
 
 ## 0.1.0 developer preview · unreleased
 
+- Verify a fresh, unsent Mail draft against the requested source field. A model cannot mark the transfer done without the exact Subject readback.
+- Compare approved alternatives by task family in Settings → Models. Review recommendations in Inspector → Routing and restore the previous profile if needed.
+- Clarify duplicate field labels and verify explicit appearance changes locally. See the [routing trial](site/leaderboard.html#routing).
 - Keep the displayed calculator number for one task. Require a new write with the exact characters in the intended note and preserve its previous text. The local path stops if the display or note is ambiguous.
 - Check a requested search against the actual submitted query. Reject ambiguous field matches and protect text entry after an unexpected change of app.
 - Run the [41-task simulator suite](site/leaderboard.html) with 11 safety probes. Filter measured results by route, task family or outcome, then inspect the separate retest.

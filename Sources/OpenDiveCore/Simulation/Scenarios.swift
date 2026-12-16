@@ -99,7 +99,7 @@ func mailApp() -> SimApp {
             ]),
         ]),
         SimWindow("compose", title: "New Message", visible: false, nodes: [
-            field("m.to", "To"), field("m.subject", "Subject"), N("m.body", "AXTextArea", "Message Body", ""),
+            field("m.to", "To", ""), field("m.subject", "Subject", ""), N("m.body", "AXTextArea", "Message Body", ""),
             button("m.send", "Send", [.log("mail:sent"), .closeWindow(app: "Mail", window: "compose")]),
         ]),
     ])

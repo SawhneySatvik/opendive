@@ -116,7 +116,13 @@ public final class PlannerExecutorStrategy: AgentStrategy, @unchecked Sendable {
 public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
     public let name = "adaptive"
     let router: AdaptiveRouter
-    let strategies: [ExecutionRoute: any AgentStrategy]
+    private let strategies: [ExecutionRoute: any AgentStrategy]
+    private let assigned: [TaskModelOption]
+    private let alternatives: [TaskModelOption]
+    private let routing: TaskRoutingSettings
+    // Protected by lock, reset at task boundaries. Never split a conversation between models.
+    private var choices: [ExecutionRoute: TaskModelChoice] = [:]
+    private var taskFamily: TaskFamily?
     let localOnly: Bool
     let budgetUSD: Double
     private var ctx: StrategyContext?
@@ -145,6 +151,20 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
     public init(router: AdaptiveRouter, strategies: [ExecutionRoute: any AgentStrategy], localOnly: Bool, budgetUSD: Double) {
         self.router = router
         self.strategies = strategies
+        assigned = []
+        alternatives = []
+        routing = TaskRoutingSettings()
+        self.localOnly = localOnly
+        self.budgetUSD = budgetUSD
+    }
+
+    init(router: AdaptiveRouter, assigned: [TaskModelOption], alternatives: [TaskModelOption],
+         routing: TaskRoutingSettings, localOnly: Bool, budgetUSD: Double) {
+        self.router = router
+        self.assigned = assigned
+        self.alternatives = alternatives
+        self.routing = routing
+        strategies = Dictionary(uniqueKeysWithValues: assigned.map { ($0.profile.route, $0.strategy) })
         self.localOnly = localOnly
         self.budgetUSD = budgetUSD
     }
@@ -160,6 +180,7 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
             await ctx.modelCall(call)
         }
         lock.withLock {
+            choices = [:]; taskFamily = nil
             self.ctx = tracked; apps = a; parsed = p; intentIndex = 0; escalated = false
             lastRoute = nil; lastApp = nil; lastPrice = nil; spentUSD = 0; begun = []; pendingButton = nil
         }
@@ -231,8 +252,42 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
 
     public func next(_ input: StrategyInput) async throws -> StrategyStep {
         guard let ctx = lock.withLock({ ctx }) else { throw ProviderError.invalidResponse("not started") }
-        if let step = input.transferStep { return step }
-        if strategies.isEmpty { return try await rulesOnly.next(input) }
+        let start = clock.nowNs()
+        let instruction = ctx.task.instruction
+        let state = input.state
+        let risk: RiskLevel = RiskClassifier.sensitiveApps.contains(state.frontmostApp?.bundleID ?? "") ? .blocked
+            : RiskClassifier.consequentialMatch(instruction) == nil ? .low : .high
+        let family = lock.withLock { () -> TaskFamily in
+            if let taskFamily { return taskFamily }
+            let family = TaskFamily.classify(instruction, in: state)
+            taskFamily = family
+            for model in assigned {
+                let choice = TaskModelRouter.select(model, alternatives: alternatives, settings: routing,
+                                                     family: family, risk: risk, budget: budgetUSD, localOnly: localOnly)
+                choices[model.profile.route] = choice
+                router.updateProfile(choice.selected.profile)
+            }
+            return family
+        }
+        func reportRule(_ reason: String) async {
+            let features = RoutingFeatures(appBundle: state.frontmostApp?.bundleID, intentConfidence: 1,
+                semanticCoverage: state.semanticCoverage, elementCount: state.elements.count, risk: risk,
+                localOnly: localOnly, remainingBudgetUSD: max(0, budgetUSD - lock.withLock { spentUSD }))
+            await ctx.events(.routing(RoutingDecision(chosen: .deterministic, candidates: [], features: features,
+                explanation: "\(family.rawValue) · rules · \(reason)", manualOverride: false, decisionLatencyUs: Double(clock.nowNs() &- start) / 1000, family: family)))
+        }
+        if let step = input.transferStep {
+            await reportRule("scoped transfer with exact readback")
+            return step
+        }
+        if strategies.isEmpty {
+            await reportRule("no eligible models")
+            return try await rulesOnly.next(input)
+        }
+        if risk == .blocked { return .fail(reason: "The frontmost app is protected.") }
+        func strategy(_ route: ExecutionRoute) -> (any AgentStrategy)? {
+            lock.withLock { choices[route]?.selected.strategy ?? strategies[route] }
+        }
         // Learn from the previous step.
         let (previousRoute, origin, latency, price, remaining) = lock.withLock {
             (lastRoute, lastApp, lastLatencyMs, lastPrice, max(0, budgetUSD - spentUSD))
@@ -248,7 +303,7 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
 
         // Sticky escalation: once a model route owns the task, keep it while it is succeeding, so
         // a model's conversation state is not split across routes.
-        if let r = previousRoute, r != .deterministic, let s = strategies[r] {
+        if let r = previousRoute, r != .deterministic, let s = strategy(r) {
             let ok = input.outcomes.allSatisfy(\.succeeded)
             if ok {
                 let app = input.state.frontmostApp?.bundleID
@@ -264,11 +319,19 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
         // Deterministic candidate for the next parsed step.
         var grounding: GroundingResult?
         let (p, idx, esc) = lock.withLock { (parsed, intentIndex, escalated) }
+        if !esc, let p, p.steps.indices.contains(idx), case .setField(let name, _) = p.steps[idx],
+           state.elements.filter({ $0.isEditableText && $0.displayName.caseInsensitiveCompare(name) == .orderedSame }).count > 1 {
+            await reportRule("duplicate field labels")
+            return .ask(question: "More than one field matches. Which one should I edit?")
+        }
         if let p, p.confidence == 1, !esc {
             if idx >= p.steps.count { return .done(summary: "completed \(p.steps.count) step(s) by rules") }
             if case .stop = p.steps[idx] { return .done(summary: "stopped by instruction") }
             grounding = DeterministicGrounder.ground(p.steps[idx], state: input.state, knownApps: lock.withLock { apps })
-            if let result = waitForButton(p.steps[idx], input: input, grounding: grounding) { return result }
+            if let result = waitForButton(p.steps[idx], input: input, grounding: grounding) {
+                await reportRule("recheck the same named control")
+                return result
+            }
             if let g = grounding, g.actions.isEmpty {  // already satisfied
                 lock.withLock { intentIndex += 1; lastRoute = nil }
                 return .act([], note: "step already satisfied")
@@ -276,9 +339,19 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
         }
         let features = RoutingFeatures(appBundle: input.state.frontmostApp?.bundleID, intentConfidence: grounding?.confidence ?? 0,
                                        semanticCoverage: input.state.semanticCoverage, elementCount: input.state.elements.count,
-                                       estimatedSteps: max(1, p?.clauses.count ?? 1), risk: .low, localOnly: localOnly,
+                                       estimatedSteps: max(1, p?.clauses.count ?? 1), risk: risk, localOnly: localOnly,
                                        remainingBudgetUSD: remaining, hardwareLoad: 0)
-        let decision = router.decide(features)
+        var decision = router.decide(features)
+        decision.family = family
+        let detail: String
+        if decision.chosen == .deterministic { detail = "parsed command and matched target" }
+        else if let route = decision.chosen, let choice = lock.withLock({ choices[route] }) {
+            decision.model = choice.selected.ref
+            detail = choice.explanation
+        }
+        else { detail = "route availability" }
+        decision.explanation = "\(family.rawValue) · \(detail) · \(decision.explanation)"
+        decision.decisionLatencyUs = Double(clock.nowNs() &- start) / 1000
         await ctx.events(.routing(decision))
         guard let route = decision.chosen else {
             if strategies.isEmpty, let p, p.confidence < 1 {
@@ -292,7 +365,7 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
         if route == .deterministic, let g = grounding {
             return .act(g.actions, note: "route=deterministic: \(g.note)")
         }
-        guard let s = strategies[route] else { return .fail(reason: "route \(route.rawValue) has no strategy configured") }
+        guard let s = strategy(route) else { return .fail(reason: "route \(route.rawValue) has no strategy configured") }
         lock.withLock { escalated = true }
         if !lock.withLock({ begun.contains(route) }) {
             try await s.begin(ctx)

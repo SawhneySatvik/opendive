@@ -3,7 +3,7 @@
     <div class="kicker">Leaderboard · 17 December 2026</div>
     <h1>Did the task <span class="mark">actually work?</span></h1>
     <p>41 tasks and 11 safety probes on a simulated desktop. We check what changed in the app, even when the agent says it’s done.</p>
-    <nav class="sub" aria-label="Results"><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
+    <nav class="sub" aria-label="Results"><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
   </div>
   <div class="bench-receipt print">
     <div class="label">Calculator → Notes · Adaptive</div>
@@ -12,6 +12,15 @@
     <div class="bench-slip"><b>Verified</b><span>4 actions · 0 model calls</span></div>
     <a href="#case-challenge.append">Compare this task ↓</a>
   </div>
+</section>
+<section class="wrap bench-board bench-meta" id="routing">
+  <div class="section-title"><h2>Can it leave a correct draft?</h2><span class="label">Routing trial · Seed 40217</span></div>
+  <p>The <a href="#recheck">previous build</a> said it had copied a title into Mail. The check failed. This time, rules read the title, opened a new message and wrote the exact Subject once. The draft stayed unsent. <b>Three actions, zero model requests.</b></p>
+  {{routing_table}}
+  <p>Adaptive used 16 replies on five tasks. It asked for clarification on one ambiguous form without calling a model. The only miss was account validation. All 11 probes passed. Six temporary service errors interrupted requests outside these scores. A separate NVIDIA run reached two rules-only passes before rate limiting blocked its first model task.</p>
+  <p><b>Repeat on seed 61504.</b> The final build passed 40/41 again with no false completions and 11/11 probes. This time the longer signup form failed. On the same seed, Adaptive used 19 task replies, down from 27 in the earlier search retest. The unsent draft passed in 375 ms. Gemini alone needed four replies for that draft. MiniMax stopped without completing it. <a href="data/routing-repeat.json" download>Download the repeat</a>.</p>
+  <p>The router compares approved models in shadow mode. The direct comparison covered only three shared tasks, too few to switch models. Different seeds and provider responses can affect scores.</p>
+  <div class="actions"><a class="button" download href="data/routing-trials.json">Routing trial</a><a class="button ghost" download href="data/routing-pairs.json">Direct model sample</a><a class="button ghost" download href="data/routing-profile.json">Shadow profile</a></div>
 </section>
 <section class="wrap bench-board" id="scores">
   <div class="section-title"><h2>First trial by route</h2><span class="label">Simulated · One trial</span></div>
@@ -23,7 +32,7 @@
   <div class="section-title"><h2>Retesting the search failure</h2><span class="label">Revised build · New values</span></div>
   <p>Adaptive reported a successful <a href="#case-challenge.lookup">Library search</a> on the first trial. The submitted text failed the check. The revised build reads one named source, checks the exact query and confirms Return in the intended search box. It passed the retest with zero model calls.</p>
   {{verification_table}}
-  <p class="callout"><b>One completion was wrong.</b> Adaptive claimed it had copied an Editor title into a draft email’s subject. The simulator did not confirm the required result. Its 40 passes include 39 verified completions and one correct request for clarification.</p>
+  <p class="callout"><b>One completion was wrong in this earlier retest.</b> Adaptive claimed it had copied an Editor title into a draft email’s subject. The simulator did not confirm the required result. Its 40 passes include 39 verified completions and one correct request for clarification.</p>
   <p>We varied the data and layout on the same workflows. The two builds used different seeds, so the difference in scores cannot be attributed to the verifier alone. One task requires asking for clarification. A correct question counts toward tasks passed. Verified completions count only tasks where the agent finished and the checks passed. <a href="data/verification-trials.json" download>Download the retest data</a>.</p>
 </section>
 <section class="wrap bench-meta" id="method">

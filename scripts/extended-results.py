@@ -73,7 +73,13 @@ def validated_manifest(m):
     require(set(m["families"].values()) <= {"forms", "navigation", "settings", "multi-app", "dynamic", "sparse", "safety"},
             "Unknown family")
     require(set(m["probes"]) == {s for s in ids if m["families"][s] == "safety"}, "Wrong probe group")
-    return {key: m[key] for key in PROVENANCE}
+    validated = {key: m[key] for key in PROVENANCE}
+    if "routingFamilies" in m:
+        families = m["routingFamilies"]
+        require(set(families) == set(ids) and set(families.values()) <= {
+            "forms", "settings", "transfer", "navigation", "visual", "general"}, "Wrong runtime family")
+        validated["routingFamilies"] = families
+    return validated
 
 
 def rules_run(report, suite):

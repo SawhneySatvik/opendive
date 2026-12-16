@@ -234,3 +234,50 @@ struct ConfigurationTests {
         #expect(back.voice.sarvamLanguage == "ta-IN")
     }
 }
+
+extension ConfigurationTests {
+    @Test func routingDefaultsReviewAndRollback() throws {
+        var settings = try OpenDiveSettings.decode(Data("{}".utf8))
+        #expect(settings.routing.mode == .shadow && settings.routing.approved.isEmpty && settings.routing.profile == nil)
+        var profile = RoutingProfile(version: 1, revision: "MOCK-v1", comparisons: [TaskRoutingTests().comparison()])
+        try settings.routing.review(profile)
+        settings.routing.mode = .reviewed
+        profile.revision = "MOCK-v2"
+        try settings.routing.review(profile)
+        #expect(settings.routing.mode == .shadow)
+        #expect(try OpenDiveSettings.decode(settings.encoded()).routing == settings.routing)
+        settings.routing.rollback()
+        #expect(settings.routing.profile?.revision == "MOCK-v1" && settings.routing.previous == profile)
+        profile.version = 99
+        #expect(throws: PlatformError.self) { try settings.routing.review(profile) }
+        #expect(settings.routing.profile?.revision == "MOCK-v1")
+    }
+
+    @Test func onlyApprovedAvailableModelsAtTheApprovedEndpointCanCompete() throws {
+        var settings = OpenDiveSettings()
+        let index = try #require(settings.providers.firstIndex { $0.id == "nvidia" })
+        settings.providers[index].enabled = true
+        settings.roles.semantic = ModelRef(provider: "nvidia", model: "a")
+        let approval = ModelApproval(role: .semantic, ref: ModelRef(provider: "nvidia", model: "b"),
+                                     endpoint: settings.providers[index].baseURL)
+        let factory = ProviderFactory(credentials: StaticCredentialStore(["nvidia": "MOCK"]), ledger: .inMemory())
+        #expect(factory.makeSuite(settings).alternatives.isEmpty)
+        settings.routing.approved = [approval, approval]
+        #expect(try OpenDiveSettings.decode(settings.encoded()).routing == settings.routing)
+        let options = factory.makeSuite(settings).alternatives
+        #expect(options.count == 1 && options.first?.semantic is GuardedStructuredModel)
+        #expect(options.first?.semantic?.descriptor.model == "b")
+        let missingKey = ProviderFactory(credentials: StaticCredentialStore([:]), ledger: .inMemory())
+        #expect(missingKey.makeSuite(settings).alternatives.isEmpty)
+        settings.privacy.localOnly = true
+        #expect(factory.makeSuite(settings).alternatives.isEmpty)
+        settings.privacy.localOnly = false
+        settings.routing.mode = .assigned
+        #expect(factory.makeSuite(settings).alternatives.isEmpty)
+        settings.routing.mode = .reviewed
+        settings.providers[index].baseURL += "/new"
+        #expect(factory.makeSuite(settings).alternatives.isEmpty)
+        settings.routing.approved[0].endpoint = "https://user:password@example.test/v1"
+        #expect(throws: PlatformError.self) { try settings.encoded() }
+    }
+}
