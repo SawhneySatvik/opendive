@@ -2,6 +2,8 @@
 
 ## 0.1.0 developer preview · unreleased
 
+- Measure performance on [120 unfamiliar workflows and 20 safety probes](site/leaderboard.html#workflows). Reserve five app families for an aggregate evaluation of a frozen local build.
+- Prepare 24 [disposable Mac checks](scripts/mac-validation.swift) and score supervised observations offline. Interactive results are pending.
 - Review and verify multiple Appearance settings together. Handle an explicitly requested Software Update deferral on the original form. [All 41 simulated tasks passed with rules](site/leaderboard.html#edits).
 - Retry difficult unlabelled controls with bounded accurate Vision crops. Recheck recognized text before input and stop when a Mac popup rejects direct assignment.
 - Verify signup fields after confirmation, submit once and check for a new receipt. [Six simulated signup workflows](site/leaderboard.html#forms) now run locally in Adaptive.

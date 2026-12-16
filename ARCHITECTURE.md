@@ -33,6 +33,10 @@ The Mac observer sends the in-memory capture directly to Vision on sparse screen
 
 The [extended simulator](Sources/OpenDiveCore/Simulation/ExtendedScenarios.swift) has independent state and event checks. The runner reports both the agent’s outcome and the evaluator’s verdict. It never injects simulator node keys or expected answers into runtime decisions. The original 29-task suite remains available.
 
+[WorkflowSuite](Sources/OpenDiveCore/Evaluation/WorkflowSuite.swift) separates 80 development tasks, 20 safety probes and 40 held-out tasks by app family. Normal reports record the workflow split and seed. A separate [CLI evaluator](Sources/opendive/WorkflowLock.swift) locks a local rules executable by SHA-256, consumes a receipt before running and exports only held-out totals. The normal catalog, hosted trial runner, paired comparison and routing profile cannot select those cases. This is an evaluation convention in an open repository. A developer with source access can always see or replay the fixtures.
+
+[Mac validation](scripts/mac-validation.swift) is a separate offline utility. It prepares disposable inputs, checks application registration through Launch Services and scores human observations. It has no observation, input or model backend.
+
 ## Where to change behavior
 
 - [OpenDiveCore](Sources/OpenDiveCore) contains value types, policy, orchestration, rules, model adapters, simulation and evaluation. Keep operating system APIs behind protocols.

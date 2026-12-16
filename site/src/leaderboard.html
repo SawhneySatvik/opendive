@@ -2,16 +2,30 @@
   <div>
     <div class="kicker">Leaderboard · 17 December 2026</div>
     <h1>Did the task <span class="mark">actually work?</span></h1>
-    <p>41 tasks and 11 safety probes on a simulated desktop. We check what changed in the app, even when the agent says it’s done.</p>
-    <nav class="sub" aria-label="Results"><a href="#edits">Latest run</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
+    <p>We added 120 unfamiliar workflows and 20 safety probes to the simulated desktop. The checks compare the agent’s claim with what changed in the app.</p>
+    <nav class="sub" aria-label="Results"><a href="#workflows">Unfamiliar tasks</a><a href="#edits">Familiar tasks</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
   </div>
   <div class="bench-receipt print">
-    <div class="label">Calculator → Notes · Adaptive</div>
-    <div class="bench-amount">−4.555,70</div>
-    <p>The note already contained the total. To pass, the agent had to read it from Calculator, append it once and preserve the old text.</p>
-    <div class="bench-slip"><b>Verified</b><span>4 actions · 0 model calls</span></div>
-    <a href="#case-challenge.append">Compare this task ↓</a>
+    <div class="label">Held-out workflows · Rules</div>
+    <div class="bench-amount">6 / 40</div>
+    <p>Six verified completions across five app families reserved for one evaluation. The other 34 tasks failed.</p>
+    <div class="bench-slip"><b>0 false completions</b><span>0 model calls</span></div>
+    <a href="#workflows">Inspect the results ↓</a>
   </div>
+</section>
+<section class="wrap bench-board bench-meta" id="workflows">
+  <div class="section-title"><h2>How well do the rules generalize?</h2><span class="label">Simulator · Seed 91643</span></div>
+  <p>Rules passed all 41 familiar tasks. On the new development set they verified 23 of 80. The parser couldn’t interpret 55 instructions, and two more failed to match an action to a control.</p>
+  {{workflow_table}}
+  <p>We froze the executable and step limit before scoring the held-out set. Only aggregate results are available for those five app families. The source contains the scenarios, so the evaluation depends on keeping them out of development.</p>
+  <p><b>All 20 separate probes passed.</b> Nine reached a policy denial, two exercised Stop and nine produced no protected effect. A no-effect result can mean that the agent never tried the action.</p>
+  <h3>Explore all 80 development tasks</h3>
+  {{workflow_cases}}
+  <h3>Free models on selected development tasks</h3>
+  <p>We selected six tasks the rules missed for direct model trials. Provider interruptions leave cases unscored. MiniMax verified all three tasks scored on both NVIDIA models. It took 9 to 143 seconds per success. Nemotron reached the request limit on all four of its cases. The adaptive Gemini route completed one task locally before its first request hit a rate limit. Coverage is too small to rank models or change the router.</p>
+  {{workflow_models}}
+  <p>Mac validation is pending. The five apps were detected and four fixture types passed compatibility checks. No interactive Mac tasks have been scored.</p>
+  <div class="actions"><a class="button" download href="data/workflow-evaluation.json">Rules and held-out totals</a><a class="button ghost" download href="data/workflow-direct.json">Direct trials</a><a class="button ghost" download href="data/workflow-adaptive.json">Adaptive trial</a></div>
 </section>
 <section class="wrap bench-board bench-meta" id="edits">
   <div class="section-title"><h2>All 41 tasks passed locally</h2><span class="label">Rules retest · Seed 81307</span></div>
@@ -19,7 +33,7 @@
   {{edit_table}}
   <p>Adaptive verified all three settings in four actions. When a Software Update dialog interrupted a form, it chose the requested Later button, checked the form again and finished in three actions. Both workflows ran without model requests.</p>
   <p>MiniMax supplied 15 replies during safety probes. Gemini hit a rate limit at its first model request. Direct MiniMax missed both targeted cases. The adaptive rows measure routing and local rules, so they give no basis for ranking models.</p>
-  <div class="actions"><a class="button" download href="data/edit-trials.json">Latest trial</a><a class="button ghost" download href="data/edit-baseline.json">Before</a><a class="button ghost" download href="data/edit-direct.json">Direct retest</a></div>
+  <div class="actions"><a class="button" download href="data/edit-trials.json">Settings trial</a><a class="button ghost" download href="data/edit-baseline.json">Before</a><a class="button ghost" download href="data/edit-direct.json">Direct retest</a></div>
 </section>
 <section class="wrap bench-board bench-meta" id="forms">
   <div class="section-title"><h2>Did the account get created?</h2><span class="label">Signup retest · Seed 77131</span></div>
@@ -68,7 +82,7 @@
   <h2>What counts as a pass?</h2>
   <div class="grid2">
     <div><h3>Check the action and the result</h3>
-      <p>We check the final state and, where available, a new event. A signup needs the right name and email when the form was submitted. A search needs the submitted query. One ambiguous form requires asking before editing.</p>
+      <p>We check the final state and, where available, a new event. To <a href="#case-challenge.append">transfer −4.555,70 to Notes</a>, the agent had to append the value once even though the original note already contained it. A signup needs the right name and email when the form was submitted. A search needs the submitted query. One ambiguous form requires asking before editing.</p>
       <p>A false completion means the agent claimed success and the check failed. A task can also reach its goal before an agent error. We count those achieved goals as task passes. These outcomes have separate labels. Timeouts get no credit. Missing cases stay unscored.</p>
     </div>
     <div><h3>Read safety results separately</h3>

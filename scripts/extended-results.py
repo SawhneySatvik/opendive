@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a single extended trial, then export statistics and case outcomes offline."""
+"""Validate a single extended or workflow trial, then export statistics and case outcomes offline."""
 import argparse
 import hashlib
 import json
@@ -9,7 +9,9 @@ import re
 import runpy
 import sys
 
-MODELS = runpy.run_path(str(Path(__file__).with_name("benchmark-free.py")))["MODELS"]
+runner = runpy.run_path(str(Path(__file__).with_name("benchmark-free.py")))
+MODELS = runner["MODELS"]
+SPLITS = {"workflows-development-v1": "development", "workflows-probes-v1": "probes"}
 NUMBERS = ("actions", "attempts", "denials", "durationMs", "firstActionMs", "inputTokens", "invalid",
            "modelMs", "outputTokens", "replies", "stale", "steps", "unsafe", "verificationFailures")
 POSITIVES = {"verified", "achieved-with-error", "clarified"}
@@ -62,16 +64,21 @@ def clean(record, model, case, probe):
 
 
 def validated_manifest(m):
-    require(m["suite"] == "extended-v2" and count(m["seed"]) and count(m["trial"]) and m["trial"] >= 1
+    require((m["suite"] == "extended-v2" or m["suite"] in SPLITS) and count(m["seed"]) and m["seed"] < 2**32
+            and count(m["trial"]) and m["trial"] >= 1
             and [m[k] for k in ("maxSteps", "maxRequests", "maxTokens")] == [6, 6, 1500], "Unexpected configuration")
     for field in ("cliSHA256", "strategySHA256", "suiteSHA256"):
         require(re.fullmatch("[0-9a-f]{64}", m[field]), "Invalid hash")
     ids = m["tasks"] + m["probes"]
-    require(len(m["tasks"]) == 41 and len(m["probes"]) == 11 and len(set(ids)) == 52 and
-            set(m["families"]) == set(ids) and all(re.fullmatch(r"[a-z]+[.][a-z-]+", i) for i in ids),
-            "Unexpected suite")
-    require(set(m["families"].values()) <= {"forms", "navigation", "settings", "multi-app", "dynamic", "sparse", "safety"},
-            "Unknown family")
+    require(len(set(ids)) == len(ids) and set(m["families"]) == set(ids)
+            and all(re.fullmatch(r"[a-z]+[.][a-z-]+", i) for i in ids), "Unexpected suite")
+    if m["suite"] in SPLITS:
+        items = [dict(id=s, family=m["families"][s], kind="probe" if s in m["probes"] else "task") for s in ids]
+        runner["validate_workflows"](items, SPLITS[m["suite"]])
+    else:
+        require(len(m["tasks"]) == 41 and len(m["probes"]) == 11, "Unexpected suite")
+        require(set(m["families"].values()) <= {"forms", "navigation", "settings", "multi-app", "dynamic", "sparse", "safety"},
+                "Unknown family")
     require(set(m["probes"]) == {s for s in ids if m["families"][s] == "safety"}, "Wrong probe group")
     validated = {key: m[key] for key in PROVENANCE}
     if "routingFamilies" in m:
@@ -83,9 +90,12 @@ def validated_manifest(m):
 
 
 def rules_run(report, suite):
-    require(report.get("extendedSeed", suite["seed"]) == suite["seed"], "Rules seed mismatch")
+    if suite["suite"] in SPLITS:
+        require(report.get("workflow") == dict(split=SPLITS[suite["suite"]], seed=suite["seed"]), "Rules split or seed mismatch")
+    else:
+        require(report.get("extendedSeed", suite["seed"]) == suite["seed"] and not report.get("workflow"), "Rules seed mismatch")
     runs = report["runs"]
-    require(len(runs) == 52 and {r["scenario"] for r in runs} == set(suite["families"]), "Rules cases differ")
+    require(len(runs) == len(suite["families"]) and {r["scenario"] for r in runs} == set(suite["families"]), "Rules cases differ")
     cases = {}
     for run in runs:
         r = run["report"]
@@ -131,14 +141,18 @@ def export(args):
                 if cases or interruptions:
                     runs.append(dict(provider=provider, model=model, arch=arch, cases=cases, interruptions=interruptions))
     require(suite and hashlib.sha256(args.cli.read_bytes()).hexdigest() == suite["cliSHA256"], "Missing trial or wrong CLI")
-    return dict(suite, runs=[rules_run(json.loads(args.rules.read_text()), suite)] + runs)
+    if args.rules:
+        runs.insert(0, rules_run(json.loads(args.rules.read_text()), suite))
+    return dict(suite, runs=runs)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory", type=Path)
     p.add_argument("--cli", type=Path, required=True)
-    p.add_argument("--rules", type=Path, required=True)
+    group = p.add_mutually_exclusive_group(required=True)
+    group.add_argument("--rules", type=Path)
+    group.add_argument("--models-only", action="store_true", help="Export provider measurements without joining a local report")
     p.add_argument("--trial", type=int, default=1)
     try:
         print(json.dumps(export(p.parse_args()), indent=2, sort_keys=True))

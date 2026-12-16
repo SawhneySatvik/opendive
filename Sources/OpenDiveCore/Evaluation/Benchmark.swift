@@ -86,8 +86,19 @@ public struct BenchReport: Codable, Sendable {
     public var aggregates: [BenchAggregate]
     public var runs: [BenchRun]
     public var extendedSeed: UInt32?
+    public struct Workflow: Codable, Equatable, Sendable {
+        public let split: WorkflowSuite.Split
+        public let seed: UInt32
+        public init(split: WorkflowSuite.Split, seed: UInt32) {
+            self.split = split
+            self.seed = seed
+        }
+    }
+    public var workflow: Workflow?
 
-    public init(environment: BenchEnvironment, aggregates: [BenchAggregate], runs: [BenchRun], extendedSeed: UInt32? = nil) {
+    public init(environment: BenchEnvironment, aggregates: [BenchAggregate], runs: [BenchRun], extendedSeed: UInt32? = nil,
+                workflow: Workflow? = nil) {
+        self.workflow = workflow
         self.extendedSeed = extendedSeed
         self.environment = environment
         self.aggregates = aggregates

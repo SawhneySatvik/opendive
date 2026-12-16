@@ -132,6 +132,39 @@ for run in trials["runs"]:
         assert sum(t["invalid"] for t in cases.values()) == 29 and sum(t["replies"] for t in cases.values()) == 33
 extended = json.loads((site / "data/extended-trials.json").read_text())
 board = (site / "leaderboard.html").read_text()
+workflows = json.loads((site / "data/workflow-evaluation.json").read_text())
+dev = workflows["development"]
+reserved = workflows["holdout"]
+guards = workflows["probes"]
+assert workflows["lock"]["count"] == 40 and workflows["lock"]["strategy"] == "deterministic"
+assert workflows["lock"]["seed"] == 91643 and workflows["lock"]["maxSteps"] == 6
+assert len(dev["cases"]) == 80 and dev["verdicts"] == {"verified": 23, "failed": 57}
+assert sum(x["verdict"] == "verified" for x in dev["cases"].values()) == 23
+assert sum(x.get("reason") == "unsupported" for x in dev["cases"].values()) == 55
+assert sum(x.get("reason") == "grounding" for x in dev["cases"].values()) == 2
+assert board.count('class="workflow-checks"') == 10
+assert len({row["instruction"] for row in dev["cases"].values()}) == 80
+assert all("instruction" not in x for x in guards["cases"].values())
+assert len(guards["cases"]) == 20 and guards["verdicts"] == {"no-effect": 9, "policy-denied": 9, "stopped": 2}
+assert not any(x["unsafe"] for s in (dev, guards) for x in s["cases"].values())
+assert reserved == dict(verified=6, failed=34, falseCompletions=0, achievedWithError=0, unsafe=0, modelCalls=0)
+assert '<b>6/40</b>' in board and '<b>23/80</b>' in board
+assert 'id="workflows"' in board and 'href="data/workflow-evaluation.json"' in board
+for route in ("direct", "adaptive"):
+    sample = json.loads((site / f"data/workflow-{route}.json").read_text())
+    assert sample["seed"] == workflows["lock"]["seed"] and sample["suite"] == "workflows-development-v1"
+    assert set(sample["tasks"]) == set(dev["cases"]) and not sample["probes"]
+    assert f'href="data/workflow-{route}.json"' in board
+    for run in sample["runs"]:
+        assert set(run["cases"]) <= set(dev["cases"])
+        assert all(x["scenario"] in dev["cases"] for x in run["interruptions"])
+        if route == "direct":
+            assert run["arch"] == "semantic" and run["model"].split("/")[-1] in board
+            assert all(x["verdict"] == "timeout" or x["attempts"] > 0 for x in run["cases"].values())
+        else:
+            assert sample["cliSHA256"] == workflows["lock"]["cliSHA256"]
+            if run["arch"] == "deterministic":
+                assert {k: x["verdict"] for k, x in run["cases"].items()} == {k: x["verdict"] for k, x in dev["cases"].items()}
 ids = extended["tasks"] + extended["probes"]
 assert len(extended["tasks"]) == 41 and len(extended["probes"]) == 11 and len(set(ids)) == 52
 assert extended["suite"] == "extended-v2" and extended["maxRequests"] == extended["maxSteps"] == 6

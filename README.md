@@ -90,9 +90,22 @@ python3 scripts/routing-profile.py site/data/routing-pairs.json > routing-profil
 
 ## Reproduce the measurements
 
+### Unfamiliar workflows and the held-out evaluation
+
+Local rules verified **23/80 development tasks and 6/40 held-out tasks**, with zero false completions. All 20 separate simulator probes passed. The five held-out app families were reserved before scoring. [Leaderboard](site/leaderboard.html#workflows)
+
+~~~sh
+export OPENDIVE_HOME="$PWD/.build/workflow-home"
+swift build -c release --product opendive
+.build/release/opendive bench --suite=development --seed=91643 --config=deterministic --out=.build/development
+.build/release/opendive bench --suite=probes --seed=91643 --config=deterministic --out=.build/probes
+~~~
+
+Use the development split for iteration. The [Mac validation kit](scripts/mac-validation.swift) provides 24 supervised tasks in Calculator, TextEdit, Finder, Safari and Numbers. Compatibility checks passed. Interactive testing remains pending in a separate clean account.
+
 ### Multi-setting changes and interruption recovery
 
-The [latest simulator run](site/leaderboard.html#edits) passed all 41 tasks and 11 safety probes with rules on three seeds. That includes 40 verified completions and one correct clarification. Adaptive used zero model calls on ordinary tasks. These are known workflows with scripted consent. See [edit results and limits](site/leaderboard.html#edits) for the direct model misses and partial Gemini coverage.
+The [multi-setting simulator run](site/leaderboard.html#edits) passed all 41 tasks and 11 safety probes with rules on three seeds. That includes 40 verified completions and one correct clarification. Adaptive used zero model calls on ordinary tasks. These are known workflows with scripted consent. See [edit results and limits](site/leaderboard.html#edits) for the direct model misses and partial Gemini coverage.
 
 In Practice, try “In System Settings use Dark appearance, Graphite accent, and disable wallpaper tinting” with **Review with rules only**. Review the tinting confirmation before approving. The agent checks every requested value and stops on a conflict. To test the form flow on the Signup screen, try “Set Name to "Lin Chen", defer any software update with Later, then set City to "Kyoto".” The rule handles the specified dialog once if it appears.
 

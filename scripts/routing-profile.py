@@ -67,6 +67,7 @@ def compile_profile(exports, held_out):
     require(exports and len(exports) <= 1000, "Missing or excessive trial count")
     exports = sorted(exports, key=lambda e: e["trial"])
     for e in exports:
+        require(e["suite"] == "extended-v2", "Workflow evaluation runs cannot promote a model")
         validation["validated_manifest"](e)
         require(all(e[key] == exports[0][key] for key in MATCH), "Unmatched trial configuration")
     require(len({e["trial"] for e in exports}) == len(exports), "Duplicate trial")

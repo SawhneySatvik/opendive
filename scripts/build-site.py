@@ -32,7 +32,7 @@ PAGES = {
     "demo": ("Demos · OpenDive", "Staged films of OpenDive in chat, mail, notes, forms and search, and a real offscreen run of the native app on the practice desktop.", "demos", ""),
     "models": ("Models and providers · OpenDive", "Measured results for cloud models on the simulated desktop, the four model roles and how to connect each provider.", "models", ""),
     "leaderboard": ("Desktop agent leaderboard · OpenDive",
-                    "Compare rules, Gemini Adaptive and free model runs on 41 simulated tasks and 11 safety probes.", "models", ""),
+                    "Compare 120 unfamiliar workflows with 41 familiar tasks, including held-out results, safety probes and free model trials.", "models", ""),
     "compare": ("93 model replies vs 22. Both solved 25 of 29 tasks · OpenDive",
                 "Compare two Gemini 3.5 Flash-Lite runs on OpenDive’s simulated Mac, including the search it reported as done and the signup it missed.", "models", ""),
     "local-models": ("Local models · OpenDive", "Run OpenDive with no cloud at all: Apple's on-device model, Ollama, LM Studio, llama.cpp and vLLM, with measured small-model results.", "local", ""),
@@ -239,6 +239,58 @@ def cloud_table():
             '<th scope="col">Task p50 / p95</th><th scope="col">Model p50 / p95</th><th scope="col">Valid JSON</th>'
             '<th scope="col">Replies per case</th><th scope="col">Cost</th></tr></thead><tbody>'
             + "".join(rows) + "</tbody></table></div>")
+
+
+def workflow_table():
+    data = json.loads((Path(SITE) / "data/workflow-evaluation.json").read_text())
+    rows = []
+    for label, totals in [("Development", data["development"]["verdicts"]), ("Held out", data["holdout"])]:
+        verified, failed = totals.get("verified", 0), totals.get("failed", 0)
+        wrong = totals.get("falseCompletions", totals.get("false-completion", 0))
+        error = totals.get("achievedWithError", totals.get("achieved-with-error", 0))
+        n = verified + failed + wrong + error
+        rows.append(f'<tr><th scope="row">{label}</th><td><b>{verified}/{n}</b></td><td>{verified/n:.1%}</td>'
+                    f'<td>{failed}</td><td>{wrong}</td><td>{error}</td></tr>')
+    return ('<div class="scroll" tabindex="0" role="region" aria-label="Unfamiliar workflow results"><table><thead><tr>'
+            '<th scope="col">Local rules</th><th scope="col">Verified</th><th scope="col">Rate</th>'
+            '<th scope="col">Failed</th><th scope="col">False completions</th><th scope="col">Goal met with error</th>'
+            '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
+
+
+def workflow_cases():
+    cases = json.loads((Path(SITE) / "data/workflow-evaluation.json").read_text())["development"]["cases"]
+    labels = {"unsupported": "Couldn’t parse", "grounding": "Control not found", "verified": "Verified",
+              "false-completion": "False completion", "achieved-with-error": "Goal met with error", "other": "Failed"}
+    sections = []
+    for app in sorted({key.split('.')[0] for key in cases}):
+        tasks = [case for key, case in cases.items() if key.startswith(app + ".")]
+        verified = sum(x["verdict"] == "verified" for x in tasks)
+        items = []
+        for task in tasks:
+            instruction = html.escape(task["instruction"])
+            label = labels[task.get("reason", task["verdict"])]
+            items.append(f'<li><span>{instruction}</span><b>{label}</b></li>')
+        title = html.escape(app.capitalize())
+        sections.append(f'<details><summary>{title} · {verified}/{len(tasks)} verified</summary>'
+                        f'<ul class="workflow-checks">{"".join(items)}</ul></details>')
+    return "".join(sections)
+
+
+def workflow_models():
+    data = json.loads((Path(SITE) / "data/workflow-direct.json").read_text())
+    rows = []
+    for run in data["runs"]:
+        name = html.escape(run["model"].split("/")[-1])
+        cases = list(run["cases"].values())
+        scored = len(cases)
+        verified = sum(x["verdict"] == "verified" for x in cases)
+        replies = sum(x["replies"] for x in cases) if all("replies" in x for x in cases) and cases else "—"
+        rows.append(f'<tr><th scope="row">{name}</th><td>{scored}</td><td>{verified if scored else "—"}</td>'
+                    f'<td>{replies}</td><td>{len(run["interruptions"])}</td></tr>')
+    return ('<div class="scroll" tabindex="0" role="region" aria-label="Partial model results"><table><thead><tr>'
+            '<th scope="col">Direct model</th><th scope="col">Scored</th><th scope="col">Verified</th>'
+            '<th scope="col">Scored replies</th><th scope="col">Interruptions</th>'
+            '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
 
 
 def verification_table(filename="verification-trials.json"):
@@ -556,6 +608,8 @@ def main():
             "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
     subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table, "{{paired_results}}": paired_results,
             "{{preview_panel}}": lambda: panel,
+            "{{workflow_cases}}": workflow_cases,
+            "{{workflow_table}}": workflow_table, "{{workflow_models}}": workflow_models,
             "{{edit_table}}": lambda: verification_table("edit-trials.json"),
             "{{targeted_table}}": lambda: screen_table(targeted=True),
             "{{screen_table}}": screen_table, "{{form_table}}": lambda: verification_table("form-trials.json"),

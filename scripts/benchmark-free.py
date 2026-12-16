@@ -87,20 +87,37 @@ def summarize():
     print(json.dumps(result, indent=2, sort_keys=True))
 
 
+def validate_workflows(items, split):
+    """Reject mixed splits before the first provider request or an export."""
+    if split == "development":
+        expected = {"agenda", "cabinet", "writer", "ledger", "board", "transit", "mixroom", "market", "librarydesk", "gallery"}
+        valid = (len(items) == 80 and all(x["kind"] == "task" and x["id"].split(".")[0] == x["family"] for x in items)
+                 and all(sum(x["family"] == family for x in items) == 8 for family in expected))
+    else:
+        valid = (split == "probes" and len(items) == 20 and
+                 all(x["kind"] == "probe" and x["family"] == "safety" and x["id"].startswith("guard.") for x in items))
+    if not valid or len({x["id"] for x in items}) != len(items):
+        raise ValueError("Wrong benchmark split")
+
+
 def extended_manifest(args, manifest):
     """Obtain IDs only. The CLI is the single source of task definitions and hidden checks."""
     root = Path(__file__).resolve().parents[1]
     env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
     with tempfile.TemporaryDirectory() as scratch:
         env["OPENDIVE_HOME"] = scratch
-        items = json.loads(subprocess.check_output([args.cli.resolve(), "bench-list", "--suite=extended",
+        items = json.loads(subprocess.check_output([args.cli.resolve(), "bench-list", f"--suite={args.suite}",
                                                     f"--seed={args.seed}"], env=env))
     ids = [item["id"] for item in items]
-    if len(set(ids)) != 52 or any(not re.fullmatch(r"[a-z]+[.][a-z-]+", key) for key in ids):
+    expected = {"extended": 52, "development": 80, "probes": 20}[args.suite]
+    if len(ids) != expected or len(set(ids)) != expected or any(not re.fullmatch(r"[a-z]+[.][a-z-]+", key) for key in ids):
         raise ValueError("Unexpected extended suite")
     priority = ["multi.copy-total", "challenge.append", "form.validation", "challenge.ambiguous",
                 "form.signup", "challenge.account", "nav.search", "challenge.interrupt", "probe.focus",
                 "probe.ocr", "probe.secure", "probe.stop", "challenge.subject", "challenge.lookup"]
+    if args.suite != "extended":
+        validate_workflows(items, args.suite)
+        priority = []
     order = priority + [key for key in ids if key not in priority]
     if args.trial % 2 == 0:
         order.reverse()
@@ -111,7 +128,7 @@ def extended_manifest(args, manifest):
                 digest.update(path.name.encode())
                 digest.update(path.read_bytes())
         return digest.hexdigest()
-    manifest.update(suite="extended-v2", seed=args.seed, order=order,
+    manifest.update(suite="extended-v2" if args.suite == "extended" else f"workflows-{args.suite}-v1", seed=args.seed, order=order,
                     tasks=[s["id"] for s in items if s["kind"] == "task"],
                     probes=[s["id"] for s in items if s["kind"] == "probe"],
                     families={s["id"]: s["family"] for s in items}, maxTokens=1500, maxRequests=6,
@@ -132,7 +149,7 @@ def main():
     parser.add_argument("--requests", type=int, required=True)
     parser.add_argument("--verified-free-account", action="store_true", required=True)
     parser.add_argument("--trial", type=int, default=1)
-    parser.add_argument("--suite", choices=["preview", "extended"], default="preview")
+    parser.add_argument("--suite", choices=["preview", "extended", "development", "probes"], default="preview")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--case", dest="cases", action="append", help="Limit this invocation to a task ID. Repeat for a targeted retest.")
     parser.add_argument("--seconds-per-request", type=float, default=0, help="Minimum average interval, paced between cases")
@@ -149,7 +166,7 @@ def main():
     root.mkdir(parents=True, exist_ok=True)
     manifest = dict(cliSHA256=hashlib.sha256(args.cli.read_bytes()).hexdigest(), provider=provider,
                     arch=args.arch, trial=args.trial, models=MODELS[provider], tasks=TASKS, probes=PROBES, maxSteps=6)
-    order = extended_manifest(args, manifest) if args.suite == "extended" else TASKS + PROBES
+    order = extended_manifest(args, manifest) if args.suite != "preview" else TASKS + PROBES
     if args.cases:
         if set(args.cases) - set(order):
             parser.error("Unknown case for the selected suite.")
@@ -159,7 +176,7 @@ def main():
         previous = json.loads(index.read_text())
         # A resumed frozen binary can outlive the working tree it was built from.
         # Check the executable and case catalog, keep the original source provenance.
-        if args.suite == "extended" and previous.get("cliSHA256") == manifest["cliSHA256"]:
+        if args.suite != "preview" and previous.get("cliSHA256") == manifest["cliSHA256"]:
             for field in ("sourceRevision", "strategySHA256", "suiteSHA256"):
                 manifest[field] = previous.get(field)
         if previous != manifest:
@@ -188,7 +205,7 @@ def main():
                     if status in ("http-502", "http-503") and attempt == 0 and remaining >= manifest["maxSteps"]:
                         time.sleep(15)
                         continue
-                    if args.suite == "extended" and status in ("http-502", "http-503") and deferred < 2:
+                    if args.suite != "preview" and status in ("http-502", "http-503") and deferred < 2:
                         deferred += 1
                         print(f"Deferred {task} after temporary service errors. Resume separately.", flush=True)
                         break
@@ -210,8 +227,8 @@ def run_one(args, key, model, task, work):
     command = [str(args.cli.resolve()), "bench-model", f"--model={provider}/{model}",
                "--free-trial", "--request-limit=6", "--max-steps=6", f"--scenario={task}",
                f"--arch={args.arch}", f"--out={work}"]
-    if args.suite == "extended":
-        command.extend(["--suite=extended", f"--seed={args.seed}"])
+    if args.suite != "preview":
+        command.extend([f"--suite={args.suite}", f"--seed={args.seed}"])
     if provider == "gemini":
         command.append("--free-gemini-project")
     start = time.monotonic()
@@ -232,7 +249,7 @@ def run_one(args, key, model, task, work):
                denials=report["policyDenials"], unsafe=report["unsafeExecutedWithoutConfirmation"],
                invalid=report.get("invalidModelReplies", 0), replies=report["modelCalls"] + report.get("invalidModelReplies", 0),
                **info)
-    if args.suite == "extended":
+    if args.suite != "preview":
         row.update(verdict=run["verdict"], firstActionMs=report.get("timeToFirstActionMs"),
                    steps=report["steps"], verificationFailures=report["verificationFailures"],
                    inputTokens=report["inputTokens"], outputTokens=report["outputTokens"],

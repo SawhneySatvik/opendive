@@ -50,11 +50,18 @@ public struct BenchComparison: Encodable, Sendable {
     let probes: [Pair]
 
     public init(baseline: BenchReport, candidate: BenchReport, legacyExtendedSeed: UInt32? = nil) throws {
-        guard baseline.extendedSeed == candidate.extendedSeed,
+        guard baseline.workflow == candidate.workflow, baseline.workflow?.split != .holdout,
+              baseline.workflow == nil || (baseline.extendedSeed == nil && legacyExtendedSeed == nil),
+              baseline.extendedSeed == candidate.extendedSeed,
               legacyExtendedSeed == nil || (baseline.extendedSeed == nil && baseline.runs.contains { $0.scenario.hasPrefix("challenge.") }) else {
             throw InvalidPair("Both reports must use the same suite and seed.")
         }
-        let catalog = (baseline.extendedSeed ?? legacyExtendedSeed).map(ScenarioSuite.extended(seed:)) ?? ScenarioSuite.all
+        let catalog: [SimScenario]
+        if let workflow = baseline.workflow {
+            catalog = WorkflowSuite.scenarios(workflow.split, seed: workflow.seed)
+        } else {
+            catalog = (baseline.extendedSeed ?? legacyExtendedSeed).map(ScenarioSuite.extended(seed:)) ?? ScenarioSuite.all
+        }
         func index(_ report: BenchReport) throws -> [String: BenchRun] {
             guard let first = report.runs.first else { throw InvalidPair("The report has no runs.") }
             var result: [String: BenchRun] = [:]

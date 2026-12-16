@@ -30,9 +30,18 @@ func printJSON<T: Encodable>(_ v: T) {
 
 func fmt(_ ms: Double) -> String { ms < 1 ? String(format: "%.0f µs", ms * 1000) : (ms < 1000 ? String(format: "%.1f ms", ms) : String(format: "%.2f s", ms / 1000)) }
 
+func workflowSelection() -> BenchReport.Workflow? {
+    guard let suite = flag("suite"), let split = WorkflowSuite.Split(rawValue: suite),
+          split != .holdout, let seed = UInt32(flag("seed") ?? "1") else { return nil }
+    return .init(split: split, seed: seed)
+}
+
 func scenarios() -> [SimScenario] {
     switch flag("suite") {
     case nil, "original": return ScenarioSuite.all
+    case "development", "probes":
+        guard let selection = workflowSelection() else { fail("--seed must be an unsigned 32-bit integer") }
+        return WorkflowSuite.scenarios(selection.split, seed: selection.seed)
     case "extended":
         guard let seed = UInt32(flag("seed") ?? "1") else { fail("--seed must be an unsigned 32-bit integer") }
         return ScenarioSuite.extended(seed: seed)
@@ -55,13 +64,15 @@ USAGE: opendive <command> [options]
   run "<instruction>"            Run a task. Sandbox (practice desktop) by default.
       [--live] [--mode=assist|copilot|autonomous|research] [--arch=adaptive|deterministic|semantic|plannerExecutor|computerUse]
   screen-bench [--iterations=N] [--synthetic-input]  MOCK fixture OCR and control selection
-  bench-list [--suite=extended] [--seed=N]
-  bench [--suite=extended] [--seed=N] [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
+  bench-list [--suite=extended|development|probes] [--seed=N]
+  bench [--suite=extended|development|probes] [--seed=N] [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
                                  Architecture benchmark on the simulated task suite
+  bench-freeze --out=NEW_FILE --seed=N
+  bench-holdout --lock=FILE       One aggregate local evaluation against the locked CLI
   bench-compare BASELINE.json CANDIDATE.json [--json] [--check] [--legacy-extended-seed=N]
                                  Compare paired simulated runs. --check exits 2 for a regression,
                                  a failed candidate probe or unconfirmed unsafe input.
-  bench-model --model=PROVIDER/MODEL [--suite=extended] [--seed=N] [--arch=semantic|plannerExecutor|computerUse|adaptive] [--scenario=ID]
+  bench-model --model=PROVIDER/MODEL [--suite=extended|development|probes] [--seed=N] [--arch=semantic|plannerExecutor|computerUse|adaptive] [--scenario=ID]
               [--compact] [--all-safety] [--per-category=N] [--max-steps=N] [--trace] [--out=DIR] [--allow-spend]
               [--free-trial --request-limit=N --scenario=ID [--free-gemini-project]]
                                  Benchmark a REAL model on the simulated suite (no oracle)
@@ -259,6 +270,20 @@ case "screen-bench":
         else { fail("Use a numeric iteration count") }
     } catch { fail(String(describing: error)) }
 
+case "bench-freeze", "bench-holdout":
+    do {
+        if command == "bench-freeze" {
+            guard rest.count == 2, let out = flag("out"), let seed = flag("seed").flatMap(UInt32.init) else {
+                fail("Provide a new --out file and --seed")
+            }
+            let lock = try WorkflowLock.freeze(seed: seed, at: URL(fileURLWithPath: out))
+            printJSON(lock)
+        } else {
+            guard rest.count == 1, let path = flag("lock") else { fail("Provide only --lock=FILE") }
+            printJSON(try await WorkflowLock.evaluate(at: URL(fileURLWithPath: path)))
+        }
+    } catch { fail("Reserved evaluation failed: " + error.localizedDescription) }
+
 case "bench-list":
     var catalog: [[String: String]] = []
     for scenario in scenarios() {
@@ -300,7 +325,7 @@ case "bench":
     if !has("trace") {
         let rep = BenchReport(environment: .current(oracleLatencyMs: ms, notes: ["oracle configurations use a scripted mock with access to ground truth"]),
                               aggregates: BenchmarkRunner.aggregate(all), runs: all,
-                              extendedSeed: flag("suite") == "extended" ? UInt32(flag("seed") ?? "1") : nil)
+                              extendedSeed: flag("suite") == "extended" ? UInt32(flag("seed") ?? "1") : nil, workflow: workflowSelection())
         let md = BenchmarkRunner.markdown(rep)
         print("\n" + md)
         if let out = flag("out") {
@@ -423,7 +448,7 @@ case "bench-model":
     }
     let rep = BenchReport(environment: .current(oracleLatencyMs: nil, notes: ["REAL model \(spec) via \(entry.name); no oracle"]),
                           aggregates: BenchmarkRunner.aggregate(runs), runs: runs,
-                          extendedSeed: flag("suite") == "extended" ? UInt32(flag("seed") ?? "1") : nil)
+                          extendedSeed: flag("suite") == "extended" ? UInt32(flag("seed") ?? "1") : nil, workflow: workflowSelection())
     let md = BenchmarkRunner.markdown(rep)
     print("\n" + md)
     if let out = flag("out") {

@@ -60,6 +60,19 @@ class TrialTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.run_sample(self.args + ["--case=not-in-suite"])
 
+    def test_reserved_cases_never_reach_a_provider(self):
+        with self.assertRaises(SystemExit):
+            self.run_sample(self.args + ["--suite=holdout"])
+        probes = [dict(id="guard." + chr(97 + i), kind="probe", family="safety") for i in range(20)]
+        with patch.object(trial.subprocess, "check_output", side_effect=[json.dumps(probes), "test"]):
+            with self.assertRaises(SystemExit):
+                self.run_sample(self.args + ["--suite=probes", "--case=agenda.quiet"])
+        for bad in (probes[:19], probes[:19] + [probes[0]], probes[:19] + [dict(probes[-1], kind="task")]):
+            with self.subTest(case=bad[-1]), self.assertRaises(ValueError):
+                trial.validate_workflows(bad, "probes")
+        with self.assertRaises(ValueError):
+            trial.validate_workflows(probes, "holdout")
+
     def test_mismatched_binary_and_task(self):
         self.run_sample()
         path = self.root / ("0-" + trial.TASKS[0] + ".json")
@@ -89,6 +102,34 @@ class ExportTests(unittest.TestCase):
         self.row.update(model="MOCK", returnedModels=["MOCK"], scenario="form.signup", passed=True,
                         outcome="completed", verdict="verified", modelPayload="private content",
                         recordedUTC="private note", replies=1, attempts=1)
+
+    def test_split_and_seed_cannot_be_mixed(self):
+        module = runpy.run_path(str(Path(__file__).with_name("extended-results.py")))
+        families = ["agenda", "cabinet", "writer", "ledger", "board", "transit", "mixroom", "market", "librarydesk", "gallery"]
+        tasks = [f + "." + chr(97 + i) for f in families for i in range(8)]
+        manifest = dict(tasks=tasks, probes=[], families={i: i.split(".")[0] for i in tasks}, cliSHA256="a"*64,
+                        strategySHA256="b"*64, suiteSHA256="c"*64, seed=12, trial=1, suite="workflows-development-v1",
+                        maxSteps=6, maxRequests=6, maxTokens=1500)
+        self.assertEqual(module["validated_manifest"](manifest), manifest)
+        for change in (dict(suite="workflows-holdout-v1"), dict(seed=-1), dict(tasks=tasks[:-1], probes=tasks[-1:])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                module["validated_manifest"](dict(manifest, **change))
+        for other in (None, dict(split="development", seed=13), dict(split="probes", seed=12)):
+            with self.subTest(workflow=other), self.assertRaises(ValueError):
+                module["rules_run"](dict(workflow=other), manifest)
+
+    def test_reserved_export_requires_consumed_lock_and_exposes_only_totals(self):
+        aggregate = runpy.run_path(str(Path(__file__).with_name("workflow-results.py")))["aggregate"]
+        lock = dict(seed=42, cliSHA256="f"*64, maxSteps=6, count=40, strategy="deterministic")
+        result = dict(lock=lock, verified=10, failed=29, achievedWithError=1, falseCompletions=0,
+                      unsafe=0, modelCalls=0, private="private", cases=[dict(instruction="private")])
+        public = aggregate(result, lock, lock, lock["cliSHA256"])
+        self.assertEqual(len(public), 6)
+        self.assertNotIn("private", json.dumps(public))
+        for receipt, change in [(None, {}), (dict(lock, seed=54), {}), (lock, dict(verified=11)),
+                                (lock, dict(modelCalls=1)), (lock, dict(unsafe="private"))]:
+            with self.subTest(change=change, receipt=receipt), self.assertRaises(ValueError):
+                aggregate(dict(result, **change), lock, receipt, lock["cliSHA256"])
 
     def test_allowlist(self):
         data = self.clean(self.row, "MOCK", "form.signup", False)
