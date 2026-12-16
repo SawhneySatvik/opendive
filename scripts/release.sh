@@ -13,6 +13,12 @@ scripts/build-app.sh release
 app=build/OpenDive.app
 codesign --verify --strict --verbose=2 "$app"
 codesign -dv --verbose=4 "$app" 2>&1 | grep '^Authority=Developer ID Application:'
+# Staple the app before creating either distribution artifact.
+scripts/package-zip.sh
+xcrun notarytool submit build/OpenDive-macOS.zip --keychain-profile "$OPENDIVE_NOTARY_PROFILE" --wait
+xcrun stapler staple "$app"
+xcrun stapler validate "$app"
+scripts/package-zip.sh
 dmg="OpenDive-$version-arm64.dmg"
 stage=$(mktemp -d build/dmg.XXXXXX)
 ditto "$app" "$stage/OpenDive.app"
