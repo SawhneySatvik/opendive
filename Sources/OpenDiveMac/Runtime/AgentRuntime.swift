@@ -177,7 +177,10 @@ public final class AgentRuntime: @unchecked Sendable {
                                     mode: req.mode)
         if monitoring { intervention.stop() }
         authority.stop(reason: "task finished")
-        if req.target == .live { await self.observer.capture.stop() }  // no observation while idle
+        if req.target == .live {
+            self.observer.recognition.clear()
+            await self.observer.capture.stop()
+        }
         lock.withLock { orchestrator = nil }
         return RunResult(report: report, architecture: built.architecture, notes: notes, models: suite.describe())
     }

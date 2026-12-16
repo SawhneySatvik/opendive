@@ -2,6 +2,8 @@
 
 ## 0.1.0 developer preview · unreleased
 
+- Verify signup fields after confirmation, submit once and check for a new receipt. [Six simulated signup workflows](site/leaderboard.html#forms) now run locally in Adaptive.
+- Send fresh pixels directly to Vision and reuse OCR when the same focused window is unchanged. Compare the old PNG path, direct OCR, crops and optional MLX experiments on the [screen leaderboard](site/leaderboard.html#screens).
 - Verify a fresh, unsent Mail draft against the requested source field. A model cannot mark the transfer done without the exact Subject readback.
 - Compare approved alternatives by task family in Settings → Models. Review recommendations in Inspector → Routing and restore the previous profile if needed.
 - Clarify duplicate field labels and verify explicit appearance changes locally. See the [routing trial](site/leaderboard.html#routing).

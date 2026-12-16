@@ -89,6 +89,7 @@ public actor Orchestrator {
     private var transfer: CalculatorTransfer?
     private var search: SearchSubmission?
     private var draft: DraftSubjectTransfer?
+    private var signup: AccountSubmission?
     private var currentTaskID: UUID?
 
     public init(sessionID: UUID = UUID(), observer: any DesktopObserver, backend: any ActionBackend,
@@ -145,7 +146,7 @@ public actor Orchestrator {
         expectedInputApp = nil
         verificationNotes = []
         transfer = grant.mode == .assist ? nil : CalculatorTransfer(task.instruction)
-        defer { draft = nil; search = nil; transfer = nil; stream = nil; lastBatch = []; verificationNotes = [] }
+        defer { signup = nil; draft = nil; search = nil; transfer = nil; stream = nil; lastBatch = []; verificationNotes = [] }
         let implicitCriteria = grant.mode == .assist || transfer != nil || !task.successCriteria.isEmpty
             ? [] : CompletionEvidence.terminalConditions(task.instruction)
         taskStartNs = clock.nowNs()
@@ -159,6 +160,7 @@ public actor Orchestrator {
         do {
             transition(.observing)
             var state = try await observe()
+            signup = grant.mode == .assist ? nil : AccountSubmission(task.instruction, initial: state)
             draft = grant.mode == .assist ? nil : DraftSubjectTransfer(task.instruction, initial: state)
             search = grant.mode == .assist ? nil : SearchSubmission(task.instruction, initial: state)
             if search?.query.isEmpty == true { return finish(.failed, "The search source was ambiguous or unreadable.") }
@@ -212,6 +214,19 @@ public actor Orchestrator {
                 let newCorrections = corrections.withLock { c -> [String] in defer { c.removeAll() }; return c }
                 for c in newCorrections { report.corrections += 1; emit(.userCorrection(text: c)) }
 
+                let signupStep = signup?.next(state)
+                if let signupStep {
+                    guard newCorrections.isEmpty,
+                          outcomes.allSatisfy(\.succeeded) || signup?.canRecover(outcomes, in: state) == true else {
+                        return finish(.failed, "A signup step changed or failed. Review the form before trying again.")
+                    }
+                    if case .fail(let reason) = signupStep {
+                        report.verificationFailures += 1
+                        emit(.verification(actionID: nil, result: .unsatisfied, settleMs: 0, detail: reason))
+                        return finish(.failed, reason)
+                    }
+                    notes.append("Check the named fields. Use set_value on fields and press on enabled controls. Submit only once and require an account creation receipt.")
+                }
                 let draftStep = draft?.next(state)
                 if let draftStep {
                     guard newCorrections.isEmpty, outcomes.allSatisfy(\.succeeded) else {
@@ -233,7 +248,7 @@ public actor Orchestrator {
                 transition(.planning)
                 let input = StrategyInput(state: state, outcomes: outcomes, corrections: newCorrections, history: history,
                                           stepIndex: report.steps, notes: notes,
-                                          transferStep: draftStep ?? transfer?.next(state) ?? search?.next(state, outcomes: outcomes))
+                                          signupStep: signupStep, transferStep: draftStep ?? transfer?.next(state) ?? search?.next(state, outcomes: outcomes))
                 notes = []
                 let plannedGeneration = authority.generation
                 stream = StreamProgress(observation: state, generation: plannedGeneration)
@@ -266,6 +281,16 @@ public actor Orchestrator {
 
                 switch step {
                 case .done(let summary):
+                    if let signup {
+                        transition(.verifying)
+                        let valid = signup.verified(try await observe())
+                        emit(.verification(actionID: nil, result: valid ? .satisfied : .unsatisfied, settleMs: 0,
+                                           detail: "Verified fields at submission and a new account creation receipt"))
+                        guard valid else {
+                            report.verificationFailures += 1
+                            return finish(.failed, "Could not verify a new account creation receipt after submission.")
+                        }
+                    }
                     if let draft {
                         transition(.verifying)
                         let valid = draft.verified(try await observe())
@@ -508,7 +533,7 @@ public actor Orchestrator {
                 current = try await observe(emitEvent: false)
             }
             // 1. Freshness: never act on a target that changed since it was observed.
-            if (options.revalidateFreshness || draft != nil) && !p.kind.isReadOnly {
+            if (options.revalidateFreshness || draft != nil || signup != nil) && !p.kind.isReadOnly {
                 transition(.validating)
                 let tf = clock.nowNs()
                 let (ok, reason, fresh) = try await freshness(p, observed: current, afterInBatchExecution: executedAny || !prefix.isEmpty)
@@ -603,6 +628,7 @@ public actor Orchestrator {
             do {
                 let (status, image, text, semantic) = try await perform(auth, state: current)
                 if case .activateApp(let app) = p.kind { expectedInputApp = app }
+                signup?.executed(proposal, in: current)
                 draft?.executed(proposal, in: current)
                 transfer?.executed(p.kind)
                 search?.executed(p.kind, in: current)
@@ -702,6 +728,9 @@ public actor Orchestrator {
                                 currentState: state, budget: budget, confirmedActionIDs: confirmed,
                                 injectionSignals: injectionSignals, nowNs: t)
         var d = policy.evaluate(p, context: ctx)
+        if signup?.permits(p, in: state) == false {
+            d = .deny(reason: "Only requested fields and one submission of the verified form are allowed.", risk: .high)
+        }
         if draft?.permits(p, in: state) == false {
             d = .deny(reason: "Only the requested new draft and exact Subject edit are permitted.", risk: .high)
         }
@@ -775,7 +804,7 @@ public actor Orchestrator {
         default: break
         }
         let bounds = CoordinateConversion.desktopBounds(observed.displays)
-        if draft == nil, !options.forceInputObservation, !afterInBatchExecution, !bounds.isNull,
+        if signup == nil, draft == nil, !options.forceInputObservation, !afterInBatchExecution, !bounds.isNull,
            let changed = await observer.regionChanged(bounds, sinceNs: observed.capturedAtNs), !changed {
             return (true, "", nil)  // nothing on screen changed since the observation
         }

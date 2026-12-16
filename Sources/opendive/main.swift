@@ -54,6 +54,7 @@ USAGE: opendive <command> [options]
   parse "<instruction>"          Show how the rule-based parser understands an instruction
   run "<instruction>"            Run a task. Sandbox (practice desktop) by default.
       [--live] [--mode=assist|copilot|autonomous|research] [--arch=adaptive|deterministic|semantic|plannerExecutor|computerUse]
+  screen-bench [--iterations=N] [--synthetic-input]  MOCK fixture OCR and control selection
   bench-list [--suite=extended] [--seed=N]
   bench [--suite=extended] [--seed=N] [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
                                  Architecture benchmark on the simulated task suite
@@ -250,6 +251,13 @@ case "run":
         }
     }
     exit(r.report?.outcome == .completed ? 0 : 1)
+
+case "screen-bench":
+    do {
+        if has("synthetic-input") { printJSON(try ScreenBenchmark.syntheticInputs()) }
+        else if let n = Int(flag("iterations") ?? "3") { printJSON(try ScreenBenchmark.run(iterations: n)) }
+        else { fail("Use a numeric iteration count") }
+    } catch { fail(String(describing: error)) }
 
 case "bench-list":
     var catalog: [[String: String]] = []

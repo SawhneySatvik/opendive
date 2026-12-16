@@ -63,7 +63,7 @@ struct TransferTests {
         let scenario = try #require(ScenarioSuite.extended(seed: 57).first { $0.id == "form.validation" })
         let sim = scenario.makeDesktop()
         let wrong = #"Set Email to "other@example.test", set Name to "Other", then click Create Account"#
-        _ = await run(sim, wrong, DeterministicStrategy())
+        _ = await run(sim, wrong, DeterministicStrategy(), mockConfirmation: .approve)
         #expect(await sim.check(.loggedOnce("account:created")))
         await sim.inject([.setValue("a.email", "linus@example.com"), .setValue("a.name", "Linus")])
         #expect(await !sim.check(.loggedOnce("created-email:linus@example.com")))

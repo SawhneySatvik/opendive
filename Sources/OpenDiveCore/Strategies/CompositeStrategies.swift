@@ -276,6 +276,10 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
             await ctx.events(.routing(RoutingDecision(chosen: .deterministic, candidates: [], features: features,
                 explanation: "\(family.rawValue) · rules · \(reason)", manualOverride: false, decisionLatencyUs: Double(clock.nowNs() &- start) / 1000, family: family)))
         }
+        if let step = input.signupStep {
+            await reportRule("explicit signup with verified fields and receipt")
+            return step
+        }
         if let step = input.transferStep {
             await reportRule("scoped transfer with exact readback")
             return step

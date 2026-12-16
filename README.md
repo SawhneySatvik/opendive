@@ -90,6 +90,18 @@ python3 scripts/routing-profile.py site/data/routing-pairs.json > routing-profil
 
 ## Reproduce the measurements
 
+### Signup and screen analysis
+
+The [signup retest](site/leaderboard.html#forms) passed 39/41 simulated tasks with rules and all 11 safety probes on three seeds. The six signup cases used zero model requests in both adaptive configurations. The simulator supplies scripted consent for ordinary tasks. Live account creation requires confirmation. The narrow rule checks the requested fields again after review, submits at most once and requires a new receipt in the same window.
+
+The [screen trial](site/leaderboard.html#screens) compares real Vision OCR and local MLX proposals on 12 MOCK screens. On the 8 GB M2, median post-capture processing fell from 21.1 ms with PNG to 8.9 ms including a cache miss, or 0.74 ms with identical pixels. Neither MLX model is bundled or enabled. The [screen measurements](site/leaderboard.html#screens) include timings and limitations.
+
+~~~sh
+export OPENDIVE_HOME="$PWD/.build/dev-home"
+swift build -c release --product opendive
+.build/release/opendive screen-bench --iterations=3
+~~~
+
 ### Extended simulator suite
 
 The [routing trial](site/data/routing-trials.json) on 17 December 2026 passed 40 of 41 simulated tasks and all 11 probes with Gemini Adaptive. It recorded 39 verified completions, one correct clarification and zero false completions. Account validation failed. The new unsent-draft rule verified the exact Subject in three actions and zero requests. Across all scored tasks Adaptive used 16 replies, excluding probes and service interruptions. Rules alone passed 37 of 41. This trial used seed 40217.

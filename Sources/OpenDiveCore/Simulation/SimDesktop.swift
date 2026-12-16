@@ -23,6 +23,7 @@ public indirect enum SimEffect: Sendable, Hashable {
     case setWindowTitle(app: String, window: String, title: String)
     /// Appends `prefix + value of node` to the event log.
     case logValue(String, String)
+    case logSelection(String, String)
 }
 
 /// Simulated accessibility element (reference type; mutated only inside `SimDesktop`).
@@ -590,6 +591,8 @@ public actor SimDesktop: DesktopObserver, ActionBackend {
             mutate(.null)
         case .setWindowTitle(let ak, let wk, let t):
             if let w = app(ak)?.windows.first(where: { $0.key == wk }) { w.title = t; mutate(w.frame) }
+        case .logSelection(let prefix, let k):
+            log.append(prefix + (node(k)?.selected == true ? "on" : "off")); mutate(.null)
         case .logValue(let prefix, let k):
             log.append(prefix + (node(k)?.value ?? "")); mutate(.null)
         }

@@ -249,6 +249,8 @@ def verification_table(filename="verification-trials.json"):
             route = "Rules"
         elif run["arch"] == "adaptive" and run["model"] == "gemini-3.5-flash-lite":
             route = "Gemini 3.5 Flash-Lite · Adaptive"
+        elif run["arch"] == "adaptive" and run["model"] == "minimaxai/minimax-m3.1-flash" and filename == "form-trials.json":
+            route = "MiniMax M3.1 Flash · Adaptive"
         else:
             # Direct trials and provider interruptions are documented separately.
             continue
@@ -267,6 +269,25 @@ def verification_table(filename="verification-trials.json"):
             '<th scope="col">Revised route</th><th scope="col">Tasks passed</th><th scope="col">Verified completions</th>'
             '<th scope="col">False completions</th><th scope="col">Task replies</th><th scope="col">Probes passed</th></tr></thead>'
             '<tbody>' + "".join(reversed(rows)) + '</tbody></table></div>')
+
+
+def screen_table():
+    data = json.loads((Path(SITE) / "data/screen-trials.json").read_text())
+    labels = {"pngFast": "Vision · PNG", "directFast": "Vision · direct", "cacheMiss": "Vision · cache miss",
+              "unchanged": "Vision · cache hit", "cropFast": "Vision · fast crop", "cropAccurate": "Vision · accurate crop",
+              "text": "Qwen3 1.7B · labels", "vision": "Qwen3-VL 2B · crop"}
+    rows = []
+    for key, name in labels.items():
+        record = (data["mlx"] if key in data["mlx"] else data["measures"])[key]
+        timings = record["warmMs"] if "warmMs" in record else record["latencyMs"]
+        correct = record["correctPicks"] + record["correctAbstentions"]
+        rows.append(f'<tr><th scope="row">{name}</th><td><b>{correct}/{timings["count"]}</b></td>'
+                    f'<td>{record["wrongPicks"]}</td><td>{record["missedPicks"]}</td>'
+                    f'<td>{timings["p50"]:.2f} ms</td><td>{timings["p95"]:.2f} ms</td></tr>')
+    return ('<div class="scroll" tabindex="0" role="region" aria-label="Screen selection results"><table><thead><tr>'
+            '<th scope="col">Input and method</th><th scope="col">Correct</th><th scope="col">Wrong picks</th>'
+            '<th scope="col">Misses</th><th scope="col">Median</th><th scope="col">p95</th></tr></thead>'
+            '<tbody>' + "".join(rows) + '</tbody></table></div>')
 
 
 def extended_table():
@@ -531,6 +552,7 @@ def main():
             "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
     subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table, "{{paired_results}}": paired_results,
             "{{preview_panel}}": lambda: panel,
+            "{{screen_table}}": screen_table, "{{form_table}}": lambda: verification_table("form-trials.json"),
             "{{routing_table}}": lambda: verification_table("routing-trials.json"),
             "{{preview_table}}": preview_table, "{{extended_table}}": extended_table, "{{verification_table}}": verification_table,
             "{{launch_film}}": lambda: film,

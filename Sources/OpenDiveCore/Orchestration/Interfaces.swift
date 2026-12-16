@@ -133,6 +133,8 @@ public struct StrategyInput: Sendable {
     public var stepIndex: Int
     /// Free-text notes from the orchestrator (verification failures, loop warnings, dialogs).
     public var notes: [String]
+    /// Only rules and adaptive mode consume this suggestion. Every strategy is checked on execution.
+    var signupStep: StrategyStep? = nil
     /// Local rules suggestion. Model-only routes receive only the scoped observation in notes.
     var transferStep: StrategyStep? = nil
 }

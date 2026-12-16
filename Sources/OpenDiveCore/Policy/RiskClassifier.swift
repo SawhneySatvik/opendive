@@ -21,7 +21,7 @@ public struct RiskAssessment: Sendable, Hashable {
 public enum RiskClassifier {
     /// Labels that indicate consequential, hard-to-reverse or outward-facing operations.
     public static let consequentialTerms: [String] = [
-        "send", "submit", "post", "publish", "tweet", "reply all", "forward", "share", "invite",
+        "send", "submit", "create account", "post", "publish", "tweet", "reply all", "forward", "share", "invite",
         "delete", "remove", "erase", "trash", "empty trash", "destroy", "discard", "don't save", "dont save",
         "purchase", "buy", "pay", "checkout", "check out", "place order", "order now", "subscribe", "donate",
         "transfer", "withdraw", "confirm payment", "book now", "reserve",

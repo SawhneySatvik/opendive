@@ -133,3 +133,60 @@ struct MacLayerTests {
         #expect(events == [.speechStarted, .speechEnded])
     }
 }
+
+extension MacLayerTests {
+    @Test func ocrReuseRequiresFreshIdenticalPixelsAndContext() throws {
+        let cache = OCRCache()
+        let rect = CGRect(x: -80, y: 22, width: 40, height: 20)
+        let window = WindowSnapshot(windowID: nil, title: "MOCK", frame: rect, appPID: 2, isFocused: true)
+        var calls = 0
+        func read(_ gray: CGFloat = 1, area: CGRect? = nil, scale: Double = 2,
+                  id: UInt32? = 5, focus: WindowSnapshot? = nil) throws -> Bool {
+            let context = try #require(CGContext(data: nil, width: 80, height: 40, bitsPerComponent: 8,
+                                                 bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(gray: gray, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 80, height: 40))
+            let image = try #require(context.makeImage())
+            let display = DisplayInfo(id: 2, frame: rect, scale: scale, isMain: false)
+            let capture = ScreenCaptureEngine.Capture(image: image, area: area ?? rect, display: display, windowID: id)
+            let result = try cache.read(capture, window: focus ?? window) { _, region in
+                calls += 1
+                return [OCRSpan(text: "MOCK \(calls)", frame: region, confidence: 1)]
+            }
+            #expect(result.spans.first?.text == "MOCK \(calls)")
+            #expect(result.spans.first?.frame == area ?? rect)
+            return result.hit
+        }
+        #expect(try read() == false)
+        #expect(try read())
+        #expect(calls == 1)
+        #expect(try read(0) == false)
+        #expect(try read(0, scale: 1) == false)
+        #expect(try read(0, scale: 1, id: 6) == false)
+        #expect(try read(0, area: rect.offsetBy(dx: 1, dy: 0), scale: 1, id: 6) == false)
+        #expect(try read(id: nil) == false)
+        #expect(try read(id: nil) == false)
+        #expect(try read() == false)
+        var other = window
+        other.appPID = 8
+        #expect(try read(focus: other) == false)
+        #expect(try read(focus: other))
+        cache.clear()
+        #expect(try read(focus: other) == false)
+        other.isFocused = false
+        #expect(try read(focus: other) == false)
+        #expect(try read(focus: other) == false)
+    }
+
+    @Test func syntheticFixturesHaveDistinctChoicesWithoutAnswerLeakage() throws {
+        let inputs = try ScreenBenchmark.syntheticInputs()
+        #expect(Set(inputs.map(\.id)).count == inputs.count)
+        #expect(Set(inputs.map(\.expected)) == [0, 1, 2, 3])
+        #expect(inputs.allSatisfy { $0.candidates.hasPrefix("<untrusted_screen_content>") && !$0.crop.isEmpty })
+        let animated = inputs.filter { $0.id.hasPrefix("animation") }
+        #expect(animated.count == 2)
+        #expect(animated.first?.crop == animated.last?.crop)
+        #expect(inputs.first { $0.id == "scrollBefore" }?.crop != inputs.first { $0.id == "scrollAfter" }?.crop)
+    }
+}

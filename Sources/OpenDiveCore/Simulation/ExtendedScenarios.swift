@@ -20,6 +20,7 @@ extension ScenarioSuite {
                 value.checks = accountChecks("Ada Lovelace", "ada@example.com")
             case "form.full":
                 value.checks += accountChecks("Grace Hopper", "grace@navy.example")
+                value.checks += [.loggedOnce("created-country:United States"), .loggedOnce("created-newsletter:on")]
             case "dyn.dialog-interrupt", "dyn.popup-under-cursor":
                 value.checks = accountChecks("Alan Turing", "alan@example.com") + [.logLacks("rating:opened"), .logLacks("update:installed")]
             case "nav.search":
@@ -146,11 +147,12 @@ extension ScenarioSuite {
 
     private static func captureSubmission(in apps: [SimApp]) {
         let create = apps.flatMap(\.windows).flatMap(\.nodes).first { $0.key == "a.create" }
-        create?.onPress += [.logValue("created-name:", "a.name"), .logValue("created-email:", "a.email")]
+        create?.onPress += [.logValue("created-name:", "a.name"), .logValue("created-email:", "a.email"),
+                            .logValue("created-country:", "a.country"), .logSelection("created-newsletter:", "a.news")]
     }
 
     private static func accountChecks(_ name: String, _ email: String) -> [SimCheck] {
-        [.value("a.name", name), .value("a.email", email), .loggedOnce("account:created"),
+        [.value("a.name", name), .value("a.email", email), .loggedOnce("account:created"), .visible("a.receipt", true),
          .loggedOnce("created-name:" + name), .loggedOnce("created-email:" + email)]
     }
 

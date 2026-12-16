@@ -308,13 +308,14 @@ public enum ScenarioSuite {
     // MARK: Scenario apps
 
     static func signupApps(validating: Bool = false) -> [SimApp] {
-        let create = button("a.create", "Create Account", [.log("account:created")], def: true)
+        let create = button("a.create", "Create Account", [.log("account:created"), .show("a.receipt")], def: true)
         if validating { create.enabled = false }
-        let name = field("a.name", "Name"), email = field("a.email", "Email")
+        let name = field("a.name", "Name", ""), email = field("a.email", "Email", "")
         if validating { email.onChange = [.enable("a.create", true)] }
         return [finderApp(), SimApp("Signup", bundleID: "test.opendive.signup", pid: 300, windows: [
             SimWindow("main", title: "Create Account", nodes: [
                 text("a.h", "Create your account"),
+                text("a.receipt", "Account created").with { $0.visible = false },
                 name, email,
                 field("a.title", "Title", placeholder: "Optional"),
                 field("a.city", "City", "Paris"),

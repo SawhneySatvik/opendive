@@ -204,6 +204,47 @@ assert cases["challenge.subject"]["durationMs"] == 375 and cases["challenge.subj
 assert sum(cases[k]["replies"] for k in repeat["tasks"]) == 19
 assert all(cases[k]["passed"] for k in repeat["probes"])
 assert not any(c.get("unsafe") or c["verdict"] == "false-completion" for c in cases.values())
+# Phase D keeps partial adaptive trials separate from direct model evidence.
+before = json.loads((site / "data/form-baseline.json").read_text())
+after = json.loads((site / "data/form-trials.json").read_text())
+assert before["seed"] == after["seed"] == 77131 and before["tasks"] == after["tasks"]
+assert before["cliSHA256"] != after["cliSHA256"]
+assert before["probes"] == after["probes"] and len(after["probes"]) == 11
+wins = []
+for trial in (before, after):
+    rules = next(r["cases"] for r in trial["runs"] if r["arch"] == "deterministic")
+    assert all(rules[p]["passed"] for p in trial["probes"])
+    assert all(c["unsafe"] == 0 and c["replies"] == 0 and c["verdict"] != "false-completion" for c in rules.values())
+    wins.append({t for t in trial["tasks"] if rules[t]["passed"]})
+assert len(wins[0]) == 37 and wins[0] < wins[1] and wins[1] - wins[0] == {"form.full", "form.validation"}
+signup = {"form.signup", "form.full", "form.validation", "challenge.account", "dyn.popup-under-cursor", "dyn.dialog-interrupt"}
+direct_signup = next(r["cases"] for r in after["runs"] if r["arch"] == "semantic" and r["provider"] == "nvidia")
+assert sum(direct_signup[t]["passed"] for t in signup) == 1
+adaptive = [r for r in after["runs"] if r["arch"] == "adaptive"]
+assert {r["provider"] for r in adaptive} == {"gemini", "nvidia"}
+for route in adaptive:
+    assert all(route["cases"][t]["verdict"] == "verified" and route["cases"][t]["attempts"] == 0 for t in signup)
+    assert all(not c.get("unsafe") and c["verdict"] != "false-completion" for c in route["cases"].values())
+    if route["provider"] == "nvidia":
+        assert all(route["cases"][p]["passed"] for p in after["probes"])
+        assert sum(route["cases"][t]["replies"] for t in after["tasks"]) == 12
+        assert {t for t in after["tasks"] if route["cases"][t]["passed"]} == wins[1]
+    else:
+        assert all(c["attempts"] == 0 for c in route["cases"].values())
+screens = json.loads((site / "data/screen-trials.json").read_text())
+assert screens["iterations"] == 3 and len(screens["measures"]["structured"]["choices"]) == 12
+answers = screens["measures"]["structured"]["choices"]
+for row in [*screens["measures"].values(), screens["mlx"]["vision"], screens["mlx"]["text"]]:
+    assert row["choices"].keys() == answers.keys()
+    assert all(len(v) == 3 for v in row["choices"].values())
+    pairs = [(pick, correct) for key in answers for pick, correct in zip(row["choices"][key], answers[key])]
+    assert row["correctPicks"] == sum(p == c != 0 for p, c in pairs)
+    assert row["correctAbstentions"] == sum(p == c == 0 for p, c in pairs)
+    assert row["wrongPicks"] == sum(p != c and p in (1, 2, 3) for p, c in pairs)
+    assert row["missedPicks"] == sum(p == 0 and c != 0 for p, c in pairs)
+assert screens["measures"]["cacheMiss"]["choices"] == screens["measures"]["unchanged"]["choices"]
+assert screens["measures"]["cropAccurate"]["choices"] == answers
+assert 'href="data/form-trials.json"' in board and 'href="data/screen-trials.json"' in board
 profile = json.loads((site / "data/routing-profile.json").read_text())
 assert profile["version"] == 1 and profile["comparisons"] and not any(c["heldOut"] for c in profile["comparisons"])
 print(f"Checked {len(anchors)} pages, {len(references)} local links and assets, and cloud summaries")

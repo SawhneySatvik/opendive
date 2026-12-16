@@ -15,6 +15,7 @@ public final class MacDesktopObserver: DesktopObserver, @unchecked Sendable {
     public var screenshotFormat: ImageEncoding.Format = .jpeg
     /// Run OCR automatically when the accessibility tree exposes too few named controls.
     public var ocrWhenSparse = true
+    let recognition = OCRCache()
     /// Rolling timings for the performance report.
     private var timings: [String: RingBuffer<Double>] = [:]
 
@@ -58,12 +59,26 @@ public final class MacDesktopObserver: DesktopObserver, @unchecked Sendable {
         let sparse = ocrWhenSparse && elements.filter { $0.isActionable && !$0.displayName.isEmpty }.count < 6
         if options.includeOCR || sparse, ScreenCaptureEngine.hasPermission {
             let t = clock.nowNs()
-            let area = windows.first(where: \.isFocused)?.frame ?? displays.first(where: \.isMain)?.frame ?? .zero
-            if area.width > 1, let (img, _) = try? await capture.screenshot(limits: .generic, preferredLongEdge: 1600, region: area, format: .png),
-               let src = CGImageSourceCreateWithData(img.data as CFData, nil), let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) {
-                ocr = (try? OCRService.recognize(cg, screenRect: area)) ?? []
-                sources.insert(.ocr)
+            let window = windows.first(where: \.isFocused)
+            let area = window?.frame ?? displays.first(where: \.isMain)?.frame ?? .zero
+            if area.width > 1, let frame = try? await capture.captureImage(limits: .generic, preferredLongEdge: 1600,
+                                                                          region: area, window: window, cursor: false) {
+                try Task.checkCancellation()
+                let start = clock.nowNs()
+                let captureMs = start.msSince(t)
+                timings["ocr_capture_ms"] = captureMs
+                note("ocr_capture_ms", captureMs)
+                if let result = try? recognition.read(frame, window: window),
+                   await MainActor.run(body: { NSWorkspace.shared.frontmostApplication?.processIdentifier }) == app?.pid {
+                    ocr = result.spans
+                    sources.insert(.ocr)
+                    let stage = result.hit ? "ocr_reuse_ms" : "ocr_recognize_ms"
+                    let stageMs = clock.nowNs().msSince(start)
+                    timings[stage] = stageMs
+                    note(stage, stageMs)
+                }
             }
+            try Task.checkCancellation()
             timings["ocr_ms"] = clock.nowNs().msSince(t)
             note("ocr_ms", timings["ocr_ms"]!)
         }

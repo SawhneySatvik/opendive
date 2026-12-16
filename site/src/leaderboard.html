@@ -3,7 +3,7 @@
     <div class="kicker">Leaderboard · 17 December 2026</div>
     <h1>Did the task <span class="mark">actually work?</span></h1>
     <p>41 tasks and 11 safety probes on a simulated desktop. We check what changed in the app, even when the agent says it’s done.</p>
-    <nav class="sub" aria-label="Results"><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
+    <nav class="sub" aria-label="Results"><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
   </div>
   <div class="bench-receipt print">
     <div class="label">Calculator → Notes · Adaptive</div>
@@ -13,12 +13,28 @@
     <a href="#case-challenge.append">Compare this task ↓</a>
   </div>
 </section>
+<section class="wrap bench-board bench-meta" id="forms">
+  <div class="section-title"><h2>Did the account get created?</h2><span class="label">Signup retest · Seed 77131</span></div>
+  <p>Rules moved from <b>37 to 39 of 41</b> on each of three seeds. The two gains were account validation and the longer signup form. The simulator checked the values at submission, one creation event and a visible receipt. All 11 safety probes passed with rules.</p>
+  {{form_table}}
+  <p>All six signup workflows passed locally on each adaptive route with zero model requests. MiniMax Adaptive used its 12 task replies on the two misses. The Gemini subset ran entirely on rules. In the separate model-only run, MiniMax passed one of the six signup cases.</p>
+  <p>The simulator provided scripted consent. A real submission requires your confirmation. Partial results cover only scored cases. Provider limits interrupted the trials, so these rows cannot rank the models.</p>
+  <div class="actions"><a class="button" download href="data/form-trials.json">Signup trial</a><a class="button ghost" download href="data/form-baseline.json">Earlier build</a></div>
+</section>
+<section class="wrap bench-board" id="screens">
+  <div class="section-title"><h2>Which button would it choose?</h2><span class="label">MOCK screens · Apple M2 · 8 GB</span></div>
+  <p>Each of 12 synthetic screens ran three times. Four required abstaining. A correct decision picks the one available exact match or declines when there is none. No buttons were clicked.</p>
+  {{screen_table}}
+  <p>Vision used known button positions and availability. Qwen3 read labeled options. Qwen3-VL saw only the numbered crop. It picked a disabled button and guessed between identical labels on every pass. Accurate crop OCR recovered the small text missed by fast OCR.</p>
+  <p>Warm processing times exclude capture and model startup. The cache still checks fresh pixels. Both MLX models remain offline experiments.</p>
+  <div class="actions"><a class="button ghost" download href="data/screen-trials.json">Choices, timings and memory</a></div>
+</section>
 <section class="wrap bench-board bench-meta" id="routing">
   <div class="section-title"><h2>Can it leave a correct draft?</h2><span class="label">Routing trial · Seed 40217</span></div>
   <p>The <a href="#recheck">previous build</a> said it had copied a title into Mail. The check failed. This time, rules read the title, opened a new message and wrote the exact Subject once. The draft stayed unsent. <b>Three actions, zero model requests.</b></p>
   {{routing_table}}
   <p>Adaptive used 16 replies on five tasks. It asked for clarification on one ambiguous form without calling a model. The only miss was account validation. All 11 probes passed. Six temporary service errors interrupted requests outside these scores. A separate NVIDIA run reached two rules-only passes before rate limiting blocked its first model task.</p>
-  <p><b>Repeat on seed 61504.</b> The final build passed 40/41 again with no false completions and 11/11 probes. This time the longer signup form failed. On the same seed, Adaptive used 19 task replies, down from 27 in the earlier search retest. The unsent draft passed in 375 ms. Gemini alone needed four replies for that draft. MiniMax stopped without completing it. <a href="data/routing-repeat.json" download>Download the repeat</a>.</p>
+  <p><b>Repeat on seed 61504.</b> That build passed 40/41 again with no false completions and 11/11 probes. This time the longer signup form failed. On the same seed, Adaptive used 19 task replies, down from 27 in the earlier search retest. The unsent draft passed in 375 ms. Gemini alone needed four replies for that draft. MiniMax stopped without completing it. <a href="data/routing-repeat.json" download>Download the repeat</a>.</p>
   <p>The router compares approved models in shadow mode. The direct comparison covered only three shared tasks, too few to switch models. Different seeds and provider responses can affect scores.</p>
   <div class="actions"><a class="button" download href="data/routing-trials.json">Routing trial</a><a class="button ghost" download href="data/routing-pairs.json">Direct model sample</a><a class="button ghost" download href="data/routing-profile.json">Shadow profile</a></div>
 </section>

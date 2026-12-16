@@ -219,8 +219,27 @@ public final class ScreenCaptureEngine: NSObject, SCStreamOutput, SCStreamDelega
 
     /// Full-resolution screenshot of a display (or a region in global points), resized for a model.
     public func screenshot(limits: ImageLimits, preferredLongEdge: Int?, region: CGRect?, format: ImageEncoding.Format = .jpeg) async throws -> (EncodedImage, Double) {
-        guard Self.hasPermission else { throw PlatformError("Screen Recording permission has not been granted") }
         let t0 = clock.nowNs()
+        let frame = try await captureImage(limits: limits, preferredLongEdge: preferredLongEdge, region: region)
+        let cg = frame.image
+        let data = try ImageEncoding.encode(cg, size: (cg.width, cg.height), format: format)
+        let img = EncodedImage(data: data, mediaType: format == .jpeg ? "image/jpeg" : "image/png",
+                               space: ImageSpace(imageSize: CGSize(width: cg.width, height: cg.height), screenRect: frame.area))
+        return (img, clock.nowNs().msSince(t0))
+    }
+
+    struct Capture: Sendable {
+        let image: CGImage
+        let area: CGRect
+        let display: DisplayInfo
+        let windowID: UInt32?
+    }
+
+    /// Keep the clipped global rectangle with the pixels. A window straddling
+    /// two displays must never stretch recognition boxes across the missing half.
+    func captureImage(limits: ImageLimits, preferredLongEdge: Int?, region: CGRect?,
+                      window: WindowSnapshot? = nil, cursor: Bool = true) async throws -> Capture {
+        guard Self.hasPermission else { throw PlatformError("Screen Recording permission has not been granted") }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let displays = Displays.current()
         let info = region.flatMap { CoordinateConversion.display(containing: CGPoint(x: $0.midX, y: $0.midY), in: displays) }
@@ -229,17 +248,19 @@ public final class ScreenCaptureEngine: NSObject, SCStreamOutput, SCStreamDelega
         let own = content.applications.filter { $0.processID == getpid() }
         let filter = SCContentFilter(display: d, excludingApplications: own, exceptingWindows: [])
         let area = (region ?? info.frame).intersection(info.frame)
+        guard !area.isNull, area.width >= 1, area.height >= 1 else { throw PlatformError("Empty capture region") }
         let size = ImageSizing.modelInputSize(sourceWidth: Int(area.width * info.scale), sourceHeight: Int(area.height * info.scale),
                                               limits: limits, preferredLongEdge: preferredLongEdge)
         let cfg = SCStreamConfiguration()
         cfg.width = size.width
         cfg.height = size.height
-        cfg.showsCursor = true
+        cfg.showsCursor = cursor
         if region != nil { cfg.sourceRect = area.offsetBy(dx: -info.frame.minX, dy: -info.frame.minY) }
         let cg = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg)
-        let data = try ImageEncoding.encode(cg, size: (size.width, size.height), format: format)
-        let img = EncodedImage(data: data, mediaType: format == .jpeg ? "image/jpeg" : "image/png",
-                               space: ImageSpace(imageSize: CGSize(width: size.width, height: size.height), screenRect: area))
-        return (img, clock.nowNs().msSince(t0))
+        let matches = window.map { w in
+            content.windows.filter { $0.owningApplication?.processID == w.appPID && $0.frame == w.frame &&
+                (w.windowID == nil || w.windowID == $0.windowID) }
+        } ?? []
+        return Capture(image: cg, area: area, display: info, windowID: matches.count == 1 ? matches.first?.windowID : nil)
     }
 }

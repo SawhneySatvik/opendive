@@ -25,6 +25,10 @@ The orchestrator derives checks from explicit user instructions or task criteria
 
 [DraftSubjectTransfer](Sources/OpenDiveCore/Orchestration/DraftSubjectTransfer.swift) recognizes explicit requests for a new, unsent Mail message. It binds a single visible field to a one-time Subject edit. It checks the source again before switching apps, the Mail bundle and compose control, a new blank draft, and a fresh exact readback in the same field. Off-task proposals are denied before confirmation. A model-only path receives scoped source text inside the untrusted block while the draft is ready. Ambiguity, failed steps or corrections stop this workflow.
 
+[AccountSubmission](Sources/OpenDiveCore/Orchestration/AccountSubmission.swift) binds explicit signup requests to a single accessible form. Rules and Adaptive propose one step per observation. All strategies must pass the same field, focus, target and submission checks. The policy engine requires confirmation for Create Account. A verified finish needs one executed submit and a fresh success message. Missing proof stops the task without retrying the submission. The simulator separately records the values when the button fires.
+
+The Mac observer sends the in-memory capture directly to Vision on sparse screens. A [single OCR entry](Sources/OpenDiveMac/Perception/OCR.swift) stores recognized spans and a digest. Reuse requires a new capture, exact pixel and geometry agreement and a uniquely identified focused window. It has no authority to skip target validation. The live runtime clears the entry at task end. The [screen benchmark](Sources/OpenDiveMac/Simulation/ScreenBenchmark.swift) renders MOCK fixtures offline. Optional MLX experiments run separately and cannot execute proposals.
+
 The [extended simulator](Sources/OpenDiveCore/Simulation/ExtendedScenarios.swift) has independent state and event checks. The runner reports both the agent’s outcome and the evaluator’s verdict. It never injects simulator node keys or expected answers into runtime decisions. The original 29-task suite remains available.
 
 ## Where to change behavior

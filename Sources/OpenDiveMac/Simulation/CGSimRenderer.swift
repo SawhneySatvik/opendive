@@ -378,3 +378,10 @@ private enum Paint {
     }
 
 }
+
+extension CGSimRenderer {
+    static func fixtureLabel(_ text: String, at point: CGPoint, size: CGFloat, dimmed: Bool, context: CGContext) {
+        Paint.text(text, at: point, size: size, weight: .medium,
+                   color: dimmed ? Ink.rgb(0xADB2BA) : Ink.label, ctx: context)
+    }
+}
