@@ -326,6 +326,8 @@ public enum DeterministicGrounder {
                                                                 postconditions: [.frontmostApp(app)], source: src)],
                                        confidence: 1, note: "app")
             }
+            // Ambiguous app names must not fall through to an unrelated UI hit.
+            guard candidates.isEmpty else { return nil }
             // "open the File menu" → treat as activating an element.
             return ground(.activate(target: name, button: .left, count: 1), state: state, knownApps: knownApps, minScore: minScore, minMargin: minMargin)
         case .activate(let target, let button, let count):
@@ -364,6 +366,22 @@ public enum DeterministicGrounder {
                                                             postconditions: [.elementValueContains(query(f), text)], source: src)],
                                    confidence: 0.9, note: "type-focused")
         case .setField(let field, let value):
+            if ElementMatcher.normalize(field) == "search" {
+                // An app can contain both a search box and a text field with a similar
+                // name. Never rely on fuzzy ranking to decide where a query belongs.
+                let boxes = state.elements.filter { element in
+                    guard element.isEditableText, element.isEnabled, !element.isSecure,
+                          let frame = element.frame, !frame.isEmpty else { return false }
+                    if element.role == "AXSearchField" || element.subrole == "AXSearchField" { return true }
+                    return [element.title, element.label, element.placeholder].compactMap { $0 }
+                        .contains { ElementMatcher.normalize($0) == "search" }
+                }
+                guard boxes.count == 1, let box = boxes.first else { return nil }
+                let edit = ProposedAction(kind: .setValue(value), target: .element(ElementRef(box)),
+                                          rationale: "Fill the visible search box", confidence: 1,
+                                          postconditions: [.elementValue(query(box), equals: value)], source: src)
+                return GroundingResult(actions: [edit], confidence: 1, note: "search")
+            }
             guard let m = find(field, roles: ["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "AXCell", "AXPopUpButton", "AXSlider"]) else { return nil }
             let e = m.element
             return GroundingResult(actions: [ProposedAction(kind: .setValue(value), target: .element(ElementRef(e)),
