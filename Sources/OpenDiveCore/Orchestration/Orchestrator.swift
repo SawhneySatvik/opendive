@@ -10,6 +10,8 @@ public struct OrchestratorOptions: Sendable, Hashable {
     public var fixedPostActionDelayMs: Double = 1000
     /// Re-check targets against the current interface before executing (stale-observation guard).
     public var revalidateFreshness = true
+    /// Pixel stability alone cannot establish foreground app identity for live input.
+    public var forceInputObservation = false
     public var verifyPostconditions = true
     public var cursor = CursorMotion()
     public var observation = ObservationOptions()
@@ -280,7 +282,7 @@ public actor Orchestrator {
                         }
                         let mark = Annotation(shape: .highlight, rect: rect, text: "Next step")
                         let guide = ProposedAction(kind: .annotate(mark), source: first.source)
-                        _ = try await executeBatch([guide], state: state, history: &history)
+                        _ = try await executeBatch([guide], state: state, history: &history, generation: plannedGeneration)
                         return finish(.completed, "Highlighted the next control. You decide when to use it.")
                     }
                     let (batchOutcomes, executedAny, newState): ([ActionOutcome], Bool, DesktopState?)
@@ -292,7 +294,7 @@ public actor Orchestrator {
                         lastBatch = stream.proposals
                         (batchOutcomes, executedAny, newState) = (stream.outcomes, stream.executed, stream.latest)
                     } else {
-                        (batchOutcomes, executedAny, newState) = try await executeBatch(actions, state: state, history: &history)
+                        (batchOutcomes, executedAny, newState) = try await executeBatch(actions, state: state, history: &history, generation: plannedGeneration)
                     }
                     stream = nil
                     if let d = userDeclined {
@@ -354,7 +356,7 @@ public actor Orchestrator {
         guard var progress = stream, corrections.withLock({ $0.isEmpty }) else { throw CancellationError() }
         try authority.check(progress.generation)
         let (results, executed, state) = try await executeBatch([action], state: progress.observation,
-            history: &progress.history, prefix: progress.proposals, blocked: progress.broken)
+            history: &progress.history, generation: progress.generation, prefix: progress.proposals, blocked: progress.broken)
         progress.proposals += lastBatch
         progress.outcomes += results
         progress.executed = progress.executed || executed
@@ -375,9 +377,9 @@ public actor Orchestrator {
     // MARK: - Batch execution
 
     private func executeBatch(_ actions: [ProposedAction], state: DesktopState,
-                              history: inout [HistoryEntry], prefix: [ActionProposal] = [], blocked: Bool = false) async throws -> ([ActionOutcome], Bool, DesktopState?) {
+                              history: inout [HistoryEntry], generation gen: UInt64, prefix: [ActionProposal] = [], blocked: Bool = false) async throws -> ([ActionOutcome], Bool, DesktopState?) {
         let batchID = prefix.first?.batchID ?? UUID()
-        let gen = authority.generation
+        try authority.check(gen)
         let proposals: [ActionProposal] = actions.enumerated().map { i, a in
             ActionProposal(sessionID: sessionID, taskID: currentTaskID ?? UUID(), generation: gen, observationVersion: state.version,
                            kind: a.kind, target: a.target, targetApp: state.frontmostApp, postconditions: a.postconditions,
@@ -425,7 +427,7 @@ public actor Orchestrator {
                 let tf = clock.nowNs()
                 let (ok, reason, fresh) = try await freshness(p, observed: current, afterInBatchExecution: executedAny || !prefix.isEmpty)
                 report.latencies["freshness_ms", default: []].append(clock.nowNs().msSince(tf))
-                if let fresh { current = fresh }
+                if let fresh { current = fresh; scanForInjection(fresh) }
                 if !ok {
                     report.staleRejections += 1
                     outcomes.append(ActionOutcome(proposalID: p.id, callID: p.callID, kindName: p.kind.name, status: .stale(reason)))
@@ -643,7 +645,7 @@ public actor Orchestrator {
         default: break
         }
         let bounds = CoordinateConversion.desktopBounds(observed.displays)
-        if !afterInBatchExecution, !bounds.isNull,
+        if !options.forceInputObservation, !afterInBatchExecution, !bounds.isNull,
            let changed = await observer.regionChanged(bounds, sinceNs: observed.capturedAtNs), !changed {
             return (true, "", nil)  // nothing on screen changed since the observation
         }
@@ -661,15 +663,15 @@ public actor Orchestrator {
         case .point(let pt):
             let before = observed.hitTest(pt), after = now.hitTest(pt)
             if let b = before, let a = after {
-                if afterInBatchExecution && b.id != a.id && a.displayName != b.displayName {
-                    return (false, "element under point changed (\(b.displayName) → \(a.displayName))", now)
+                guard b.id == a.id, b.role == a.role, b.displayName == a.displayName else {
+                    return (false, "element under point changed", now)
                 }
-                if !afterInBatchExecution && b.id != a.id { return (false, "element under point changed", now) }
                 return (true, "", now)
             }
+            if before != nil || after != nil { return (false, "target appeared or disappeared", now) }
             if newModal(now, vs: observed) { return (false, "a dialog appeared", now) }
             if let changed = await observer.regionChanged(CGRect(x: pt.x - 32, y: pt.y - 32, width: 64, height: 64),
-                                                         sinceNs: observed.capturedAtNs), changed, !afterInBatchExecution {
+                                                         sinceNs: observed.capturedAtNs), changed {
                 return (false, "pixels around the target changed", now)
             }
             return (true, "", now)

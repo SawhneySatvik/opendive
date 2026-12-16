@@ -78,7 +78,18 @@ struct MacLayerTests {
 
     @Test func ocrReadsTheRenderedPracticeDesktop() async throws {
         let sim = ScenarioSuite.practiceDesktop()
-        _ = try await sim.execute(AuthorizedActionFixture.open("Signup"), gate: AuthorizedActionFixture.gate, cursor: CursorMotion(speed: .instant))
+        let authority = CancellationAuthority()
+        let gen = authority.grant()
+        let grant = SessionGrant(allowedApps: ["Signup"])
+        var policy = PolicyEngine(grant: grant)
+        let initial = try await sim.observe(.semantic)
+        let context = PolicyContext(grant: grant, currentGeneration: gen, authorityActive: true, currentState: initial, nowNs: 1)
+        let proposal = ActionProposal(sessionID: UUID(), taskID: UUID(), generation: gen, observationVersion: initial.version,
+                                      kind: .activateApp("Signup"), source: .deterministic(rule: "test"))
+        guard case .allow(let action) = policy.evaluate(proposal, context: context) else {
+            Issue.record("Expected to activate Signup in the simulator"); return
+        }
+        _ = try await sim.execute(action, gate: ExecutionGate(authority: authority, generation: gen), cursor: CursorMotion(speed: .instant))
         let state = try await sim.observe(.semantic)
         let img = try CGSimRenderer(format: .png).render(state, size: CGSize(width: 1440, height: 900), region: nil,
                                                           limits: .generic, preferredLongEdge: nil)
@@ -120,20 +131,5 @@ struct MacLayerTests {
         feed(0.2, ms: 200)
         feed(0.01, ms: 800)    // long silence → ended
         #expect(events == [.speechStarted, .speechEnded])
-    }
-}
-
-/// Helpers to drive the simulator through its public, policy-gated path.
-enum AuthorizedActionFixture {
-    static let authority = CancellationAuthority()
-    static let gate: ExecutionGate = {
-        let g = authority.grant()
-        return ExecutionGate(authority: authority, generation: g)
-    }()
-    static func open(_ app: String) -> AuthorizedAction {
-        AuthorizedAction(proposal: ActionProposal(sessionID: UUID(), taskID: UUID(), generation: 1, observationVersion: 0,
-                                                  kind: .activateApp(app), target: .none, targetApp: nil,
-                                                  source: .deterministic(rule: "test")),
-                         risk: .low, confirmedByUser: false)
     }
 }

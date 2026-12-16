@@ -71,13 +71,22 @@ struct OrchestratorTests {
         let title = state.elements.first { $0.title == "Title" }!
         let focus = ActionProposal(sessionID: UUID(), taskID: UUID(), generation: gen, observationVersion: state.version, kind: .focus,
                                    target: .element(ElementRef(title)), targetApp: state.frontmostApp, source: .user)
-        _ = try await sim.execute(AuthorizedAction(proposal: focus, risk: .low, confirmedByUser: false),
+        let context = Fixtures.ctx(state, gen: gen)
+        var policy = PolicyEngine(grant: context.grant)
+        guard case .allow(let approvedFocus) = policy.evaluate(focus, context: context) else {
+            Issue.record("Expected focus approval"); return
+        }
+        _ = try await sim.execute(approvedFocus,
                                   gate: ExecutionGate(authority: auth, generation: gen), cursor: CursorMotion())
-        auth.stop(reason: "esc esc")
         let type = ActionProposal(sessionID: UUID(), taskID: UUID(), generation: gen, observationVersion: state.version,
                                   kind: .typeText("should never appear"), targetApp: state.frontmostApp, source: .user)
+        let focused = try await sim.observe(.semantic)
+        guard case .allow(let approvedType) = policy.evaluate(type, context: Fixtures.ctx(focused, gen: gen)) else {
+            Issue.record("Expected typing approval"); return
+        }
+        auth.stop(reason: "esc esc")
         await #expect(throws: CancelledError.self) {
-            try await sim.execute(AuthorizedAction(proposal: type, risk: .low, confirmedByUser: false),
+            try await sim.execute(approvedType,
                                   gate: ExecutionGate(authority: auth, generation: gen), cursor: CursorMotion())
         }
         #expect(!(await sim.check(.valueContains("a.title", "should"))), "no character may be typed after stop")

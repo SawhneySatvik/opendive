@@ -119,7 +119,10 @@ public final class AgentRuntime: @unchecked Sendable {
         let authority = CancellationAuthority()
         authority.grant()
         var options = StrategyFactory.options(s)
-        if req.target == .live { options.revalidateFreshness = true }
+        if req.target == .live {
+            options.revalidateFreshness = true
+            options.forceInputObservation = true
+        }
         var grant = StrategyFactory.grant(s, mode: req.mode, target: req.target)
         if let app {
             grant.allowedApps = [app.name]

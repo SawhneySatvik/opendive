@@ -50,14 +50,14 @@ public struct SessionGrant: Codable, Sendable, Hashable {
 }
 
 /// Capability token: the only input `GatedExecutor` accepts. Constructible solely by the policy
-/// engine (package-internal initializer), so every executed action has passed policy.
+/// engine (file-private initializer), so every executed action has passed policy.
 public struct AuthorizedAction: Sendable, Hashable {
     public let proposal: ActionProposal
     public let risk: RiskLevel
     public let decisionID: UUID
     public let confirmedByUser: Bool
 
-    package init(proposal: ActionProposal, risk: RiskLevel, confirmedByUser: Bool) {
+    fileprivate init(proposal: ActionProposal, risk: RiskLevel, confirmedByUser: Bool) {
         self.proposal = proposal
         self.risk = risk
         self.decisionID = UUID()
@@ -201,7 +201,7 @@ public struct PolicyEngine: Sendable {
             a.raise(.high, "screen contains instruction-like text (\(c.injectionSignals.prefix(3).joined(separator: ", ")))")
             level = .high
         }
-        if level >= c.grant.confirmationThreshold && !c.confirmedActionIDs.contains(p.id) {
+        if level >= min(c.grant.confirmationThreshold, .high) && !c.confirmedActionIDs.contains(p.id) {
             a.level = level
             return .requireConfirmation(a)
         }

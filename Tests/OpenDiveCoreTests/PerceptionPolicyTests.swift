@@ -107,6 +107,24 @@ struct PolicyTests {
         return e.evaluate(p, context: c)
     }
 
+    @Test func customThresholdCannotRemoveHighRiskConfirmation() {
+        var context = Fixtures.ctx(Fixtures.state([send]))
+        context.grant.confirmationThreshold = .blocked
+        let decision = decide(Fixtures.proposal(.press, .element(ElementRef(send))), context)
+        guard case .requireConfirmation = decision else { Issue.record("Send must still require confirmation"); return }
+    }
+
+    @Test func harnessGrantRequiresTheOriginalProcess() {
+        var context = Fixtures.ctx(Fixtures.state([subject]))
+        context.grant.restrictedPID = Fixtures.mail.pid + 1
+        let edit = Fixtures.proposal(.focus, .element(ElementRef(subject)))
+        guard case .deny = decide(edit, context) else { Issue.record("Harness focus changed"); return }
+        context.grant.restrictedPID = Fixtures.mail.pid
+        guard case .deny = decide(Fixtures.proposal(.activateApp("Notes")), context) else {
+            Issue.record("Harness must not activate other apps"); return
+        }
+    }
+
     @Test func staleGenerationIsDenied() {
         let s = Fixtures.state([send, subject])
         let d = decide(Fixtures.proposal(.press, .element(ElementRef(subject)), gen: 1), Fixtures.ctx(s, gen: 2))
