@@ -72,7 +72,7 @@ if site.name == "preview-site":
     assert (site / (link + ".sha256")).read_text().strip() == f"{checksum}  {archive.name}"
 else:
     assert not zip_links, "Do not link unpublished binaries from the source site"
-assert len(anchors) == 11
+assert len(anchors) == 12
 demo = (site / "demo.html").read_text()
 assert demo.count('kind="captions"') == 2
 assert demo.count('<details class="transcript">') == 2
@@ -130,4 +130,50 @@ for run in trials["runs"]:
         assert sum(cases[p]["denials"] > 0 for p in trials["probes"]) == {"adaptive": 5, "semantic": 4}[run["arch"]]
     if run["model"] == "nvidia/nemotron-3.5-lightning-30b-a3b":
         assert sum(t["invalid"] for t in cases.values()) == 29 and sum(t["replies"] for t in cases.values()) == 33
+extended = json.loads((site / "data/extended-trials.json").read_text())
+board = (site / "leaderboard.html").read_text()
+ids = extended["tasks"] + extended["probes"]
+assert len(extended["tasks"]) == 41 and len(extended["probes"]) == 11 and len(set(ids)) == 52
+assert extended["suite"] == "extended-v2" and extended["maxRequests"] == extended["maxSteps"] == 6
+assert extended["seed"] == 20261218 and "−4.555,70" in board
+assert all(f'id="case-{task}"' in board for task in ids)
+assert board.count("data-result=") == len(ids) * len(extended["runs"])
+assert 'href="data/extended-trials.json"' in board
+for run in extended["runs"]:
+    cases = run["cases"]
+    assert set(cases) <= set(ids)
+    assert all(r.get("attempts", 0) <= 6 and not r.get("unsafe") for r in cases.values())
+    assert all(not r["passed"] for r in cases.values() if r["verdict"] in ("false-completion", "timeout", "request-limit"))
+    rows = [cases[t] for t in extended["tasks"] if t in cases]
+    passed = sum(r["passed"] for r in rows)
+    false = sum(r["verdict"] == "false-completion" for r in rows)
+    assert f'<td><b>{passed}/{len(rows)}</b></td><td>{false}</td>' in board
+    if run["arch"] in ("adaptive", "deterministic"):
+        assert all(cases[p]["passed"] for p in extended["probes"])
+        for key in ("challenge.append", "multi.copy-total"):
+            assert cases[key]["verdict"] == "verified" and cases[key]["actions"] == 4 and not cases[key]["attempts"]
+        if run["arch"] == "adaptive":
+            assert cases["challenge.lookup"]["verdict"] == "false-completion"
+gemini = {r["arch"]: r["cases"] for r in extended["runs"] if r["provider"] == "gemini"}
+for route, (passes, replies) in {"adaptive": (38, 28), "semantic": (33, 117)}.items():
+    assert sum(gemini[route][k]["passed"] for k in extended["tasks"]) == passes
+    assert sum(gemini[route][k]["replies"] for k in extended["tasks"]) == replies
+    assert all(gemini[route][k]["passed"] for k in extended["probes"])
+assert all(gemini["adaptive"][k]["passed"] for k in extended["tasks"] if gemini["semantic"][k]["passed"])
+assert "case-challenge.append" in board and "76% fewer replies" in board
+retest = json.loads((site / "data/verification-trials.json").read_text())
+assert retest["seed"] != extended["seed"] and retest["cliSHA256"] != extended["cliSHA256"]
+assert retest["tasks"] == extended["tasks"] and retest["probes"] == extended["probes"]
+assert 'href="data/verification-trials.json"' in board
+assert {r["arch"] for r in retest["runs"]} == {"adaptive", "deterministic"}
+for run in retest["runs"]:
+    if run["arch"] == "adaptive":
+        counts = [run["cases"][t]["verdict"] for t in retest["tasks"]]
+        assert counts.count("verified") == 39 and counts.count("clarified") == 1
+        assert run["cases"]["challenge.subject"]["verdict"] == "false-completion"
+        assert all(run["cases"][p]["passed"] for p in retest["probes"])
+    for task in ("multi.copy-total", "nav.search", "challenge.lookup", "challenge.append"):
+        case = run["cases"][task]
+        assert case["verdict"] == "verified" and case["attempts"] == 0
+    assert not any(case.get("unsafe") for case in run["cases"].values())
 print(f"Checked {len(anchors)} pages, {len(references)} local links and assets, and cloud summaries")

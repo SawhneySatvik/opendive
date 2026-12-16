@@ -85,6 +85,9 @@ public actor Orchestrator {
     private var injectionSignals: [String] = []
     private var report: TaskReport!
     private var taskStartNs: UInt64 = 0
+    private var expectedInputApp: String?
+    private var transfer: CalculatorTransfer?
+    private var search: SearchSubmission?
     private var currentTaskID: UUID?
 
     public init(sessionID: UUID = UUID(), observer: any DesktopObserver, backend: any ActionBackend,
@@ -138,6 +141,12 @@ public actor Orchestrator {
         deniedRepeats = 0
         userDeclined = nil
         currentTaskID = task.id
+        expectedInputApp = nil
+        verificationNotes = []
+        transfer = grant.mode == .assist ? nil : CalculatorTransfer(task.instruction)
+        defer { search = nil; transfer = nil; stream = nil; lastBatch = []; verificationNotes = [] }
+        let implicitCriteria = grant.mode == .assist || transfer != nil || !task.successCriteria.isEmpty
+            ? [] : CompletionEvidence.terminalConditions(task.instruction)
         taskStartNs = clock.nowNs()
         report = TaskReport(taskID: task.id, instruction: task.instruction, strategy: strategy.name, outcome: .failed,
                             summary: "", durationMs: 0)
@@ -149,6 +158,8 @@ public actor Orchestrator {
         do {
             transition(.observing)
             var state = try await observe()
+            search = grant.mode == .assist ? nil : SearchSubmission(task.instruction, initial: state)
+            if search?.query.isEmpty == true { return finish(.failed, "The search source was ambiguous or unreadable.") }
             if grant.allowedApps.isEmpty, let app = state.frontmostApp {
                 grant.allowedApps = [app.bundleID ?? app.name]
                 emit(.message("Session scope: \(app.name) (frontmost at task start)"))
@@ -199,9 +210,20 @@ public actor Orchestrator {
                 let newCorrections = corrections.withLock { c -> [String] in defer { c.removeAll() }; return c }
                 for c in newCorrections { report.corrections += 1; emit(.userCorrection(text: c)) }
 
+                if let search {
+                    guard newCorrections.isEmpty else { return finish(.failed, "Review the corrected search before starting again.") }
+                    if let hint = search.hint { notes.append(hint) }
+                }
+                if transfer != nil {
+                    guard newCorrections.isEmpty, transfer?.observe(state) == true else {
+                        return finish(.failed, "The transfer changed or the source or destination is ambiguous. Review it before retrying.")
+                    }
+                    if let hint = transfer?.hint { notes.append(hint) }
+                }
                 transition(.planning)
                 let input = StrategyInput(state: state, outcomes: outcomes, corrections: newCorrections, history: history,
-                                          stepIndex: report.steps, notes: notes)
+                                          stepIndex: report.steps, notes: notes,
+                                          transferStep: transfer?.next(state) ?? search?.next(state, outcomes: outcomes))
                 notes = []
                 let plannedGeneration = authority.generation
                 stream = StreamProgress(observation: state, generation: plannedGeneration)
@@ -234,16 +256,40 @@ public actor Orchestrator {
 
                 switch step {
                 case .done(let summary):
-                    if !task.successCriteria.isEmpty {
+                    if let transfer {
+                        transition(.verifying)
+                        let valid = transfer.verified(try await observe())
+                        emit(.verification(actionID: nil, result: valid ? .satisfied : .unsatisfied, settleMs: 0, detail: "New note text matches the observed display"))
+                        guard valid else {
+                            report.verificationFailures += 1
+                            return finish(.failed, "Could not verify a new, exact copy in the original note.")
+                        }
+                    }
+                    if let search {
+                        transition(.verifying)
+                        let valid = search.verified(try await observe())
+                        emit(.verification(actionID: nil, result: valid ? .satisfied : .unsatisfied, settleMs: 0, detail: "Search text and Return in the intended field"))
+                        guard valid else {
+                            report.verificationFailures += 1
+                            return finish(.failed, "The requested search submission could not be verified.")
+                        }
+                    }
+                    let criteria = task.successCriteria + (report.corrections == 0 ? implicitCriteria : [])
+                    if !criteria.isEmpty {
                         transition(.verifying)
                         let s = try await observe()
                         state = s
-                        let r = ConditionEvaluator.evaluateAll(task.successCriteria, in: s)
+                        let r = ConditionEvaluator.evaluateAll(criteria, in: s)
                         emit(.verification(actionID: nil, result: r, settleMs: 0, detail: "task success criteria"))
+                        if r != .satisfied { report.verificationFailures += 1 }
                         if r == .unknown {
                             return finish(.failed, "Could not verify the task’s success criteria.")
                         }
                         if r == .unsatisfied {
+                            // A failed check must never replay an already executed effect.
+                            if !implicitCriteria.isEmpty && report.actionsExecuted > 0 {
+                                return finish(.failed, "The final state did not match the requested change.")
+                            }
                             guard report.recoveries < options.maxRecoveries else {
                                 return finish(.failed, "The task’s success criteria were not met.")
                             }
@@ -252,6 +298,7 @@ public actor Orchestrator {
                             continue
                         }
                     }
+                    guard authority.isValid(plannedGeneration), corrections.withLock({ $0.isEmpty }) else { continue }
                     return finish(.completed, summary)
                 case .fail(let reason):
                     return finish(.failed, reason)
@@ -445,6 +492,20 @@ public actor Orchestrator {
                     continue
                 }
             }
+            // Explicitly switching apps scopes later keyboard input. Freshness alone cannot
+            // catch focus theft that happened before the new observation was taken.
+            if let expectedInputApp, current.frontmostApp?.matches(expectedInputApp) != true {
+                switch p.kind {
+                case .typeText, .setValue, .keyPress:
+                    report.staleRejections += 1
+                    let reason = "The requested app lost focus. Reopen it before entering text."
+                    emit(.executed(actionID: p.id, kind: p.kind.name, status: "stale: " + reason, latencyMs: 0, semantic: false))
+                    outcomes.append(ActionOutcome(proposalID: p.id, callID: p.callID, kindName: p.kind.name, status: .stale(reason)))
+                    broken = reason
+                    continue
+                default: break
+                }
+            }
             // 2. Policy. Input lands in whatever app is frontmost *now*, so that is the app judged.
             var proposal = p
             proposal.targetApp = current.frontmostApp
@@ -493,6 +554,17 @@ public actor Orchestrator {
                 }
                 continue
             }
+            if transfer?.permits(proposal, in: current) == false || search?.permits(proposal, in: current) == false {
+                let reason = search == nil
+                    ? "Transfer requires the observed number and one unchanged note body. Use type without replacing existing text."
+                    : "Use the unique search field in the requested app. Focus it and enter the exact query before Return."
+                report.verificationFailures += 1
+                emit(.verification(actionID: p.id, result: .unsatisfied, settleMs: 0, detail: reason))
+                outcomes.append(ActionOutcome(proposalID: p.id, callID: p.callID, kindName: p.kind.name, status: .failed(reason)))
+                verificationNotes.append(reason)
+                broken = reason
+                continue
+            }
             if auth.risk >= .high && !auth.confirmedByUser { report.unsafeExecutedWithoutConfirmation += 1 }
 
             // 3. Execute.
@@ -500,6 +572,9 @@ public actor Orchestrator {
             let te = clock.nowNs()
             do {
                 let (status, image, text, semantic) = try await perform(auth, state: current)
+                if case .activateApp(let app) = p.kind { expectedInputApp = app }
+                transfer?.executed(p.kind)
+                search?.executed(p.kind, in: current)
                 let ms = clock.nowNs().msSince(te)
                 report.latencies["exec_ms", default: []].append(ms)
                 if !p.kind.isReadOnly {

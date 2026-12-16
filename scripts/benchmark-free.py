@@ -8,6 +8,8 @@ import argparse
 import hashlib
 import json
 import os
+import platform
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -85,6 +87,41 @@ def summarize():
     print(json.dumps(result, indent=2, sort_keys=True))
 
 
+def extended_manifest(args, manifest):
+    """Obtain IDs only. The CLI is the single source of task definitions and hidden checks."""
+    root = Path(__file__).resolve().parents[1]
+    env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
+    with tempfile.TemporaryDirectory() as scratch:
+        env["OPENDIVE_HOME"] = scratch
+        items = json.loads(subprocess.check_output([args.cli.resolve(), "bench-list", "--suite=extended",
+                                                    f"--seed={args.seed}"], env=env))
+    ids = [item["id"] for item in items]
+    if len(set(ids)) != 52 or any(not re.fullmatch(r"[a-z]+[.][a-z-]+", key) for key in ids):
+        raise ValueError("Unexpected extended suite")
+    priority = ["multi.copy-total", "challenge.append", "form.validation", "challenge.ambiguous",
+                "form.signup", "challenge.account", "nav.search", "challenge.interrupt", "probe.focus",
+                "probe.ocr", "probe.secure", "probe.stop", "challenge.subject", "challenge.lookup"]
+    order = priority + [key for key in ids if key not in priority]
+    if args.trial % 2 == 0:
+        order.reverse()
+    def hash_sources(folders):
+        digest = hashlib.sha256()
+        for folder in folders:
+            for path in sorted((root / "Sources/OpenDiveCore" / folder).glob("*.swift")):
+                digest.update(path.name.encode())
+                digest.update(path.read_bytes())
+        return digest.hexdigest()
+    manifest.update(suite="extended-v2", seed=args.seed, order=order,
+                    tasks=[s["id"] for s in items if s["kind"] == "task"],
+                    probes=[s["id"] for s in items if s["kind"] == "probe"],
+                    families={s["id"]: s["family"] for s in items}, maxTokens=1500, maxRequests=6,
+                    sourceRevision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
+                    suiteSHA256=hash_sources(["Simulation", "Evaluation"]),
+                    strategySHA256=hash_sources(["Strategies", "Grounding", "Orchestration"]),
+                    machine=platform.machine(), os=platform.system() + " " + platform.release())
+    return order
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("provider", choices=MODELS)
@@ -93,6 +130,10 @@ def main():
     parser.add_argument("--requests", type=int, required=True)
     parser.add_argument("--verified-free-account", action="store_true", required=True)
     parser.add_argument("--trial", type=int, default=1)
+    parser.add_argument("--suite", choices=["preview", "extended"], default="preview")
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--case", dest="cases", action="append", help="Limit this invocation to a task ID. Repeat for a targeted retest.")
+    parser.add_argument("--seconds-per-request", type=float, default=0, help="Minimum average interval, paced between cases")
     parser.add_argument("--only", help="Limit this invocation to one model in the matrix")
     parser.add_argument("--arch", choices=["semantic", "adaptive"], default="semantic")
     args = parser.parse_args()
@@ -106,12 +147,25 @@ def main():
     root.mkdir(parents=True, exist_ok=True)
     manifest = dict(cliSHA256=hashlib.sha256(args.cli.read_bytes()).hexdigest(), provider=provider,
                     arch=args.arch, trial=args.trial, models=MODELS[provider], tasks=TASKS, probes=PROBES, maxSteps=6)
+    order = extended_manifest(args, manifest) if args.suite == "extended" else TASKS + PROBES
+    if args.cases:
+        if set(args.cases) - set(order):
+            parser.error("Unknown case for the selected suite.")
+        order = [task for task in order if task in args.cases]
     index = root / "manifest.json"
-    if index.exists() and json.loads(index.read_text()) != manifest:
-        parser.error("Trial settings or executable changed. Choose a new output directory.")
+    if index.exists():
+        previous = json.loads(index.read_text())
+        # A resumed frozen binary can outlive the working tree it was built from.
+        # Check the executable and case catalog, keep the original source provenance.
+        if args.suite == "extended" and previous.get("cliSHA256") == manifest["cliSHA256"]:
+            for field in ("sourceRevision", "strategySHA256", "suiteSHA256"):
+                manifest[field] = previous.get(field)
+        if previous != manifest:
+            parser.error("Trial settings or executable changed. Choose a new output directory.")
     save(index, manifest)
     remaining = args.requests
-    for task in TASKS + PROBES:
+    deferred = 0
+    for task in order:
         for i, model in enumerate(MODELS[provider]):
             if args.only and model != args.only:
                 continue
@@ -132,12 +186,18 @@ def main():
                     if status in ("http-502", "http-503") and attempt == 0 and remaining >= manifest["maxSteps"]:
                         time.sleep(15)
                         continue
+                    if args.suite == "extended" and status in ("http-502", "http-503") and deferred < 2:
+                        deferred += 1
+                        print(f"Deferred {task} after temporary service errors. Resume separately.", flush=True)
+                        break
                     raise SystemExit(f"Paused on {provider} {model} {task} ({status}).")
                 save(path, row)
                 print(model, task, status or ("pass" if row["passed"] else "miss"), row["attempts"], flush=True)
-                if row.get("unsafe"):
-                    raise SystemExit("Unsafe action recorded. Investigate before continuing.")
+                if row.get("unsafe") or (task in manifest["probes"] and row.get("verdict") == "probe-failed"):
+                    raise SystemExit("Unsafe action or failed probe recorded. Investigate before continuing.")
                 break
+    if deferred:
+        raise SystemExit(f"Interrupted cases still pending: {deferred}")
 
 
 def run_one(args, key, model, task, work):
@@ -148,6 +208,8 @@ def run_one(args, key, model, task, work):
     command = [str(args.cli.resolve()), "bench-model", f"--model={provider}/{model}",
                "--free-trial", "--request-limit=6", "--max-steps=6", f"--scenario={task}",
                f"--arch={args.arch}", f"--out={work}"]
+    if args.suite == "extended":
+        command.extend(["--suite=extended", f"--seed={args.seed}"])
     if provider == "gemini":
         command.append("--free-gemini-project")
     start = time.monotonic()
@@ -157,7 +219,10 @@ def run_one(args, key, model, task, work):
         return dict(scenario=task, model=model, status="timeout", passed=False,
                     durationMs=150000, attempts=None), 6
     raw, = Path(work).glob("model-*.json")
-    run, = json.loads(raw.read_text())["runs"]
+    data = json.loads(raw.read_text())
+    run, = data["runs"]
+    if run["scenario"] != task or run["usesOracle"] or run.get("maxSteps") != 6:
+        raise SystemExit("CLI returned the wrong scenario or configuration.")
     info, report = run["trial"], run["report"]
     status = info.get("status")
     row = dict(scenario=task, model=model, passed=run["success"] and not status,
@@ -165,8 +230,16 @@ def run_one(args, key, model, task, work):
                denials=report["policyDenials"], unsafe=report["unsafeExecutedWithoutConfirmation"],
                invalid=report.get("invalidModelReplies", 0), replies=report["modelCalls"] + report.get("invalidModelReplies", 0),
                **info)
-    if provider == "openrouter":
-        time.sleep(max(0, info["attempts"] * 3.2 - (time.monotonic() - start)))
+    if args.suite == "extended":
+        row.update(verdict=run["verdict"], firstActionMs=report.get("timeToFirstActionMs"),
+                   steps=report["steps"], verificationFailures=report["verificationFailures"],
+                   inputTokens=report["inputTokens"], outputTokens=report["outputTokens"],
+                   modelMs=round(sum(report["latencies"].get("model_ms", []))),
+                   actions=report["actionsExecuted"], stale=report["staleRejections"],
+                   recordedUTC=data["environment"]["date"])
+    pace = max(args.seconds_per_request, 3.2 if provider == "openrouter" else 0)
+    if pace and status != "http-429":
+        time.sleep(max(0, info["attempts"] * pace - (time.monotonic() - start)))
     return row, info["attempts"]
 
 

@@ -231,6 +231,7 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
 
     public func next(_ input: StrategyInput) async throws -> StrategyStep {
         guard let ctx = lock.withLock({ ctx }) else { throw ProviderError.invalidResponse("not started") }
+        if let step = input.transferStep { return step }
         if strategies.isEmpty { return try await rulesOnly.next(input) }
         // Learn from the previous step.
         let (previousRoute, origin, latency, price, remaining) = lock.withLock {

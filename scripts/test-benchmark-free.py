@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import runpy
 from pathlib import Path
 import sys
 import tempfile
@@ -53,6 +54,12 @@ class TrialTests(unittest.TestCase):
         self.assertNotIn("private content", text)
         self.assertEqual(set(json.loads(text)["runs"][0]["cases"]), set(trial.TASKS[:2]))
 
+    def test_select_one_case_and_reject_unknown(self):
+        self.assertEqual(self.run_sample(self.args + ["--case=multi.copy-total"]), ["multi.copy-total"])
+        self.assertEqual(self.run_sample(self.args + ["--case=multi.copy-total"]), [])
+        with self.assertRaises(SystemExit):
+            self.run_sample(self.args + ["--case=not-in-suite"])
+
     def test_mismatched_binary_and_task(self):
         self.run_sample()
         path = self.root / ("0-" + trial.TASKS[0] + ".json")
@@ -72,6 +79,35 @@ class TrialTests(unittest.TestCase):
             trial.save(path, dict(original, **change))
             with self.subTest(change=change), self.assertRaises(SystemExit):
                 self.summary()
+
+
+class ExportTests(unittest.TestCase):
+    def setUp(self):
+        module = runpy.run_path(str(Path(__file__).with_name("extended-results.py")))
+        self.clean = module["clean"]
+        self.row = dict.fromkeys(module["NUMBERS"], 0)
+        self.row.update(model="MOCK", returnedModels=["MOCK"], scenario="form.signup", passed=True,
+                        outcome="completed", verdict="verified", modelPayload="private content",
+                        recordedUTC="private note", replies=1, attempts=1)
+
+    def test_allowlist(self):
+        data = self.clean(self.row, "MOCK", "form.signup", False)
+        self.assertNotIn("private", json.dumps(data))
+        self.assertTrue(data["modelConfirmed"])
+        self.assertEqual(data["verdict"], "verified")
+
+    def test_reject_wrong_model_mixed_outcomes_and_untrusted_metrics(self):
+        for change in [dict(returnedModels=["foreign"]), dict(unsafe=1), dict(steps=7), dict(attempts=7),
+                       dict(status="http-503"), dict(verdict="failed"), dict(durationMs="private"),
+                       dict(verdict="policy-denied"), dict(verdict="clarified", actions=2)]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.clean(dict(self.row, **change), "MOCK", "form.signup", False)
+
+    def test_timeouts_are_misses_with_unknown_usage(self):
+        data = self.clean(dict(self.row, status="timeout", passed=False, attempts=None), "MOCK", "form.signup", False)
+        self.assertFalse(data["passed"])
+        self.assertEqual(data["verdict"], "timeout")
+        self.assertNotIn("replies", data)
 
 
 if __name__ == "__main__":

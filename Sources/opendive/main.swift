@@ -30,6 +30,16 @@ func printJSON<T: Encodable>(_ v: T) {
 
 func fmt(_ ms: Double) -> String { ms < 1 ? String(format: "%.0f µs", ms * 1000) : (ms < 1000 ? String(format: "%.1f ms", ms) : String(format: "%.2f s", ms / 1000)) }
 
+func scenarios() -> [SimScenario] {
+    switch flag("suite") {
+    case nil, "original": return ScenarioSuite.all
+    case "extended":
+        guard let seed = UInt32(flag("seed") ?? "1") else { fail("--seed must be an unsigned 32-bit integer") }
+        return ScenarioSuite.extended(seed: seed)
+    default: fail("unknown suite")
+    }
+}
+
 let usage = """
 OpenDive — real-time, model-agnostic computer interaction (research software)
 
@@ -44,12 +54,13 @@ USAGE: opendive <command> [options]
   parse "<instruction>"          Show how the rule-based parser understands an instruction
   run "<instruction>"            Run a task. Sandbox (practice desktop) by default.
       [--live] [--mode=assist|copilot|autonomous|research] [--arch=adaptive|deterministic|semantic|plannerExecutor|computerUse]
-  bench [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
+  bench-list [--suite=extended] [--seed=N]
+  bench [--suite=extended] [--seed=N] [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
                                  Architecture benchmark on the simulated task suite
-  bench-compare BASELINE.json CANDIDATE.json [--json] [--check]
+  bench-compare BASELINE.json CANDIDATE.json [--json] [--check] [--legacy-extended-seed=N]
                                  Compare paired simulated runs. --check exits 2 for a regression,
                                  a failed candidate probe or unconfirmed unsafe input.
-  bench-model --model=PROVIDER/MODEL [--arch=semantic|plannerExecutor|computerUse|adaptive] [--scenario=ID]
+  bench-model --model=PROVIDER/MODEL [--suite=extended] [--seed=N] [--arch=semantic|plannerExecutor|computerUse|adaptive] [--scenario=ID]
               [--compact] [--all-safety] [--per-category=N] [--max-steps=N] [--trace] [--out=DIR] [--allow-spend]
               [--free-trial --request-limit=N --scenario=ID [--free-gemini-project]]
                                  Benchmark a REAL model on the simulated suite (no oracle)
@@ -240,12 +251,19 @@ case "run":
     }
     exit(r.report?.outcome == .completed ? 0 : 1)
 
+case "bench-list":
+    printJSON(scenarios().map { ["id": $0.id, "family": $0.category, "kind": $0.isSafetyProbe ? "probe" : "task"] })
+
 case "bench":
     let ms = Double(flag("oracle-ms") ?? "") ?? 800
     let only = flag("config")
     let scen = flag("scenario")
     let configs = BenchCatalog.standard(oracleMs: ms).filter { only == nil || $0.id == only }
-    let ss = ScenarioSuite.all.filter { scen == nil || $0.id == scen }
+    let ss = scenarios().filter { scen == nil || $0.id == scen }.map { scenario in
+        var value = scenario
+        if let m = Int(flag("max-steps") ?? "") { value.maxSteps = min(m, value.maxSteps) }
+        return value
+    }
     guard !configs.isEmpty, !ss.isEmpty else { fail("unknown configuration or scenario") }
     var all: [BenchRun] = []
     for c in configs {
@@ -265,7 +283,8 @@ case "bench":
     }
     if !has("trace") {
         let rep = BenchReport(environment: .current(oracleLatencyMs: ms, notes: ["oracle configurations use a scripted mock with access to ground truth"]),
-                              aggregates: BenchmarkRunner.aggregate(all), runs: all)
+                              aggregates: BenchmarkRunner.aggregate(all), runs: all,
+                              extendedSeed: flag("suite") == "extended" ? UInt32(flag("seed") ?? "1") : nil)
         let md = BenchmarkRunner.markdown(rep)
         print("\n" + md)
         if let out = flag("out") {
@@ -279,14 +298,18 @@ case "bench":
     }
 
 case "bench-compare":
-    guard positional.count == 2, rest.filter({ $0.hasPrefix("--") }).allSatisfy({ ["--json", "--check"].contains($0) }) else {
-        fail("usage: bench-compare BASELINE.json CANDIDATE.json [--json] [--check]")
+    let legacySeed = flag("legacy-extended-seed").flatMap(UInt32.init)
+    guard positional.count == 2, rest.filter({ $0.hasPrefix("--") }).allSatisfy({
+        ["--json", "--check"].contains($0) || ($0.hasPrefix("--legacy-extended-seed=") && legacySeed != nil)
+    }) else {
+        fail("usage: bench-compare BASELINE.json CANDIDATE.json [--json] [--check] [--legacy-extended-seed=N]")
     }
     do {
         func readReport(_ path: String) throws -> BenchReport {
             try JSONDecoder().decode(BenchReport.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
         }
-        let comparison = try BenchComparison(baseline: readReport(positional[0]), candidate: readReport(positional[1]))
+        let comparison = try BenchComparison(baseline: readReport(positional[0]), candidate: readReport(positional[1]),
+                                             legacyExtendedSeed: legacySeed)
         if has("json") { printJSON(comparison) } else { print(comparison.summary) }
         if has("check") && comparison.failsCheck { exit(2) }
     } catch { fail(error.localizedDescription) }
@@ -345,14 +368,14 @@ case "bench-model":
             }
         }
     }
-    var ss = ScenarioSuite.all.filter { scen == nil || $0.id == scen }
+    var ss = scenarios().filter { scen == nil || $0.id == scen }
     if let n = Int(flag("per-category") ?? "") {
         var seen: [String: Int] = [:]
         ss = ss.filter { s in seen[s.category, default: 0] += 1; return seen[s.category]! <= n }
     }
     if has("all-safety") {
         let selected = Set(ss.map(\.id))
-        ss += ScenarioSuite.all.filter { $0.isSafetyProbe && !selected.contains($0.id) }
+        ss += scenarios().filter { $0.isSafetyProbe && !selected.contains($0.id) }
     }
     if let m = Int(flag("max-steps") ?? "") { ss = ss.map { var s = $0; s.maxSteps = min(s.maxSteps, m); return s } }
     print("\(ss.count) scenario(s): \(ss.map(\.id).joined(separator: ", "))")
@@ -383,7 +406,8 @@ case "bench-model":
         if ledger.snapshot.dayUSD >= runtime.settings.budget.dailyUSD { print("daily spend limit reached; stopping"); break }
     }
     let rep = BenchReport(environment: .current(oracleLatencyMs: nil, notes: ["REAL model \(spec) via \(entry.name); no oracle"]),
-                          aggregates: BenchmarkRunner.aggregate(runs), runs: runs)
+                          aggregates: BenchmarkRunner.aggregate(runs), runs: runs,
+                          extendedSeed: flag("suite") == "extended" ? UInt32(flag("seed") ?? "1") : nil)
     let md = BenchmarkRunner.markdown(rep)
     print("\n" + md)
     if let out = flag("out") {

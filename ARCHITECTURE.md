@@ -11,6 +11,12 @@ The current macOS client is a native Swift application. Windows and Linux client
 
 An Anthropic computer-use tool block may enter this loop as soon as the block completes. Batched steps still pass through the same gate individually.
 
+## Completion evidence
+
+The orchestrator derives checks from explicit user instructions or task criteria. [CompletionEvidence.swift](Sources/OpenDiveCore/Orchestration/CompletionEvidence.swift) handles narrow numeric transfers and submitted searches. The session holds source values and destination identity in memory until the task finishes. The model sees scoped screen evidence through the untrusted content renderer. A local strategy may propose the next step. Every write still needs the policy gate and fresh target checks. Ambiguous sources, changed text and incorrect destinations prevent a verified finish.
+
+The [extended simulator](Sources/OpenDiveCore/Simulation/ExtendedScenarios.swift) has independent state and event checks. The runner reports both the agent’s outcome and the evaluator’s verdict. It never injects simulator node keys or expected answers into runtime decisions. The original 29-task suite remains available.
+
 ## Where to change behavior
 
 - [OpenDiveCore](Sources/OpenDiveCore) contains value types, policy, orchestration, rules, model adapters, simulation and evaluation. Keep operating system APIs behind protocols.

@@ -175,7 +175,9 @@ public enum IntentParser {
         case .toggle(let t, _): return targetOK(t)
         case .setField(let f, let v):
             let quoted = v.hasPrefix("\"") || v.hasPrefix("“")
-            return targetOK(f) && (quoted || !v.lowercased().contains(" and "))
+            // A balanced quoted value was unwrapped by parseClauseRaw. A leftover
+            // opening quote can mean the next instruction was absorbed into the field.
+            return targetOK(f) && !quoted && !v.lowercased().contains(" and ")
         case .typeText(_, let f): return f.map(targetOK) ?? true
         case .drag(let a, let b): return targetOK(a) && targetOK(b)
         default: return true
@@ -231,9 +233,11 @@ public enum IntentParser {
         }
         if let m = match(c, "^(?:type|write)\\s+(.+)$") { return [.typeText(unquote(m[1]), into: nil)] }
         if let m = match(c, "^(?:set|change)\\s+(?:the\\s+)?(.+?)\\s+(?:to|as)\\s+(.+)$") {
+            if m[2].range(of: #"^["“][^"”]*["”]\s*\S+"#, options: .regularExpression) != nil { return nil }
             return [.setField(field: unquote(m[1]), value: unquote(m[2]))]
         }
         if let m = match(c, "^(?:fill in|fill|enter)\\s+(?:the\\s+)?(.+?)\\s+with\\s+(.+)$") {
+            if m[2].range(of: #"^["“][^"”]*["”]\s*\S+"#, options: .regularExpression) != nil { return nil }
             return [.setField(field: unquote(m[1]), value: unquote(m[2]))]
         }
         if let m = match(c, "^(?:check|tick|enable|turn on|switch on)\\s+(?:the\\s+)?(.+)$") { return [.toggle(target: unquote(m[1]), on: true)] }
@@ -306,7 +310,7 @@ public enum DeterministicGrounder {
         let src = ProposalSource.deterministic(rule: "intent-parser")
         func find(_ phrase: String, roles: [String]? = nil) -> ElementMatch? {
             guard let m = ElementMatcher.bestMatch(for: phrase, in: state.elements, roles: roles),
-                  m.score >= minScore, m.margin >= minMargin || m.score >= 0.97 else { return nil }
+                  m.score >= minScore, m.margin >= minMargin || (m.score >= 0.97 && m.margin > 0) else { return nil }
             return m
         }
         func conf(_ m: ElementMatch) -> Double { min(1, m.score * min(1, 0.6 + m.margin * 2)) }

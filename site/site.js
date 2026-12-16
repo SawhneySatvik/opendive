@@ -162,3 +162,46 @@ if (demo) {
   review()
   demo.hidden = false
 }
+
+// Keep all benchmark data in the HTML so the page also works from a local checkout.
+const filters = document.querySelector(".bench-filters")
+if (filters) {
+  const table = document.querySelector("#cases table")
+  const family = filters.querySelector("[data-bench-family]")
+  const route = filters.querySelector("[data-bench-route]")
+  const outcome = filters.querySelector("[data-bench-outcome]")
+  const status = filters.querySelector('[role="status"]')
+  const update = () => {
+    let count = 0
+    table.querySelectorAll("[data-route]").forEach(cell => {
+      cell.hidden = Boolean(route.value && route.value !== cell.dataset.route)
+    })
+    for (const row of table.tBodies[0].rows) {
+      const match = Array.from(row.querySelectorAll("td")).some(cell => !cell.hidden && (
+        !outcome.value || cell.dataset.result === outcome.value ||
+        (outcome.value === "miss" && cell.dataset.result === "false")
+      ))
+      row.hidden = Boolean((family.value && row.dataset.family !== family.value) || !match)
+      if (!row.hidden) count++
+    }
+    status.textContent = count + (count === 1 ? " case" : " cases")
+    table.parentElement.scrollTo(0, 0)
+  }
+  const reset = () => {
+    family.value = route.value = outcome.value = ""
+    update()
+  }
+  filters.addEventListener("change", update)
+  filters.querySelector("button").addEventListener("click", reset)
+  filters.hidden = false
+  update()
+  function revealCase() {
+    if (!location.hash.startsWith("#case-")) return
+    const row = document.getElementById(location.hash.slice(1))
+    if (!row || !table.contains(row)) return
+    if (row.hidden) reset()
+    row.scrollIntoView({ block: "center" })
+  }
+  addEventListener("hashchange", revealCase)
+  addEventListener("load", revealCase)
+}

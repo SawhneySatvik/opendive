@@ -26,13 +26,18 @@ public final class DeterministicStrategy: AgentStrategy, @unchecked Sendable {
     }
 
     public func next(_ input: StrategyInput) async throws -> StrategyStep {
-        lock.withLock { step(input) }
+        if let step = input.transferStep { return step }
+        return lock.withLock { step(input) }
     }
 
     private var attempts = 0
     public var maxAttemptsPerStep = 3
 
     private func step(_ input: StrategyInput) -> StrategyStep {
+        if case .setField(let name, _) = parsed.steps.first,
+           input.state.elements.filter({ $0.isEditableText && $0.displayName.caseInsensitiveCompare(name) == .orderedSame }).count > 1 {
+            return .ask(question: "More than one field matches. Which one should I edit?")
+        }
         if parsed.confidence < 1 {
             return .fail(reason: RuleHelp.notUnderstood(parsed))
         }

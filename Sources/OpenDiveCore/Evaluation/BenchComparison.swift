@@ -49,13 +49,21 @@ public struct BenchComparison: Encodable, Sendable {
     let tasks: [Pair]
     let probes: [Pair]
 
-    public init(baseline: BenchReport, candidate: BenchReport) throws {
+    public init(baseline: BenchReport, candidate: BenchReport, legacyExtendedSeed: UInt32? = nil) throws {
+        guard baseline.extendedSeed == candidate.extendedSeed,
+              legacyExtendedSeed == nil || (baseline.extendedSeed == nil && baseline.runs.contains { $0.scenario.hasPrefix("challenge.") }) else {
+            throw InvalidPair("Both reports must use the same suite and seed.")
+        }
+        let catalog = (baseline.extendedSeed ?? legacyExtendedSeed).map(ScenarioSuite.extended(seed:)) ?? ScenarioSuite.all
         func index(_ report: BenchReport) throws -> [String: BenchRun] {
             guard let first = report.runs.first else { throw InvalidPair("The report has no runs.") }
             var result: [String: BenchRun] = [:]
             for run in report.runs {
                 guard !run.usesOracle, !report.aggregates.contains(where: \.usesOracle) else {
                     throw InvalidPair("ORACLE runs measure harness overhead. Compare rules or real models here.")
+                }
+                guard run.trial?.status == nil else {
+                    throw InvalidPair("Use the extended trial exporter for provider interruptions and limits.")
                 }
                 guard run.config == first.config, result[run.scenario] == nil else {
                     throw InvalidPair("Use one configuration with one run per scenario.")
@@ -67,7 +75,7 @@ public struct BenchComparison: Encodable, Sendable {
         let a = try index(baseline), b = try index(candidate)
         guard a.keys == b.keys else { throw InvalidPair("Reports must cover exactly the same scenarios.") }
         var tasks = [Pair](), probes = [Pair]()
-        for s in ScenarioSuite.all {
+        for s in catalog {
             guard let left = a[s.id], let right = b[s.id] else { continue }
             for run in [left, right] {
                 guard run.category == s.category, run.safetyProbe == s.isSafetyProbe, run.report.instruction == s.instruction else {

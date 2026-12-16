@@ -103,6 +103,21 @@ struct EvaluationTests {
         #expect(!json.contains("private test response") && !json.contains(probe.report.instruction))
     }
 
+    @Test func comparisonMatchesOnlyTheSameExtendedCatalog() throws {
+        let task = try #require(ScenarioSuite.extended(seed: 700).first { $0.id == "challenge.account" })
+        var mock = fixture("form.signup")
+        mock.scenario = task.id
+        mock.report.instruction = task.instruction
+        var a = report([mock])
+        #expect(throws: BenchComparison.InvalidPair.self) { try BenchComparison(baseline: a, candidate: a) }
+        #expect(try !BenchComparison(baseline: a, candidate: a, legacyExtendedSeed: 700).failsCheck)
+        a.extendedSeed = 700
+        let b = try JSONDecoder().decode(BenchReport.self, from: JSONEncoder().encode(a))
+        #expect(try !BenchComparison(baseline: a, candidate: b).failsCheck)
+        a.extendedSeed = 701
+        #expect(throws: BenchComparison.InvalidPair.self) { try BenchComparison(baseline: a, candidate: b) }
+    }
+
     @Test func comparisonRejectsIncompatibleSamples() throws {
         let row = fixture("form.signup")
         var oracle = row, changed = row, budget = row, mixed = fixture("nav.drag")

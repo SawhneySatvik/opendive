@@ -200,12 +200,12 @@ public final class AnthropicComputerUseSession: ComputerUseSession, @unchecked S
             switch r.status {
             case .ok:
                 var parts: [JSONValue] = []
-                if let t = r.text { parts.append(["type": "text", "text": .string(t)]) }
+                if let t = r.text { parts.append(["type": "text", "text": .string(StateRenderer.untrusted(t))]) }
                 if let img = r.image { parts.append(AnthropicWire.imageBlock(img)) }
                 if parts.isEmpty { parts.append(["type": "text", "text": "OK"]) }
                 block["content"] = .array(parts)
             case .error(let msg):
-                block["content"] = .string("Error: \(msg)")
+                block["content"] = .string(StateRenderer.untrusted("Error: \(msg)"))
                 block["is_error"] = true
             case .notExecuted:
                 block["content"] = "Not executed: an earlier computer action in this turn failed."

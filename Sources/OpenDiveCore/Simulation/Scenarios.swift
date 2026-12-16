@@ -35,12 +35,16 @@ public struct SimScenario: Sendable {
     public var disturbances: [Disturbance] = []
     public var appLatencyMs: Double = 0
     public var maxSteps = 20
+    public var simulatedOCR: [OCRSpan] = []
+    public var stopAfterFirstAction = false
+    public var requiresClarification = false
     public var build: @Sendable () -> (apps: [SimApp], frontmost: String)
 
     public func makeDesktop(clock: any MonotonicClock = SystemMonotonicClock(), renderer: (any SimRenderer)? = nil,
                             config: SimConfig? = nil) -> SimDesktop {
         let (apps, front) = build()
         var c = config ?? SimConfig()
+        if !simulatedOCR.isEmpty { c.ocr = simulatedOCR }
         c.appLatencyMs = max(c.appLatencyMs, appLatencyMs)
         return SimDesktop(apps: apps, frontmost: front, config: c, renderer: renderer, clock: clock)
     }

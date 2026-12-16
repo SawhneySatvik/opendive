@@ -56,13 +56,18 @@ public enum ConditionEvaluator {
         case .elementAbsent(let q):
             return s.elements.contains(where: q.matches) ? .unsatisfied : (s.accessibilityComplete ? .satisfied : .unknown)
         case .elementValue(let q, let v):
-            guard let e = s.elements.first(where: q.matches) else { return .unknown }
-            return (e.value ?? "") == v ? .satisfied : .unsatisfied
+            let matches = s.elements.filter(q.matches)
+            guard matches.count == 1, let e = matches.first, !e.isSecure else { return .unknown }
+            guard let observed = e.value else { return .unknown }
+            return observed == v ? .satisfied : .unsatisfied
         case .elementValueContains(let q, let v):
-            guard let e = s.elements.first(where: q.matches) else { return .unknown }
-            return (e.value ?? "").localizedCaseInsensitiveContains(v) ? .satisfied : .unsatisfied
+            let matches = s.elements.filter(q.matches)
+            guard matches.count == 1, let e = matches.first, !e.isSecure else { return .unknown }
+            guard let observed = e.value else { return .unknown }
+            return observed.localizedCaseInsensitiveContains(v) ? .satisfied : .unsatisfied
         case .elementSelected(let q, let want):
-            guard let e = s.elements.first(where: q.matches) else { return .unknown }
+            let matches = s.elements.filter(q.matches)
+            guard matches.count == 1, let e = matches.first, !e.isSecure else { return .unknown }
             let on = e.isSelected || e.value == "1" || e.value?.lowercased() == "true"
             return on == want ? .satisfied : .unsatisfied
         case .focusedElementEditable:

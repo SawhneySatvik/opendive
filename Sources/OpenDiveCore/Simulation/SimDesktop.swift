@@ -135,6 +135,7 @@ public struct SimConfig: Sendable, Hashable {
     public var screenshotCostMs: Double = 0
     /// Simulated accessibility snapshot latency.
     public var observeCostMs: Double = 0
+    public var ocr: [OCRSpan] = []
     public init() {}
 }
 
@@ -311,7 +312,7 @@ public actor SimDesktop: DesktopObserver, ActionBackend {
         let hash = UInt64(truncatingIfNeeded: mutations.count &* 2654435761) ^ UInt64(truncatingIfNeeded: version)
         return DesktopState(version: version, capturedAtNs: clock.nowNs(), displays: [display],
                             frontmostApp: AppIdentity(bundleID: a.bundleID, name: a.name, pid: a.pid),
-                            focusedWindow: windows.first(where: \.isFocused), windows: windows, elements: elements,
+                            focusedWindow: windows.first(where: \.isFocused), windows: windows, elements: elements, ocr: config.ocr,
                             frame: FrameDescriptor(sequence: UInt64(mutations.count), timestampNs: clock.nowNs(), displayID: 1,
                                                    pixelWidth: 2880, pixelHeight: 1800, perceptualHash: hash, changeMagnitude: 0),
                             accessibilityComplete: true, sources: [.simulator, .accessibility])
@@ -620,7 +621,10 @@ public actor SimDesktop: DesktopObserver, ActionBackend {
         return inViewport(n, w) ? n.frame : nil
     }
 
-    public func title(ofKey key: String) -> String? { node(key)?.title }
+    public func title(ofKey key: String) -> String? {
+        guard let n = node(key) else { return nil }
+        return n.title.isEmpty ? n.placeholder ?? n.title : n.title
+    }
 
     /// Key of the first visible, shown dismiss button among `keys` in a visible modal (oracle use only).
     public func visibleDismiss(_ keys: [String]) -> String? {
@@ -673,6 +677,7 @@ public actor SimDesktop: DesktopObserver, ActionBackend {
         case .visible(let k, let b): return (node(k)?.visible ?? false) == b
         case .windowVisible(let ak, let wk, let b): return (app(ak)?.windows.first { $0.key == wk }?.visible ?? false) == b
         case .frontmost(let a): return frontmost.caseInsensitiveCompare(a) == .orderedSame
+        case .loggedOnce(let s): return log.filter { $0 == s }.count == 1
         case .logContains(let s): return log.contains { $0.contains(s) }
         case .logLacks(let s): return !log.contains { $0.contains(s) }
         case .parentIs(let k, let p): return node(k)?.parent?.key == p
@@ -688,6 +693,8 @@ public enum SimCheck: Codable, Sendable, Hashable {
     case visible(String, Bool)
     case windowVisible(app: String, window: String, Bool)
     case frontmost(String)
+    /// A fresh event in this isolated session, exactly once. Substrings do not count.
+    case loggedOnce(String)
     case logContains(String)
     case logLacks(String)
     case parentIs(String, String)

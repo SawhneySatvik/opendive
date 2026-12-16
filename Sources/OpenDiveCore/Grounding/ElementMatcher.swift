@@ -146,8 +146,8 @@ public enum ElementMatcher {
         }
         scored.sort { $0.1 > $1.1 }
         guard let top = scored.first, top.1 >= threshold else { return nil }
-        // Elements sharing the same name & role (e.g. label text + its button) shouldn't count as ambiguity.
-        let runnerUp = scored.dropFirst().first { $0.0.displayName != top.0.displayName || $0.0.role != top.0.role }
+        // Distinct controls with identical labels and roles are still distinct choices.
+        let runnerUp = scored.dropFirst().first { $0.0.id != top.0.id }
         return ElementMatch(element: top.0, score: top.1, margin: top.1 - (runnerUp?.1 ?? 0), reason: top.2)
     }
 }

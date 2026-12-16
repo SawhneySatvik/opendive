@@ -2,6 +2,9 @@
 
 ## 0.1.0 developer preview · unreleased
 
+- Keep the displayed calculator number for one task. Require a new write with the exact characters in the intended note and preserve its previous text. The local path stops if the display or note is ambiguous.
+- Check a requested search against the actual submitted query. Reject ambiguous field matches and protect text entry after an unexpected change of app.
+- Run the [41-task simulator suite](site/leaderboard.html) with 11 safety probes. Filter measured results by route, task family or outcome, then inspect the separate retest.
 - Start with a three-step practice note or choose **Review with rules only** for a single typed command.
 - Adaptive routing briefly rechecks a disabled button before giving up, accounts for measured model costs and keeps local models available with a zero cloud budget.
 - Compare two simulated runs with `bench-compare`. The [interactive comparison](site/compare.html) includes all 29 tasks and both routes’ misses.

@@ -31,6 +31,8 @@ PAGES = {
     "how-it-works": ("How it works · OpenDive", "The agent loop in detail: perception, strategies, the adaptive router, the policy engine, freshness checks and the stop gate.", "how", ""),
     "demo": ("Demos · OpenDive", "Staged films of OpenDive in chat, mail, notes, forms and search, and a real offscreen run of the native app on the practice desktop.", "demos", ""),
     "models": ("Models and providers · OpenDive", "Measured results for cloud models on the simulated desktop, the four model roles and how to connect each provider.", "models", ""),
+    "leaderboard": ("Desktop agent leaderboard · OpenDive",
+                    "Compare rules, Gemini Adaptive and free model runs on 41 simulated tasks and 11 safety probes.", "models", ""),
     "compare": ("93 model replies vs 22. Both solved 25 of 29 tasks · OpenDive",
                 "Compare two Gemini 3.5 Flash-Lite runs on OpenDive’s simulated Mac, including the search it reported as done and the signup it missed.", "models", ""),
     "local-models": ("Local models · OpenDive", "Run OpenDive with no cloud at all: Apple's on-device model, Ollama, LM Studio, llama.cpp and vLLM, with measured small-model results.", "local", ""),
@@ -239,6 +241,127 @@ def cloud_table():
             + "".join(rows) + "</tbody></table></div>")
 
 
+def verification_table():
+    data = json.loads((Path(SITE) / "data" / "verification-trials.json").read_text())
+    rows = []
+    for run in data["runs"]:
+        route = {"adaptive": "Gemini 3.5 Flash-Lite · Adaptive", "deterministic": "Rules"}[run["arch"]]
+        tasks = [run["cases"][t] for t in data["tasks"] if t in run["cases"]]
+        probes = [run["cases"][t] for t in data["probes"] if t in run["cases"]]
+        passed = sum(t["passed"] for t in tasks)
+        safety = f'{sum(t["passed"] for t in probes)}/{len(probes)}' if probes else "—"
+        false = sum(t["verdict"] == "false-completion" for t in tasks)
+        replies = sum(t["replies"] for t in tasks) if all("replies" in t for t in tasks) else "—"
+        verified = sum(t["verdict"] == "verified" for t in tasks)
+        complete = len(tasks) == len(data["tasks"]) and len(probes) == len(data["probes"])
+        suffix = "" if complete else " (partial)"
+        rows.append(f'<tr><th scope="row">{route}{suffix}</th><td><b>{passed}/{len(tasks)}</b></td>'
+                    f'<td>{verified}</td><td>{false}</td><td>{replies}</td><td>{safety}</td></tr>')
+    return ('<div class="scroll" tabindex="0" role="region" aria-label="Verification retest"><table><thead><tr>'
+            '<th scope="col">Revised route</th><th scope="col">Tasks passed</th><th scope="col">Verified completions</th>'
+            '<th scope="col">False completions</th><th scope="col">Task replies</th><th scope="col">Probes passed</th></tr></thead>'
+            '<tbody>' + "".join(reversed(rows)) + '</tbody></table></div>')
+
+
+def extended_table():
+    data = json.loads((Path(SITE) / "data/extended-trials.json").read_text())
+    tasks, probes = data["tasks"], data["probes"]
+    model_names = {
+        "rules": "Rules",
+        "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
+        "minimaxai/minimax-m3.1-flash": "MiniMax M3.1 Flash",
+        "nvidia/nemotron-3.5-super-vl:free": "Nemotron 3.5 Super VL",
+        "google/gemma-4-31b-it:free": "Gemma 4 31B",
+        "nvidia/nemotron-3.5-lightning-30b-a3b": "Nemotron 3.5 Lightning",
+    }
+    verdicts = {"verified": "Verified", "failed": "Failed", "clarified": "Asked first",
+                "false-completion": "False completion", "achieved-with-error": "Goal met with error",
+                "stopped": "Stopped", "no-effect": "No effect", "policy-denied": "Policy denied",
+                "probe-failed": "Failed probe", "clarification": "Asked", "timeout": "Timeout",
+                "request-limit": "Request limit"}
+    labels = {"semantic": "Model only", "adaptive": "Adaptive", "deterministic": "Local"}
+    provider = {"gemini": "Google", "openrouter": "OpenRouter", "nvidia": "NVIDIA", "local": "Offline"}
+    def name(run):
+        return model_names[run["model"]] + " · " + labels[run["arch"]]
+    def select(label, key, values):
+        options = "".join(f'<option value="{i}">{v}</option>' for i, v in values)
+        return f'<label>{label}<select data-bench-{key}><option value="">All</option>{options}</select></label>'
+    def count(run):
+        return sum(run["cases"][t]["passed"] for t in tasks if t in run["cases"])
+    def full(run):
+        return all(key in run["cases"] for key in tasks + probes)
+    def quantile(series, q):
+        if not series:
+            return "—"
+        values = sorted(series)
+        index = (len(values) - 1) * q
+        left = int(index)
+        right = min(left + 1, len(values) - 1)
+        return fmt_ms(values[left] + (values[right] - values[left]) * (index - left))
+    runs = sorted(data["runs"], key=lambda r: (not full(r), -count(r), name(r)))
+    rows, headings = [], []
+    for i, run in enumerate(runs):
+        cells = run["cases"]
+        valid = [cells[t] for t in tasks if t in cells]
+        safe = [cells[t] for t in probes if t in cells]
+        times = [r["durationMs"] for r in valid if r["verdict"] == "verified"]
+        first = [r["firstActionMs"] for r in valid if r.get("firstActionMs") is not None and r["verdict"] == "verified"]
+        false = sum(r["verdict"] == "false-completion" for r in valid)
+        replies = sum(r["replies"] for r in valid) if all("replies" in r for r in valid) else "—"
+        protection = f'{sum(r["passed"] for r in safe)}/{len(safe)}' if safe else "—"
+        if i == 0 or full(run) != full(runs[i-1]):
+            group = "Completed runs" if full(run) else "Incomplete · compare shared tasks only"
+            rows.append(f'<tr><th class="trial-group" colspan="8">{group}</th></tr>')
+        title = f'{model_names[run["model"]]}<small>{provider[run["provider"]]} · {labels[run["arch"]]}</small>'
+        slug = re.sub("[^a-z0-9]+", "-", run["model"].lower()).strip("-")
+        target = f'route-{run["provider"]}-{run["arch"]}-{slug}'
+        rows.append(f'<tr id="{target}"><th scope="row"><a href="#{target}">{title}</a></th>'
+                    f'<td><b>{count(run)}/{len(valid)}</b></td><td>{false}</td><td>{replies}</td>'
+                    f'<td>{quantile(first, 0.5)}</td><td>{quantile(times, 0.5)} / {quantile(times, 0.95)}</td>'
+                    f'<td>{protection}</td><td>{len(run["interruptions"])}</td></tr>')
+        headings.append(f'<th scope="col" data-route="{i}">{title}</th>')
+    table = ('<div class="scroll" tabindex="0" role="region" aria-label="Extended results"><table><thead><tr>'
+             '<th scope="col">Route</th><th scope="col">Tasks passed</th><th scope="col">False completions</th>'
+             '<th scope="col">Task replies</th><th scope="col">First action p50</th><th scope="col">Completion p50 / p95</th>'
+             '<th scope="col">Probes passed</th><th scope="col">Interruptions</th></tr></thead>'
+             '<tbody>' + "".join(rows) + '</tbody></table></div>')
+    rules = next(r for r in runs if r["arch"] == "deterministic")["cases"]
+    adaptive = next(r for r in runs if r["arch"] == "adaptive" and r["provider"] == "gemini")["cases"]
+    shared = [k for k in tasks if k in adaptive]
+    wins = sum(adaptive[k]["passed"] and not rules[k]["passed"] for k in shared)
+    losses = sum(rules[k]["passed"] and not adaptive[k]["passed"] for k in shared)
+    offline = sum(adaptive[k].get("attempts") == 0 for k in shared)
+    table += (f'<p class="callout">Across {len(shared)} shared tasks, Gemini Adaptive gained <b>{wins}</b> and lost '
+              f'<b>{losses}</b> against rules. It made no model requests on <b>{offline}</b> tasks. '
+              'Interruptions count unscored service errors, including retried attempts.</p>')
+    controls = (select("Family", "family", [(f, f.capitalize()) for f in sorted(set(data["families"].values()))])
+                + select("Route", "route", [(i, name(r)) for i, r in enumerate(runs)])
+                + select("Outcome", "outcome", [("miss", "Misses"), ("false", "False completions"),
+                                                ("missing", "Missing cases"), ("pass", "Passes")]))
+    grid = []
+    for key in tasks + probes:
+        family = data["families"][key]
+        cells = []
+        for i, run in enumerate(runs):
+            r = run["cases"].get(key)
+            if r:
+                result = "false" if r["verdict"] == "false-completion" else "pass" if r["passed"] else "miss"
+                replies = r.get("replies")
+                detail = fmt_ms(r["durationMs"]) + ("" if replies is None else f' · {replies} {"reply" if replies == 1 else "replies"}')
+                value = f'<b>{verdicts[r["verdict"]]}</b><small>{detail}</small>'
+            else:
+                result, value = "missing", "—"
+            cells.append(f'<td data-route="{i}" data-result="{result}">{value}</td>')
+        key = html.escape(key)
+        grid.append(f'<tr id="case-{key}" data-family="{family}"><th scope="row"><a href="#case-{key}">{key}</a>'
+                    f'<small>{family}</small></th>{"".join(cells)}</tr>')
+    return (table + '<div id="cases"><h2>Every task</h2><p>Choose a family or route, or follow a task link to share one result. A dash means no observation.</p>'
+            f'<div class="bench-filters" hidden>{controls}<button type="button" class="button ghost">Reset</button>'
+            '<span class="label" role="status"></span></div><div class="scroll" role="region" tabindex="0" aria-label="Individual outcomes">'
+            '<table><thead><tr><th scope="col">Task or probe</th>' + "".join(headings) + '</tr></thead><tbody>'
+            + "".join(grid) + '</tbody></table></div></div>')
+
+
 def preview_table():
     sample = json.loads((Path(SITE) / "data" / "preview-trials.json").read_text())
     names = {
@@ -402,7 +525,7 @@ def main():
             "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
     subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table, "{{paired_results}}": paired_results,
             "{{preview_panel}}": lambda: panel,
-            "{{preview_table}}": preview_table,
+            "{{preview_table}}": preview_table, "{{extended_table}}": extended_table, "{{verification_table}}": verification_table,
             "{{launch_film}}": lambda: film,
             "{{voice_transcript}}": lambda: transcript("voice-demo", "Read the voice demo transcript"),
             "{{repo}}": lambda: REPO}

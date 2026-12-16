@@ -184,6 +184,7 @@ public final class OracleStructuredModel: StructuredModel, @unchecked Sendable {
     let dismissKeys: [String]
     let config: OracleConfig
     let name: String
+    private let clarification: Bool
     private let state: Mutex<(index: Int, emitted: Int, rng: SplitMix64)>
 
     public init(sim: SimDesktop, scenario: SimScenario, config: OracleConfig, name: String = "oracle-structured") {
@@ -192,6 +193,7 @@ public final class OracleStructuredModel: StructuredModel, @unchecked Sendable {
         self.dismissKeys = scenario.disturbances.compactMap(\.dismissKey)
         self.config = config
         self.name = name
+        self.clarification = scenario.requiresClarification
         self.state = Mutex((0, 0, SplitMix64(seed: config.latency.seed)))
     }
 
@@ -271,8 +273,9 @@ public final class OracleStructuredModel: StructuredModel, @unchecked Sendable {
         }
         let emitted = stepsEmitted
         state.withLock { $0.emitted = emitted }
+        if clarification { status = "ask" }
         let v: JSONValue = ["thought": "oracle", "status": .string(status),
-                            "message": .string(status == "done" ? "Task complete." : status == "fail" ? "target not visible" : ""),
+                            "message": .string(clarification ? "Which field do you mean?" : status == "done" ? "Task complete." : status == "fail" ? "target not visible" : ""),
                             "actions": .array(actions)]
         return StructuredResponse(value: v, rawText: v.compactString(),
                                   usage: ModelUsage(inputTokens: text.count / 4, outputTokens: 30 + 25 * actions.count),

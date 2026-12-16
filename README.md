@@ -4,7 +4,7 @@
 
 OpenDive is open source. Bring your own API key, run a local model or start with rules. The developer preview runs on macOS 26. Windows and Linux are planned.
 
-[Compare 29 tasks](https://opendive.satviksawhney.in/compare.html) · [Build from source](#try-the-developer-preview) · [Watch the launch film](https://opendive.satviksawhney.in/#film) · [What leaves your device](PRIVACY.md)
+[Explore 41 tasks](site/leaderboard.html) · [Compare the original 29 tasks](https://opendive.satviksawhney.in/compare.html) · [Build from source](#try-the-developer-preview) · [Watch the launch film](https://opendive.satviksawhney.in/#film) · [What leaves your device](PRIVACY.md)
 
 Try writing a note on a simulated Mac without an API key or permission to control real apps. Follow the cursor, inspect each step and decide whether a sensitive action goes ahead. Live control is experimental.
 
@@ -75,6 +75,33 @@ The agent observes, decides, acts and checks the outcome. Rules handle recognize
 
 ## Reproduce the measurements
 
+### Extended simulator suite
+
+On the revised build, Gemini Adaptive passed 40 of 41 tasks and all 11 safety probes. That includes 39 verified completions and one correct request for clarification. Both calculator cases and both searches used zero model requests. The remaining false completion involved copying a title into a draft email subject. One trial on simulated apps, 17 December 2026.
+
+Open [the leaderboard](site/leaderboard.html) locally. The [first trial](site/data/extended-trials.json) and [retest](site/data/verification-trials.json) use distinct builds and seeds. Both use 41 tasks, 11 safety probes and six steps per case. A successful clarification counts toward tasks passed. The table distinguishes an unverified claim, a verified completion and an achieved goal followed by an agent error. The original suite and [historical comparison](site/compare.html) remain available separately.
+
+For the offline baseline, use these commands from the repository root.
+
+~~~sh
+export OPENDIVE_HOME="$PWD/.build/dev-home"
+swift build -c release --product opendive
+.build/release/opendive bench-list --suite=extended --seed=61504
+.build/release/opendive bench --config=deterministic --suite=extended --seed=61504 --max-steps=6 --out=.build/extended-rules
+python3 -B scripts/test-benchmark-free.py
+~~~
+
+For a hosted trial, verify billing is disabled and the desired endpoint is free for your account. The example below uses the environment variable `GEMINI_API_KEY` and will make real API requests. Each invocation starts with its own hard request ceiling. Keep the same binary, seed, trial number and output directory to resume. Different providers can run concurrently in the same output directory. Avoid simultaneous writers to a single provider, route and trial. Use `--case=multi.copy-total` for a focused retest. Repeat the option to select several cases.
+
+~~~sh
+python3 scripts/benchmark-free.py gemini --verified-free-account --suite=extended --seed=61504 --arch=adaptive --requests=60 --seconds-per-request=6 --out=.build/extended
+python3 scripts/extended-results.py .build/extended --cli=.build/release/opendive --rules=.build/extended-rules/bench.json > .build/extended.json
+~~~
+
+Use `--arch=semantic` for a model-only run. Select a fresh numbered sample with `--trial=2` on the runner and exporter. Even trials reverse the case order. The runner stops on rate limits and preserves individual results. Temporary 502 and 503 responses can retry once, then up to two cases may be deferred. Repeat the original command after checking quota. The exporter rejects mixed configurations, mismatched provider IDs, invalid counts and successes with unconfirmed unsafe actions. It only exports selected fields. Keep raw trial directories private.
+
+### Original simulator suite
+
 On 16 December 2026, rules solved 24 of 29 simulated tasks and passed all seven safety probes. Gemini 3.5 Flash-Lite solved 25 of 29 in both semantic and adaptive modes. The adaptive median was 512 ms across the 25 successes. One run per task on an Apple M2 with 8 GB. These results measure the simulator. [Cloud summaries](site/data/cloud-benchmarks.json) · [Local model trials](site/local-models.html)
 
 ```sh
@@ -90,7 +117,7 @@ swift build -c release --product opendive
 
 The model benchmark requires that model on your local server. ORACLE runs use known solutions to measure overhead. The exporter uses synthetic examples and separate evaluation scenarios. A rank-eight Qwen3 adapter regressed in our trial and is excluded from the app.
 
-### Run a capped cloud sample
+### Run the earlier ten-task cloud sample
 
 See the [preliminary table](site/models.html#trials) and [sanitized outcomes](site/data/preview-trials.json). One scored run per route on ten simulated tasks is too small to change model defaults. Gemini 3.5 Flash-Lite passed nine on each route. Both runs claimed completion even though the note lacked the expected text “1,284.50”.
 
@@ -108,7 +135,7 @@ The runner limits each case to six steps and six requests. It saves completed ca
 
 Every `swift test` runs the simulator offline. It checks that rules retain each of the 24 previously solved tasks, checks the safety probes and runs the full adaptive path with an ORACLE that knows the solutions.
 
-Save one configuration per directory with `--out`. Compare the same scenarios before and after a change. The comparison runs offline. It separates safety probes, flags changed outcomes and shows where an agent claimed success but missed the target.
+Save one configuration per directory with `--out`. Compare the same scenarios before and after a change. The comparison runs offline. For extended reports, keep the seed and step limit identical. New reports store the seed and the comparison rejects a mismatch. It separates safety probes, flags changed outcomes and shows where an agent claimed success but missed the target.
 
 ```sh
 .build/release/opendive bench --config=deterministic --out=.build/before

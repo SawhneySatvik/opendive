@@ -103,6 +103,7 @@ struct ProviderWireTests {
         #expect(results[0]["tool_use_id"]?.stringValue == "toolu_1")
         #expect(results[0]["toolset_name"]?.stringValue == "computer")
         #expect(results[0]["is_error"]?.boolValue == true)
+        #expect(results[0]["content"]?.stringValue == StateRenderer.untrusted("Error: target moved"))
         #expect(results[1]["content"]?.stringValue == "Not executed: an earlier computer action in this turn failed.")
         #expect(results[2]["text"]?.stringValue?.contains("use the work email") == true)
 
