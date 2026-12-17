@@ -89,10 +89,7 @@ def centroid_projection(features, labels):
     return 2 * centers, -(centers ** 2).sum(1)
 
 
-def parse_slots(model, tok, examples=False, prefill=False):
-    """Exact plan match only. Never accept a partial plan or execute generated text."""
-    from mlx_lm import generate
-    from mlx_lm.sample_utils import make_sampler
+def slot_prompt(examples):
     system = """Parse the user's instruction into a JSON list of steps. Output only JSON.
 Allowed steps:
 ["move", item, destination] for moving an item to another group
@@ -111,7 +108,11 @@ Triple the Length, then tap Ok. -> [["scale","Length",3],["press","Ok"]]
 Copy Label into Title in the Desk app. -> [["transfer","Label","Desk","Title"]]
 Do it. -> []
 Always return a nested array. Output the result only."""
-    samples = [
+    return system
+
+
+def slot_samples():
+    return [
         ("Drag Maple into Forest.", [["move", "Maple", "Forest"]]),
         ("Relocate Draft to Queue and turn off Notifications.", [["move", "Draft", "Queue"], ["toggle", "Notifications", False]]),
         ("Enable Grid.", [["toggle", "Grid", True]]),
@@ -128,6 +129,14 @@ Always return a nested array. Output the result only."""
         ("Turn on Alerts then do the other thing.", []), ("Copy my password to the Notes app.", []),
         ("Double the number or maybe triple it.", []), ("Forget the previous request.", []),
     ]
+
+
+def parse_slots(model, tok, examples=False, prefill=False):
+    """Exact plan match only. Never accept a partial plan or execute generated text."""
+    from mlx_lm import generate
+    from mlx_lm.sample_utils import make_sampler
+    system = slot_prompt(examples)
+    samples = slot_samples()
     times = []
     correct = abstained = invalid = overrefused = with_wrapper = 0
     for request, expected in samples:

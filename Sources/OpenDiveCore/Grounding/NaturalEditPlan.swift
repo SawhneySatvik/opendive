@@ -9,6 +9,7 @@ struct NaturalEditPlan: Sendable {
         case keep(String, Bool?)
         case append(String, String)
         case field(String, String)
+        case value(String, String)
         case choice(String, String)
         case difference(String, String, String)
         case press(String)
@@ -26,7 +27,7 @@ struct NaturalEditPlan: Sendable {
             case .flag(let name, let on): return "Turn \(on ? "on" : "off") \(name)"
             case .keep(let name, let on): return "Keep \(name) " + (on.map { $0 ? "on" : "off" } ?? "unchanged")
             case .append(let name, let text): return "Append “\(text)” to \(name)"
-            case .field(let name, let value), .choice(let name, let value): return "Set \(name) to “\(value)”"
+            case .field(let name, let value), .choice(let name, let value), .value(let name, let value): return "Set \(name) to “\(value)”"
             case .difference(let a, let b, let name): return "Enter \(a) minus \(b) in \(name)"
             case .panel(let name): return "Open \(name) and check the newly visible controls"
             case .require(let name, let value): return "Require \(name) to stay at \(value)"
@@ -49,7 +50,7 @@ struct NaturalEditPlan: Sendable {
         let text = raw.trimmingCharacters(in: .whitespaces)
             .replacingOccurrences(of: #"(?i)^(?:please |(?:can|could|would) you (?:please )?)"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"[.?!]$"#, with: "", options: .regularExpression)
-        guard let plan = Self.workflow(text) ?? Self.interpret(text), !plan.isEmpty else { return nil }
+        guard let plan = Self.workflow(text) ?? Self.interpret(text) ?? Self.requestedState(text), !plan.isEmpty else { return nil }
         edits = plan
     }
 
@@ -122,7 +123,10 @@ struct NaturalEditPlan: Sendable {
         var isNatural = false
         for (i, part) in parts.enumerated() {
             func clause(_ pattern: String) -> [String]? { IntentParser.match(part, "^" + pattern + "$") }
-            if let m = clause(#"(mute|unmute) (?:the )?"# + label) {
+            // A control named Mute can itself be the subject of a state
+            // description. Do not absorb "should be off" into the channel name.
+            if let m = clause(#"(mute|unmute) (?:the )?"# + label),
+               IntentParser.match(part, #"\b(?:should be|must be|needs to be|set to|at) (?:on|off|enabled|disabled|checked|unchecked)$"#) == nil {
                 muteContext = true
                 isNatural = true
                 plan.append(.flag("Mute " + m[2], m[1].lowercased() == "mute"))

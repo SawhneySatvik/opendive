@@ -90,6 +90,8 @@ public actor Orchestrator {
     private var search: SearchSubmission?
     private var draft: DraftSubjectTransfer?
     private var edits: VerifiedEdits?
+    private var readback: TaskReadback?
+    private var effects: ObservedEffects?
     private var signup: AccountSubmission?
     private var currentTaskID: UUID?
 
@@ -147,7 +149,7 @@ public actor Orchestrator {
         expectedInputApp = nil
         verificationNotes = []
         transfer = grant.mode == .assist ? nil : CalculatorTransfer(task.instruction)
-        defer { edits = nil; signup = nil; draft = nil; search = nil; transfer = nil; stream = nil; lastBatch = []; verificationNotes = [] }
+        defer { effects = nil; readback = nil; edits = nil; signup = nil; draft = nil; search = nil; transfer = nil; stream = nil; lastBatch = []; verificationNotes = [] }
         taskStartNs = clock.nowNs()
         report = TaskReport(taskID: task.id, instruction: task.instruction, strategy: strategy.name, outcome: .failed,
                             summary: "", durationMs: 0)
@@ -168,6 +170,13 @@ public actor Orchestrator {
             signup = grant.mode == .assist ? nil : AccountSubmission(task.instruction, initial: state)
             draft = grant.mode == .assist ? nil : DraftSubjectTransfer(task.instruction, initial: state)
             search = grant.mode == .assist ? nil : SearchSubmission(task.instruction, initial: state)
+            if grant.mode != .assist, transfer == nil, edits == nil, draft == nil, signup == nil, search == nil {
+                readback = TaskReadback(task.instruction, initial: state)
+                if readback == nil, task.successCriteria.isEmpty, implicitCriteria.isEmpty,
+                   TaskReadback.requiresEffect(task.instruction) {
+                    effects = ObservedEffects(task.instruction)
+                }
+            }
             if search?.query.isEmpty == true { return finish(.failed, "The search source was ambiguous or unreadable.") }
             if grant.allowedApps.isEmpty, let app = state.frontmostApp {
                 grant.allowedApps = [app.bundleID ?? app.name]
@@ -219,6 +228,7 @@ public actor Orchestrator {
                 let newCorrections = corrections.withLock { c -> [String] in defer { c.removeAll() }; return c }
                 for c in newCorrections { report.corrections += 1; emit(.userCorrection(text: c)) }
 
+                if !newCorrections.isEmpty { readback = nil; effects = nil }
                 let editStep = edits?.next(state, outcomes: outcomes)
                 if let editStep {
                     guard newCorrections.isEmpty else { return finish(.failed, "Review the corrected edits before starting again.") }
@@ -227,7 +237,7 @@ public actor Orchestrator {
                         emit(.verification(actionID: nil, result: .unsatisfied, settleMs: 0, detail: reason))
                         return finish(.failed, reason)
                     }
-                    notes.append("Use open_app to open apps, press for buttons and set_value for fields and popups. Follow the requested order and recheck every requested value.")
+                    notes.append(SemanticFallback.editHint)
                 }
                 let signupStep = signup?.next(state)
                 if let signupStep {
@@ -262,7 +272,7 @@ public actor Orchestrator {
                 }
                 transition(.planning)
                 let input = StrategyInput(state: state, outcomes: outcomes, corrections: newCorrections, history: history,
-                                          stepIndex: report.steps, notes: notes,
+                                          stepIndex: report.steps, notes: notes, actionLimit: options.maxBatchSize,
                                           editStep: editStep, editReason: edits?.explanation,
                                           signupStep: signupStep, transferStep: draftStep ?? transfer?.next(state) ?? search?.next(state, outcomes: outcomes))
                 notes = []
@@ -270,7 +280,14 @@ public actor Orchestrator {
                 stream = StreamProgress(observation: state, generation: plannedGeneration)
                 let step: StrategyStep
                 do {
-                    step = try await inference { try await strategy.next(input) }
+                    if report.modelCalls > 0, strategy is AdaptiveStrategy, !outcomes.isEmpty,
+                       outcomes.allSatisfy(\.succeeded), readback?.verified(state) == true {
+                        // A second provider call adds no evidence. Still perform
+                        // fresh independent checks in the normal terminal path.
+                        step = .done(summary: "Checked the requested controls locally.")
+                    } else {
+                        step = try await inference { try await strategy.next(input) }
+                    }
                     guard authority.isValid(plannedGeneration), corrections.withLock({ $0.isEmpty }) else { continue }
                 } catch {
                     if let stream, !stream.proposals.isEmpty {
@@ -297,6 +314,25 @@ public actor Orchestrator {
 
                 switch step {
                 case .done(let summary):
+                    if let readback {
+                        transition(.verifying)
+                        let valid = readback.verified(try await observe())
+                        emit(.verification(actionID: nil, result: valid ? .satisfied : .unsatisfied, settleMs: 0,
+                                           detail: readback.detail))
+                        guard valid else {
+                            report.verificationFailures += 1
+                            return finish(.failed, "Could not verify every requested control or the final button. No automatic replay.")
+                        }
+                    } else if let effects, report.modelCalls > 0 {
+                        transition(.verifying)
+                        let valid = effects.confirmed(in: try await observe())
+                        emit(.verification(actionID: nil, result: valid ? .satisfied : .unknown, settleMs: 0,
+                                           detail: "Check observed edits or requested keystroke. External effects are unverified."))
+                        guard valid else {
+                            report.verificationFailures += 1
+                            return finish(.failed, "The model reported completion without verifiable changes. Check the result before retrying.")
+                        }
+                    }
                     if let edits {
                         transition(.verifying)
                         let valid = edits.verified(try await observe())
@@ -561,7 +597,7 @@ public actor Orchestrator {
                 current = try await observe(emitEvent: false)
             }
             // 1. Freshness: never act on a target that changed since it was observed.
-            if (options.revalidateFreshness || draft != nil || signup != nil || edits != nil) && !p.kind.isReadOnly {
+            if (options.revalidateFreshness || readback != nil || draft != nil || signup != nil || edits != nil) && !p.kind.isReadOnly {
                 transition(.validating)
                 let tf = clock.nowNs()
                 let (ok, reason, fresh) = try await freshness(p, observed: current, afterInBatchExecution: executedAny || !prefix.isEmpty)
@@ -656,6 +692,10 @@ public actor Orchestrator {
             do {
                 let (status, image, text, semantic) = try await perform(auth, state: current)
                 if case .activateApp(let app) = p.kind { expectedInputApp = app }
+                if case .executed = status {
+                    readback?.executed(proposal, in: current)
+                    if case .model = proposal.source { effects?.record(proposal, before: current) }
+                }
                 edits?.executed(proposal, in: current)
                 signup?.executed(proposal, in: current)
                 draft?.executed(proposal, in: current)
@@ -757,6 +797,9 @@ public actor Orchestrator {
                                 currentState: state, budget: budget, confirmedActionIDs: confirmed,
                                 injectionSignals: injectionSignals, nowNs: t)
         var d = policy.evaluate(p, context: ctx)
+        if readback?.permits(p, in: state) == false {
+            d = .deny(reason: "The final control or its requested values could not be verified, or the action already ran.", risk: .high)
+        }
         if edits?.permits(p, in: state) == false {
             d = .deny(reason: "Only the next requested edit or the specified deferral is permitted.", risk: .high)
         }

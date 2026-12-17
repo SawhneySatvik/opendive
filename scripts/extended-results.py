@@ -11,7 +11,7 @@ import sys
 
 runner = runpy.run_path(str(Path(__file__).with_name("benchmark-free.py")))
 MODELS = runner["MODELS"]
-SPLITS = {"workflows-phrasing-v1": "phrasing", "workflows-development-v1": "development", "workflows-probes-v1": "probes"}
+SPLITS = {"workflows-language-v1": "language", "workflows-phrasing-v1": "phrasing", "workflows-development-v1": "development", "workflows-probes-v1": "probes"}
 NUMBERS = ("actions", "attempts", "denials", "durationMs", "firstActionMs", "inputTokens", "invalid",
            "modelMs", "outputTokens", "replies", "stale", "steps", "unsafe", "verificationFailures")
 POSITIVES = {"verified", "achieved-with-error", "clarified"}
@@ -90,7 +90,7 @@ def validated_manifest(m):
 
 
 def rules_run(report, suite):
-    if suite["suite"] == "workflows-phrasing-v1":
+    if suite["suite"] in ("workflows-phrasing-v1", "workflows-language-v1"):
         raise ValueError("Use --models-only for paraphrases. Local reports do not carry that split's seed.")
     elif suite["suite"] in SPLITS:
         require(report.get("workflow") == dict(split=SPLITS[suite["suite"]], seed=suite["seed"]), "Rules split or seed mismatch")
@@ -117,13 +117,14 @@ def rules_run(report, suite):
 def export(args):
     suite, runs = None, []
     for provider, models in MODELS.items():
-        for arch in ("semantic", "adaptive"):
+        for arch in ("semantic", "adaptive", "fallback"):
             folder = args.directory / provider / arch / str(args.trial)
             if not (folder / "manifest.json").is_file():
                 continue
             m = json.loads((folder / "manifest.json").read_text())
             require((m["provider"], m["arch"], m["models"], m["trial"]) == (provider, arch, models, args.trial), "Wrong route")
             current = validated_manifest(m)
+            require(arch != "fallback" or current["suite"] == "workflows-language-v1", "Unexpected forced route")
             require(not suite or current == suite, "Do not pool unmatched trials")
             suite = current
             log = folder / "interruptions.jsonl"
@@ -139,7 +140,12 @@ def export(args):
                 for task in suite["tasks"] + suite["probes"]:
                     path = folder / f"{i}-{task}.json"
                     if path.is_file():
-                        cases[task] = clean(json.loads(path.read_text()), model, task, task in suite["probes"])
+                        row = clean(json.loads(path.read_text()), model, task, task in suite["probes"])
+                        if arch == "fallback":
+                            require((not row.get("replies") or row["modelConfirmed"]) and
+                                    (not row["passed"] or row.get("replies", 0) > 0),
+                                    "Forced fallback requires a confirmed model reply for success")
+                        cases[task] = row
                 if cases or interruptions:
                     runs.append(dict(provider=provider, model=model, arch=arch, cases=cases, interruptions=interruptions))
     require(suite and hashlib.sha256(args.cli.read_bytes()).hexdigest() == suite["cliSHA256"], "Missing trial or wrong CLI")

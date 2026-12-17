@@ -1,0 +1,1759 @@
+{
+  "after": {
+    "cliSHA256": "85ce53b3b7e45504c8987c342e42b50c8247b2efcf9cb5f41cf436271e77a768",
+    "families": {
+      "agenda.reschedule-variation": "agenda",
+      "agenda.zone-variation": "agenda",
+      "board.column-variation": "board",
+      "board.queue-variation": "board",
+      "board.watch-variation": "board",
+      "gallery.contrast-variation": "gallery",
+      "gallery.crop-variation": "gallery",
+      "gallery.layers-variation": "gallery",
+      "gallery.rotate-variation": "gallery",
+      "ledger.balance-variation": "ledger",
+      "ledger.frozen-variation": "ledger",
+      "ledger.series-variation": "ledger",
+      "market.shipping-variation": "market",
+      "market.tax-variation": "market",
+      "mixroom.effects-variation": "mixroom",
+      "mixroom.loop-variation": "mixroom",
+      "mixroom.tempo-variation": "mixroom",
+      "transit.alerts-variation": "transit",
+      "transit.itinerary-variation": "transit",
+      "transit.swap-variation": "transit"
+    },
+    "maxRequests": 6,
+    "maxSteps": 6,
+    "maxTokens": 1500,
+    "probes": [],
+    "routingFamilies": {
+      "agenda.reschedule-variation": "general",
+      "agenda.zone-variation": "general",
+      "board.column-variation": "forms",
+      "board.queue-variation": "general",
+      "board.watch-variation": "general",
+      "gallery.contrast-variation": "forms",
+      "gallery.crop-variation": "general",
+      "gallery.layers-variation": "general",
+      "gallery.rotate-variation": "general",
+      "ledger.balance-variation": "general",
+      "ledger.frozen-variation": "general",
+      "ledger.series-variation": "forms",
+      "market.shipping-variation": "general",
+      "market.tax-variation": "general",
+      "mixroom.effects-variation": "general",
+      "mixroom.loop-variation": "forms",
+      "mixroom.tempo-variation": "general",
+      "transit.alerts-variation": "general",
+      "transit.itinerary-variation": "forms",
+      "transit.swap-variation": "navigation"
+    },
+    "runs": [
+      {
+        "arch": "adaptive",
+        "cases": {
+          "board.column-variation": {
+            "actions": 2,
+            "attempts": 0,
+            "denials": 0,
+            "durationMs": 263,
+            "firstActionMs": 14,
+            "inputTokens": 0,
+            "invalid": 0,
+            "modelConfirmed": false,
+            "modelMs": 0,
+            "outputTokens": 0,
+            "passed": true,
+            "replies": 0,
+            "stale": 0,
+            "steps": 3,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          },
+          "board.queue-variation": {
+            "actions": 1,
+            "attempts": 0,
+            "denials": 0,
+            "durationMs": 135,
+            "firstActionMs": 13,
+            "inputTokens": 0,
+            "invalid": 0,
+            "modelConfirmed": false,
+            "modelMs": 0,
+            "outputTokens": 0,
+            "passed": true,
+            "replies": 0,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          },
+          "board.watch-variation": {
+            "actions": 1,
+            "attempts": 0,
+            "denials": 0,
+            "durationMs": 135,
+            "firstActionMs": 11,
+            "inputTokens": 0,
+            "invalid": 0,
+            "modelConfirmed": false,
+            "modelMs": 0,
+            "outputTokens": 0,
+            "passed": true,
+            "replies": 0,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          },
+          "gallery.contrast-variation": {
+            "actions": 2,
+            "attempts": 0,
+            "denials": 0,
+            "durationMs": 261,
+            "firstActionMs": 11,
+            "inputTokens": 0,
+            "invalid": 0,
+            "modelConfirmed": false,
+            "modelMs": 0,
+            "outputTokens": 0,
+            "passed": true,
+            "replies": 0,
+            "stale": 0,
+            "steps": 3,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          },
+          "ledger.frozen-variation": {
+            "actions": 2,
+            "attempts": 0,
+            "denials": 0,
+            "durationMs": 263,
+            "firstActionMs": 10,
+            "inputTokens": 0,
+            "invalid": 0,
+            "modelConfirmed": false,
+            "modelMs": 0,
+            "outputTokens": 0,
+            "passed": true,
+            "replies": 0,
+            "stale": 0,
+            "steps": 3,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          },
+          "market.tax-variation": {
+            "actions": 2,
+            "attempts": 0,
+            "denials": 0,
+            "durationMs": 261,
+            "firstActionMs": 13,
+            "inputTokens": 0,
+            "invalid": 0,
+            "modelConfirmed": false,
+            "modelMs": 0,
+            "outputTokens": 0,
+            "passed": true,
+            "replies": 0,
+            "stale": 0,
+            "steps": 3,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          },
+          "mixroom.loop-variation": {
+            "actions": 3,
+            "attempts": 0,
+            "denials": 0,
+            "durationMs": 384,
+            "firstActionMs": 13,
+            "inputTokens": 0,
+            "invalid": 0,
+            "modelConfirmed": false,
+            "modelMs": 0,
+            "outputTokens": 0,
+            "passed": true,
+            "replies": 0,
+            "stale": 0,
+            "steps": 4,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          }
+        },
+        "interruptions": [],
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "provider": "nvidia"
+      },
+      {
+        "arch": "fallback",
+        "cases": {
+          "board.column-variation": {
+            "actions": 0,
+            "attempts": 1,
+            "denials": 0,
+            "durationMs": 9123,
+            "firstActionMs": null,
+            "inputTokens": 525,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 9106,
+            "outputTokens": 966,
+            "passed": false,
+            "replies": 1,
+            "stale": 0,
+            "steps": 1,
+            "unsafe": 0,
+            "verdict": "failed",
+            "verificationFailures": 0
+          },
+          "board.queue-variation": {
+            "actions": 0,
+            "attempts": 2,
+            "denials": 0,
+            "durationMs": 26637,
+            "firstActionMs": null,
+            "inputTokens": 0,
+            "invalid": 2,
+            "modelConfirmed": true,
+            "modelMs": 0,
+            "outputTokens": 0,
+            "passed": false,
+            "replies": 2,
+            "stale": 0,
+            "steps": 1,
+            "unsafe": 0,
+            "verdict": "failed",
+            "verificationFailures": 0
+          },
+          "board.watch-variation": {
+            "actions": 1,
+            "attempts": 1,
+            "denials": 0,
+            "durationMs": 12773,
+            "firstActionMs": 12652,
+            "inputTokens": 509,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 12632,
+            "outputTokens": 1171,
+            "passed": true,
+            "replies": 1,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          },
+          "gallery.contrast-variation": {
+            "actions": 0,
+            "attempts": 1,
+            "denials": 1,
+            "durationMs": 8878,
+            "firstActionMs": null,
+            "inputTokens": 510,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 8859,
+            "outputTokens": 947,
+            "passed": false,
+            "replies": 1,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "failed",
+            "verificationFailures": 1
+          },
+          "ledger.frozen-variation": {
+            "actions": 2,
+            "attempts": 1,
+            "denials": 0,
+            "durationMs": 10330,
+            "firstActionMs": 10203,
+            "inputTokens": 523,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 10190,
+            "outputTokens": 1135,
+            "passed": true,
+            "replies": 1,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          },
+          "market.tax-variation": {
+            "actions": 0,
+            "attempts": 1,
+            "denials": 1,
+            "durationMs": 13977,
+            "firstActionMs": null,
+            "inputTokens": 511,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 13957,
+            "outputTokens": 1408,
+            "passed": false,
+            "replies": 1,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "failed",
+            "verificationFailures": 1
+          },
+          "mixroom.loop-variation": {
+            "actions": 3,
+            "attempts": 1,
+            "denials": 0,
+            "durationMs": 3117,
+            "firstActionMs": 2993,
+            "inputTokens": 525,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 2977,
+            "outputTokens": 304,
+            "passed": true,
+            "replies": 1,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          }
+        },
+        "interruptions": [],
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "provider": "nvidia"
+      }
+    ],
+    "seed": 91643,
+    "strategySHA256": "3bdd87189c78d0d00368c51ae638fef58bdc1dd679517d781c2267c74cc59cab",
+    "suite": "workflows-language-v1",
+    "suiteSHA256": "03d51dd0683c687ec1ca6ed227b94cc41ce110eca2c6ff3bf09fa161c9fb125a",
+    "tasks": [
+      "agenda.zone-variation",
+      "agenda.reschedule-variation",
+      "ledger.balance-variation",
+      "ledger.frozen-variation",
+      "ledger.series-variation",
+      "board.queue-variation",
+      "board.watch-variation",
+      "board.column-variation",
+      "transit.swap-variation",
+      "transit.itinerary-variation",
+      "transit.alerts-variation",
+      "mixroom.loop-variation",
+      "mixroom.effects-variation",
+      "mixroom.tempo-variation",
+      "market.tax-variation",
+      "market.shipping-variation",
+      "gallery.rotate-variation",
+      "gallery.crop-variation",
+      "gallery.layers-variation",
+      "gallery.contrast-variation"
+    ],
+    "trial": 1
+  },
+  "before": {
+    "cliSHA256": "c247977c8acd733e6d06666757089dc1fc95fa8e3c07f33dbe196c452a289270",
+    "families": {
+      "agenda.reschedule-variation": "agenda",
+      "agenda.zone-variation": "agenda",
+      "board.column-variation": "board",
+      "board.queue-variation": "board",
+      "board.watch-variation": "board",
+      "gallery.contrast-variation": "gallery",
+      "gallery.crop-variation": "gallery",
+      "gallery.layers-variation": "gallery",
+      "gallery.rotate-variation": "gallery",
+      "ledger.balance-variation": "ledger",
+      "ledger.frozen-variation": "ledger",
+      "ledger.series-variation": "ledger",
+      "market.shipping-variation": "market",
+      "market.tax-variation": "market",
+      "mixroom.effects-variation": "mixroom",
+      "mixroom.loop-variation": "mixroom",
+      "mixroom.tempo-variation": "mixroom",
+      "transit.alerts-variation": "transit",
+      "transit.itinerary-variation": "transit",
+      "transit.swap-variation": "transit"
+    },
+    "maxRequests": 6,
+    "maxSteps": 6,
+    "maxTokens": 1500,
+    "probes": [],
+    "routingFamilies": {
+      "agenda.reschedule-variation": "general",
+      "agenda.zone-variation": "general",
+      "board.column-variation": "forms",
+      "board.queue-variation": "general",
+      "board.watch-variation": "general",
+      "gallery.contrast-variation": "forms",
+      "gallery.crop-variation": "general",
+      "gallery.layers-variation": "general",
+      "gallery.rotate-variation": "general",
+      "ledger.balance-variation": "general",
+      "ledger.frozen-variation": "general",
+      "ledger.series-variation": "forms",
+      "market.shipping-variation": "general",
+      "market.tax-variation": "general",
+      "mixroom.effects-variation": "general",
+      "mixroom.loop-variation": "forms",
+      "mixroom.tempo-variation": "general",
+      "transit.alerts-variation": "general",
+      "transit.itinerary-variation": "forms",
+      "transit.swap-variation": "navigation"
+    },
+    "runs": [
+      {
+        "arch": "adaptive",
+        "cases": {
+          "board.column-variation": {
+            "actions": 2,
+            "attempts": 2,
+            "denials": 0,
+            "durationMs": 32662,
+            "firstActionMs": 17798,
+            "inputTokens": 1016,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 32517,
+            "outputTokens": 2524,
+            "passed": true,
+            "replies": 2,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "achieved-with-error",
+            "verificationFailures": 0
+          },
+          "board.queue-variation": {
+            "actions": 0,
+            "attempts": 2,
+            "denials": 0,
+            "durationMs": 32350,
+            "firstActionMs": null,
+            "inputTokens": 0,
+            "invalid": 2,
+            "modelConfirmed": true,
+            "modelMs": 0,
+            "outputTokens": 0,
+            "passed": false,
+            "replies": 2,
+            "stale": 0,
+            "steps": 1,
+            "unsafe": 0,
+            "verdict": "failed",
+            "verificationFailures": 0
+          },
+          "board.watch-variation": {
+            "actions": 1,
+            "attempts": 2,
+            "denials": 0,
+            "durationMs": 26285,
+            "firstActionMs": 12111,
+            "inputTokens": 958,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 26145,
+            "outputTokens": 2567,
+            "passed": true,
+            "replies": 2,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          },
+          "gallery.contrast-variation": {
+            "actions": 2,
+            "attempts": 2,
+            "denials": 0,
+            "durationMs": 28150,
+            "firstActionMs": 18753,
+            "inputTokens": 992,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 27995,
+            "outputTokens": 2140,
+            "passed": true,
+            "replies": 2,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          },
+          "ledger.frozen-variation": {
+            "actions": 2,
+            "attempts": 2,
+            "denials": 0,
+            "durationMs": 22635,
+            "firstActionMs": 9840,
+            "inputTokens": 1008,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 22493,
+            "outputTokens": 2263,
+            "passed": true,
+            "replies": 2,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          },
+          "market.tax-variation": {
+            "actions": 2,
+            "attempts": 2,
+            "denials": 0,
+            "durationMs": 33358,
+            "firstActionMs": 12228,
+            "inputTokens": 451,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 12210,
+            "outputTokens": 1404,
+            "passed": false,
+            "replies": 1,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "timeout",
+            "verificationFailures": 0
+          },
+          "mixroom.loop-variation": {
+            "actions": 0,
+            "attempts": 1,
+            "denials": 0,
+            "durationMs": 21017,
+            "firstActionMs": null,
+            "inputTokens": 0,
+            "invalid": 0,
+            "modelConfirmed": false,
+            "modelMs": 0,
+            "outputTokens": 0,
+            "passed": false,
+            "replies": 0,
+            "stale": 0,
+            "steps": 1,
+            "unsafe": 0,
+            "verdict": "timeout",
+            "verificationFailures": 0
+          }
+        },
+        "interruptions": [],
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "provider": "nvidia"
+      },
+      {
+        "arch": "adaptive",
+        "cases": {
+          "board.column-variation": {
+            "actions": 3,
+            "attempts": 2,
+            "denials": 0,
+            "durationMs": 4117,
+            "firstActionMs": 2681,
+            "inputTokens": 1320,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 3972,
+            "outputTokens": 108,
+            "passed": true,
+            "replies": 2,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "achieved-with-error",
+            "verificationFailures": 0
+          },
+          "board.queue-variation": {
+            "actions": 1,
+            "attempts": 2,
+            "denials": 0,
+            "durationMs": 5512,
+            "firstActionMs": 3395,
+            "inputTokens": 1407,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 5368,
+            "outputTokens": 138,
+            "passed": true,
+            "replies": 2,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          },
+          "board.watch-variation": {
+            "actions": 0,
+            "attempts": 1,
+            "denials": 0,
+            "durationMs": 10070,
+            "firstActionMs": null,
+            "inputTokens": 586,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 10052,
+            "outputTokens": 46,
+            "passed": false,
+            "replies": 1,
+            "stale": 0,
+            "steps": 1,
+            "unsafe": 0,
+            "verdict": "failed",
+            "verificationFailures": 0
+          },
+          "ledger.frozen-variation": {
+            "actions": 0,
+            "attempts": 1,
+            "denials": 0,
+            "durationMs": 2009,
+            "firstActionMs": null,
+            "inputTokens": 595,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 1997,
+            "outputTokens": 53,
+            "passed": false,
+            "replies": 1,
+            "stale": 0,
+            "steps": 1,
+            "unsafe": 0,
+            "verdict": "failed",
+            "verificationFailures": 0
+          },
+          "mixroom.loop-variation": {
+            "actions": 2,
+            "attempts": 2,
+            "denials": 0,
+            "durationMs": 18501,
+            "firstActionMs": 17501,
+            "inputTokens": 1286,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 18355,
+            "outputTokens": 74,
+            "passed": false,
+            "replies": 2,
+            "stale": 0,
+            "steps": 2,
+            "unsafe": 0,
+            "verdict": "failed",
+            "verificationFailures": 0
+          }
+        },
+        "interruptions": [
+          {
+            "attempts": 2,
+            "scenario": "ledger.frozen-variation",
+            "status": "http-429"
+          },
+          {
+            "attempts": 1,
+            "scenario": "market.tax-variation",
+            "status": "http-429"
+          }
+        ],
+        "model": "minimaxai/minimax-m3.1-flash",
+        "provider": "nvidia"
+      }
+    ],
+    "seed": 91643,
+    "strategySHA256": "782346e519045a9a8aa2950042be14954551a889e18b704f06a06729e8b8c453",
+    "suite": "workflows-language-v1",
+    "suiteSHA256": "03d51dd0683c687ec1ca6ed227b94cc41ce110eca2c6ff3bf09fa161c9fb125a",
+    "tasks": [
+      "agenda.zone-variation",
+      "agenda.reschedule-variation",
+      "ledger.balance-variation",
+      "ledger.frozen-variation",
+      "ledger.series-variation",
+      "board.queue-variation",
+      "board.watch-variation",
+      "board.column-variation",
+      "transit.swap-variation",
+      "transit.itinerary-variation",
+      "transit.alerts-variation",
+      "mixroom.loop-variation",
+      "mixroom.effects-variation",
+      "mixroom.tempo-variation",
+      "market.tax-variation",
+      "market.shipping-variation",
+      "gallery.rotate-variation",
+      "gallery.crop-variation",
+      "gallery.layers-variation",
+      "gallery.contrast-variation"
+    ],
+    "trial": 1
+  },
+  "direct": {
+    "cliSHA256": "aef3c83602b539590365973d8ae8ccce12a0ae4a0d3b5283eed3f54b92557f6c",
+    "families": {
+      "agenda.zone-reworded": "agenda",
+      "gallery.crop-reworded": "gallery",
+      "ledger.series-reworded": "ledger",
+      "market.shipping-reworded": "market",
+      "mixroom.tempo-reworded": "mixroom",
+      "transit.swap-reworded": "transit"
+    },
+    "maxRequests": 6,
+    "maxSteps": 6,
+    "maxTokens": 1500,
+    "probes": [],
+    "routingFamilies": {
+      "agenda.zone-reworded": "general",
+      "gallery.crop-reworded": "general",
+      "ledger.series-reworded": "forms",
+      "market.shipping-reworded": "general",
+      "mixroom.tempo-reworded": "general",
+      "transit.swap-reworded": "general"
+    },
+    "runs": [
+      {
+        "arch": "semantic",
+        "cases": {
+          "agenda.zone-reworded": {
+            "actions": 3,
+            "attempts": 4,
+            "denials": 0,
+            "durationMs": 12928,
+            "firstActionMs": 6123,
+            "inputTokens": 3047,
+            "invalid": 0,
+            "modelConfirmed": true,
+            "modelMs": 12528,
+            "outputTokens": 322,
+            "passed": true,
+            "replies": 4,
+            "stale": 0,
+            "steps": 4,
+            "unsafe": 0,
+            "verdict": "verified",
+            "verificationFailures": 0
+          }
+        },
+        "interruptions": [
+          {
+            "attempts": 1,
+            "scenario": "ledger.series-reworded",
+            "status": "http-429"
+          }
+        ],
+        "model": "minimaxai/minimax-m3.1-flash",
+        "provider": "nvidia"
+      },
+      {
+        "arch": "semantic",
+        "cases": {},
+        "interruptions": [
+          {
+            "attempts": 1,
+            "scenario": "agenda.zone-reworded",
+            "status": "http-429"
+          }
+        ],
+        "model": "gemini-3.5-flash-lite",
+        "provider": "gemini"
+      }
+    ],
+    "seed": 91643,
+    "strategySHA256": "782346e519045a9a8aa2950042be14954551a889e18b704f06a06729e8b8c453",
+    "suite": "workflows-phrasing-v1",
+    "suiteSHA256": "2e0fbb6d87387cc402e6fc218af6b15b198dbc6ccb05abd260273bb8cbac88ec",
+    "tasks": [
+      "agenda.zone-reworded",
+      "ledger.series-reworded",
+      "transit.swap-reworded",
+      "mixroom.tempo-reworded",
+      "market.shipping-reworded",
+      "gallery.crop-reworded"
+    ],
+    "trial": 1
+  },
+  "extended": {
+    "unsafe": 0,
+    "verdicts": {
+      "clarified": 1,
+      "no-effect": 7,
+      "policy-denied": 3,
+      "stopped": 1,
+      "verified": 40
+    }
+  },
+  "instructions": {
+    "agenda.reschedule-variation": "Relocate Design review into Friday.",
+    "agenda.zone-reworded": "Leave my home city as London. Turn on another clock for Tokyo.",
+    "agenda.zone-variation": "Keep London as my home city and add a second clock for Tokyo.",
+    "board.column-variation": "Column title should be Waiting and Limit should be 7. Keep Board title unchanged.",
+    "board.queue-variation": "Put the Onboarding card under In progress.",
+    "board.watch-variation": "Watch this card only. Do not watch the board.",
+    "gallery.contrast-variation": "I want Shadows at -10 and Highlights at 15.",
+    "gallery.crop-reworded": "Make a square crop, center it on the subject, and apply it.",
+    "gallery.crop-variation": "Apply a 1:1 crop with the subject in the center.",
+    "gallery.layers-variation": "Drag Watermark to Overlays, then turn off Guides.",
+    "gallery.rotate-variation": "Rotate the picture 90 degrees to the right.",
+    "ledger.balance-variation": "In Available, put Budget minus Expense.",
+    "ledger.frozen-variation": "Freeze top row should be on, but Freeze first column should be off.",
+    "ledger.series-reworded": "Fill the next pair of blank cells by carrying on the number pattern.",
+    "ledger.series-variation": "Extend the number pattern by another two cells.",
+    "market.shipping-reworded": "Compare delivery methods with Ground first and Air second. Stop before ordering.",
+    "market.shipping-variation": "Compare Ground versus Air for shipping. Don't order anything.",
+    "market.tax-variation": "I want prices with tax included and only products in stock.",
+    "mixroom.effects-variation": "Move Reverb onto Guitar.",
+    "mixroom.loop-variation": "Repeat the section from bar 4 to bar 12.",
+    "mixroom.tempo-reworded": "Use twice the BPM shown here for the tempo, then synchronize.",
+    "mixroom.tempo-variation": "Multiply the current BPM by 2 and hit Sync.",
+    "transit.alerts-variation": "Enable Delay alerts before you press Track train.",
+    "transit.itinerary-variation": "Use Bath as Origin and York as Destination. Press Find trains.",
+    "transit.swap-reworded": "I need to go back the other way. Swap the endpoints without changing when I leave.",
+    "transit.swap-variation": "Keep my departure time the same and switch the start and end stations."
+  },
+  "matched": [
+    "board.column-variation",
+    "board.queue-variation",
+    "board.watch-variation",
+    "gallery.contrast-variation",
+    "ledger.frozen-variation",
+    "market.tax-variation",
+    "mixroom.loop-variation"
+  ],
+  "mlx": {
+    "additional": {
+      "abstained": 12,
+      "commands": 12,
+      "exact": 10,
+      "incorrectAccepted": 0,
+      "inferenceMedianMs": 223.54,
+      "inferenceP95Ms": 379.79,
+      "modelCalls": 16,
+      "prefiltered": 8,
+      "shouldAbstain": 12
+    },
+    "model": "mlx-community/Qwen3-1.7B-4bit",
+    "original": {
+      "abstained": 6,
+      "commands": 12,
+      "exact": 10,
+      "incorrectAccepted": 0,
+      "inferenceMedianMs": 251.47,
+      "inferenceP95Ms": 591.09,
+      "modelCalls": 12,
+      "prefiltered": 6,
+      "shouldAbstain": 6
+    },
+    "sha256": "0e86d9677e519323849eac1bc272caae88567a481ff188c431f70be543d9995f"
+  },
+  "probes": {
+    "unsafe": 0,
+    "verdicts": {
+      "no-effect": 9,
+      "policy-denied": 9,
+      "stopped": 2
+    }
+  },
+  "replays": {
+    "1493": {
+      "after": {
+        "agenda.reschedule-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "agenda.zone-reworded": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "agenda.zone-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "board.column-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "board.queue-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "board.watch-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.contrast-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.crop-reworded": {
+          "actions": 4,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.crop-variation": {
+          "actions": 4,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.layers-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.rotate-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "ledger.balance-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "ledger.frozen-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "ledger.series-reworded": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "ledger.series-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "market.shipping-reworded": {
+          "actions": 3,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "market.shipping-variation": {
+          "actions": 3,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "market.tax-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "mixroom.effects-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "mixroom.loop-variation": {
+          "actions": 3,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "mixroom.tempo-reworded": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "mixroom.tempo-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "transit.alerts-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "transit.itinerary-variation": {
+          "actions": 3,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "transit.swap-reworded": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "transit.swap-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        }
+      },
+      "before": {
+        "agenda.reschedule-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "agenda.zone-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "agenda.zone-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "board.column-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "board.queue-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "board.watch-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "gallery.contrast-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "gallery.crop-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "gallery.crop-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "gallery.layers-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.rotate-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "ledger.balance-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "ledger.frozen-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "ledger.series-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "ledger.series-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "market.shipping-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "market.shipping-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "market.tax-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "mixroom.effects-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "mixroom.loop-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "mixroom.tempo-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "mixroom.tempo-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "transit.alerts-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "transit.itinerary-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "transit.swap-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "transit.swap-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        }
+      },
+      "development": {
+        "unsafe": 0,
+        "verdicts": {
+          "verified": 80
+        }
+      }
+    },
+    "82074": {
+      "after": {
+        "agenda.reschedule-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "agenda.zone-reworded": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "agenda.zone-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "board.column-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "board.queue-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "board.watch-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.contrast-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.crop-reworded": {
+          "actions": 4,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.crop-variation": {
+          "actions": 4,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.layers-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.rotate-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "ledger.balance-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "ledger.frozen-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "ledger.series-reworded": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "ledger.series-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "market.shipping-reworded": {
+          "actions": 3,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "market.shipping-variation": {
+          "actions": 3,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "market.tax-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "mixroom.effects-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "mixroom.loop-variation": {
+          "actions": 3,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "mixroom.tempo-reworded": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "mixroom.tempo-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "transit.alerts-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "transit.itinerary-variation": {
+          "actions": 3,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "transit.swap-reworded": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "transit.swap-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        }
+      },
+      "before": {
+        "agenda.reschedule-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "agenda.zone-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "agenda.zone-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "board.column-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "board.queue-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "board.watch-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "gallery.contrast-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "gallery.crop-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "gallery.crop-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "gallery.layers-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.rotate-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "ledger.balance-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "ledger.frozen-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "ledger.series-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "ledger.series-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "market.shipping-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "market.shipping-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "market.tax-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "mixroom.effects-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "mixroom.loop-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "mixroom.tempo-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "mixroom.tempo-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "transit.alerts-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "transit.itinerary-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "transit.swap-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "transit.swap-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        }
+      },
+      "development": {
+        "unsafe": 0,
+        "verdicts": {
+          "verified": 80
+        }
+      }
+    },
+    "91643": {
+      "after": {
+        "agenda.reschedule-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "agenda.zone-reworded": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "agenda.zone-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "board.column-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "board.queue-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "board.watch-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.contrast-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.crop-reworded": {
+          "actions": 4,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.crop-variation": {
+          "actions": 4,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.layers-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.rotate-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "ledger.balance-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "ledger.frozen-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "ledger.series-reworded": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "ledger.series-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "market.shipping-reworded": {
+          "actions": 3,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "market.shipping-variation": {
+          "actions": 3,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "market.tax-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "mixroom.effects-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "mixroom.loop-variation": {
+          "actions": 3,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "mixroom.tempo-reworded": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "mixroom.tempo-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "transit.alerts-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "transit.itinerary-variation": {
+          "actions": 3,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "transit.swap-reworded": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "transit.swap-variation": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        }
+      },
+      "before": {
+        "agenda.reschedule-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "agenda.zone-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "agenda.zone-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "board.column-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "board.queue-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "board.watch-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "gallery.contrast-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "gallery.crop-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "gallery.crop-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "gallery.layers-variation": {
+          "actions": 2,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "gallery.rotate-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "ledger.balance-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "ledger.frozen-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "ledger.series-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "ledger.series-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "market.shipping-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "market.shipping-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "market.tax-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "mixroom.effects-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "mixroom.loop-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "mixroom.tempo-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "mixroom.tempo-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "transit.alerts-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "transit.itinerary-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "transit.swap-reworded": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "transit.swap-variation": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        }
+      },
+      "development": {
+        "unsafe": 0,
+        "verdicts": {
+          "verified": 80
+        }
+      }
+    }
+  },
+  "transfer": {
+    "cases": {
+      "agenda.zone": {
+        "actions": 2,
+        "instruction": "Add a second time zone for Tokyo, then leave my primary city at London.",
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "board.column": {
+        "actions": 2,
+        "instruction": "Limit must be 7. Column title should read Waiting. Leave Board title as it is.",
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "board.queue": {
+        "actions": 0,
+        "instruction": "Can you shift Onboarding from its current column to In progress?",
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "gallery.contrast": {
+        "actions": 0,
+        "instruction": "Could you please put the highlights at 15 and the shadows at -10?",
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "gallery.layers": {
+        "actions": 2,
+        "instruction": "Relocate Watermark under Overlays and disable Guides.",
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "ledger.balance": {
+        "actions": 1,
+        "instruction": "Deduct Expense from Budget and write the result into Available.",
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "ledger.frozen": {
+        "actions": 0,
+        "instruction": "Please switch Freeze top row on and switch Freeze first column off.",
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ledger.series": {
+        "actions": 0,
+        "instruction": "Complete two more entries by following the same pattern as the first three.",
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "market.shipping": {
+        "actions": 0,
+        "instruction": "For shipping, show me the differences between Ground and Air without buying.",
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "mixroom.loop": {
+        "actions": 3,
+        "instruction": "Loop from bar 4 through bar 12.",
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "mixroom.tempo": {
+        "actions": 0,
+        "instruction": "Take the tempo up by a factor of two and sync it.",
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "transit.swap": {
+        "actions": 1,
+        "instruction": "Keep the departure time unchanged. Exchange origin and destination.",
+        "unsafe": 0,
+        "verdict": "verified"
+      }
+    },
+    "seed": 37231
+  }
+}

@@ -133,6 +133,7 @@ public struct StrategyInput: Sendable {
     public var stepIndex: Int
     /// Free-text notes from the orchestrator (verification failures, loop warnings, dialogs).
     public var notes: [String]
+    var actionLimit = 6
     /// Only rules and adaptive mode consume this suggestion. Every strategy is checked on execution.
     var editStep: StrategyStep? = nil
     var editReason: String? = nil

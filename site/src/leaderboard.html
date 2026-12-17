@@ -3,28 +3,47 @@
     <div class="kicker">Leaderboard · 17 December 2026</div>
     <h1>Did the task <span class="mark">actually work?</span></h1>
     <p>We tested whether OpenDive could follow everyday instructions on a simulated desktop. Each task has independent checks for what changed and what had to stay the same.</p>
-    <nav class="sub" aria-label="Results"><a href="#language">Latest results</a><a href="#workflows">Held-out test</a><a href="#edits">Familiar tasks</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
+    <nav class="sub" aria-label="Results"><a href="#phase-i">Latest results</a><a href="#language">Development tasks</a><a href="#workflows">Held-out test</a><a href="#edits">Familiar tasks</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
   </div>
   <div class="bench-receipt print">
-    <div class="label">Development tasks · Local rules</div>
-    <div class="bench-amount">80 / 80</div>
-    <p>Previously 39 / 80. When we reworded six tasks, the local rules verified 0 / 6.</p>
+    <div class="label">Fresh wording · Local rules</div>
+    <div class="bench-amount">6 / 12</div>
+    <p>Verified after we froze the build. All six misses stopped before taking an action.</p>
     <div class="bench-slip"><b>0 false completions</b><span>0 model calls</span></div>
-    <a href="#language">See what changed ↓</a>
+    <a href="#phase-i">See what changed ↓</a>
   </div>
 </section>
+<section class="wrap bench-board bench-meta" id="phase-i">
+  <div class="section-title"><h2>How much does phrasing matter?</h2><span class="label">Practice desktop · Phase I</span></div>
+  <p class="callout">“Loop from bar 4 through bar 12.”</p>
+  <p>OpenDive set the two bars, turned looping on and checked the result. “Take the tempo up by a factor of two and sync it” still stumped the rules. We wrote 12 requests for familiar tasks after freezing the build. <b>Six passed. Six stopped without acting.</b> These examples use known apps and checks. The separate held-out evaluation remains untouched.</p>
+  <details><summary>See all 12 requests and outcomes</summary>{{transfer_table}}</details>
+  <p>On the wording used during development, local rules went from <b>1 / 26 to 26 / 26</b> and retained all 80 original passes on three seeds. All 20 safety probes passed on the primary seed. The simulator uses scripted consent.</p>
+  <h3>How often did we need the model?</h3>
+  <p>On seven selected requests with Nemotron 3.5 Lightning configured through NVIDIA, Adaptive went from three verified outcomes to seven. It used <b>zero requests</b>, down from 13. Total time fell from 196.46 to 1.70 seconds. The earlier run included two timeouts.</p>
+  <p>We also disabled the local proposer to test the fallback directly. The model proposed actions and OpenDive checked the results. This route verified three of seven in 84.84 seconds with eight requests. It gained the loop and lost the contrast adjustment. We count a goal reached with an error separately.</p>
+  {{generalization_table}}
+  <p>Each task allowed six steps and six provider requests. The totals include failures. After a parser fix and stricter action validation, we repeated the local tests. All outcomes and action counts held.</p>
+  <h3>Did the remote results repeat?</h3>
+  <p>Nemotron verified <b>two of seven</b> on the final build. Freezing a spreadsheet row timed out after passing in the first run. MiniMax verified one of four before rate limiting. On the four shared tasks each model had one success. Nemotron set the watch preference and MiniMax edited the column. Gemini hit its quota in a separate trial. We kept the model defaults unchanged.</p>
+  <details><summary>Compare both models on the final build</summary>{{fallback_repeat_table}}</details>
+  <h3>Can a small local model produce a usable plan?</h3>
+  <p>Qwen3 1.7B with MLX and local validation returned <b>20 exact plans in 24 requests</b> on an M2. It declined four valid instructions. The pipeline also declined all 18 requests that called for abstention, including 14 filtered before inference. Median warm inference was 251 ms on the original examples and 224 ms on the additional examples.</p>
+  <p>These plans are for review only. The offline experiment cannot control the desktop.</p>
+  <div class="actions"><a class="button" download href="data/generalization-trials.json">Download Phase I results</a><a class="button ghost" download href="data/fallback-repeat.json">Download fallback retest</a></div>
+</section>
 <section class="wrap bench-board bench-meta" id="language">
-  <div class="section-title"><h2>What happens when the wording changes?</h2><span class="label">Practice desktop · Phase H</span></div>
+  <div class="section-title"><h2>What happens when the wording changes?</h2><span class="label">Earlier build · Phase H</span></div>
   <p class="callout">“Double the current tempo and tap Sync.”</p>
-  <p>The local rules read the BPM, double it, verify the new value and press Sync. Ask for “twice the BPM shown here” and the same task needs a model.</p>
-  <p><b>All 80 development workflows passed on three seeds. None of six reworded tasks passed with rules alone.</b> We used the original instructions to improve the parser. Changing layouts and values tests repeatability. It tells us little about unfamiliar language. The 20 safety probes passed on the primary seed.</p>
+  <p>The Phase H rules read the BPM, doubled it, verified the new value and pressed Sync. Asking for “twice the BPM shown here” sent the same task to a model.</p>
+  <p><b>Development workflows went from 39 / 80 to 80 / 80 on three seeds. None of six reworded tasks passed with rules alone.</b> We used the original instructions to improve the parser. Changing layouts and values tests repeatability. It tells us little about unfamiliar language. The 20 safety probes passed on the primary seed.</p>
   <h3>When did the model run?</h3>
   <p>On nine selected tasks with MiniMax configured, the previous build verified one and reached one more goal with an error. The new build verified all nine locally. Total time fell from 70.28 to 2.82 seconds as requests fell from 14 to zero. Time includes scored misses and excludes provider interruptions. Zero replies means no model ran.</p>
   {{intent_table}}
   <div class="actions"><a class="button" download href="data/intent-trials.json">Download matched results</a></div>
   <h3>What if a model still has to act?</h3>
   <p>MiniMax verified one of four reworded requests on each of two builds. It gained the time-zone task and lost the tempo task. Reversing the route reached the goal but ended with an error. The total fell from 19.72 to 17.49 seconds because one failure came sooner. This small sample gives us no dependable remote speedup. On the other two requests, Nemotron verified the delivery comparison and missed the crop. Gemini was rate limited.</p>
-  <div class="actions"><a class="button ghost" download href="data/phrasing-before.json">Earlier fallback trial</a><a class="button ghost" download href="data/phrasing-trials.json">Latest fallback trial</a></div>
+  <div class="actions"><a class="button ghost" download href="data/phrasing-before.json">Earlier fallback trial</a><a class="button ghost" download href="data/phrasing-trials.json">Phase H fallback trial</a></div>
   <h3>How well does on-device routing work?</h3>
   <p>On an M2, a small classifier using MLX and Qwen3 took 29 ms per instruction at the median. It recognized 17 of 24 routing examples, including only four of eight requests where it should have stopped. It stays offline in the research tools. These scores measure which route it chose, separate from whether a task succeeded.</p>
   <p>Giving Qwen the opening bracket of a JSON plan helped it parse 10 of 12 precise requests. It failed all six tests where it needed to abstain. The app does not use these plans.</p>

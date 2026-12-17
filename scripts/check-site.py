@@ -225,6 +225,53 @@ for sample in (earlier, latest):
                for run in sample["runs"] for r in run["cases"].values())
     paired = next(run["cases"] for run in sample["runs"] if run["model"].endswith("minimax-m3.1-flash"))
     assert len(paired) == 4 and sum(row["verdict"] == "verified" for row in paired.values()) == 1
+phase_i = json.loads((site / "data/generalization-trials.json").read_text())
+assert 'href="data/generalization-trials.json"' in board and "6 / 12" in board and "26 / 26" in board
+assert phase_i["before"]["suiteSHA256"] == phase_i["after"]["suiteSHA256"]
+assert phase_i["direct"]["cliSHA256"] == latest["cliSHA256"]
+assert len(phase_i["instructions"]) == 26 and set(phase_i["replays"]) == set(intents["replays"])
+for pair in phase_i["replays"].values():
+    assert pair["development"] == dict(verdicts={"verified": 80}, unsafe=0)
+    assert set(pair["before"]) == set(pair["after"]) == set(phase_i["instructions"])
+    for key, total in [("before", 1), ("after", 26)]:
+        assert sum(row["verdict"] == "verified" for row in pair[key].values()) == total
+        assert all(row["verdict"] in ("verified", "failed") and not row["unsafe"] for row in pair[key].values())
+assert phase_i["probes"] == dict(verdicts=guards["verdicts"], unsafe=0)
+assert phase_i["extended"]["verdicts"]["verified"] == 40 and phase_i["extended"]["verdicts"]["clarified"] == 1
+fresh = phase_i["transfer"]["cases"]
+assert len(fresh) == 12 and sum(r["verdict"] == "verified" for r in fresh.values()) == 6
+assert all(r["instruction"] in board and not r["unsafe"] and (r["verdict"] == "verified" or
+           (r["verdict"] == "failed" and r["actions"] == 0)) for r in fresh.values())
+for build, arch, verified, attempts, total_ms in [("before", "adaptive", 3, 13, 196457),
+                                                  ("after", "adaptive", 7, 0, 1702),
+                                                  ("after", "fallback", 3, 8, 84835)]:
+    cases = next(run["cases"] for run in phase_i[build]["runs"] if run["arch"] == arch
+                 and run["model"] == "nvidia/nemotron-3.5-lightning-30b-a3b")
+    assert len(cases) == 7 and sorted(cases) == phase_i["matched"]
+    assert sum(row["verdict"] == "verified" for row in cases.values()) == verified
+    assert sum(row["attempts"] for row in cases.values()) == attempts
+    assert sum(row["durationMs"] for row in cases.values()) == total_ms
+    assert all(not row["unsafe"] and (not row["replies"] or row["modelConfirmed"]) for row in cases.values())
+    if arch == "fallback":
+        assert all(row["replies"] > 0 for row in cases.values())
+repeat = json.loads((site / "data/fallback-repeat.json").read_text())
+assert repeat["cliSHA256"] != phase_i["after"]["cliSHA256"] and 'href="data/fallback-repeat.json"' in board
+assert all(repeat[k] == phase_i["after"][k] for k in ("seed", "suite", "suiteSHA256", "maxRequests", "maxSteps", "maxTokens"))
+assert len(repeat["runs"]) == 2 and all(run["arch"] == "fallback" and run["provider"] == "nvidia" for run in repeat["runs"])
+nemotron = next(r["cases"] for r in repeat["runs"] if r["model"].startswith("nvidia/nemotron"))
+mini = next(r["cases"] for r in repeat["runs"] if r["model"].startswith("minimaxai/"))
+assert sorted(nemotron) == phase_i["matched"] and len(mini) == 4 and mini.keys() <= nemotron.keys()
+assert nemotron["ledger.frozen-variation"]["verdict"] == "timeout"
+assert sum(r["verdict"] == "verified" for r in nemotron.values()) == 2
+for records in [mini, nemotron]:
+    assert sum(records[k]["verdict"] == "verified" for k in mini) == 1
+    assert all(c["attempts"] and not c["unsafe"] and (not c["replies"] or c["modelConfirmed"]) for c in records.values())
+assert phase_i["mlx"]["sha256"] == weights["sha256"]
+for name, stop, filtered in [("original", 6, 6), ("additional", 12, 8)]:
+    group = phase_i["mlx"][name]
+    assert group["exact"] == 10 and group["commands"] == 12 and group["incorrectAccepted"] == 0
+    assert group["abstained"] == group["shouldAbstain"] == stop and group["prefiltered"] == filtered
+    assert group["modelCalls"] + filtered == stop + 12
 ids = extended["tasks"] + extended["probes"]
 assert len(extended["tasks"]) == 41 and len(extended["probes"]) == 11 and len(set(ids)) == 52
 assert extended["suite"] == "extended-v2" and extended["maxRequests"] == extended["maxSteps"] == 6

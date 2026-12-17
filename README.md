@@ -92,12 +92,15 @@ python3 scripts/routing-profile.py site/data/routing-pairs.json > routing-profil
 
 ### Natural instructions and Adaptive fallback
 
-Local rules verified **80 of 80 development workflows** on three seeds and **0 of 6** deliberately reworded requests on the same simulator. We developed the rules using the original wording. All 20 safety probes passed on the primary seed. The [leaderboard](site/leaderboard.html#language) separates local execution from model runs. [The language benchmark](site/leaderboard.html#language) covers the matched trials, the new phrasing challenge and the offline MLX experiment. The [earlier evaluation](site/leaderboard.html#phase-g) remains available.
+After freezing the Phase I build, we wrote 12 new instructions for familiar tasks. **Six verified and six stopped without acting.** Rules verified all 26 rewordings used during development, up from one, and retained all 80 original passes on three simulator seeds. The [leaderboard](site/leaderboard.html#phase-i) separates those results from the earlier held-out evaluation and the free model runs.
+
+On seven selected tasks, Adaptive with Nemotron configured went from 13 requests to zero. The forced fallback verified three of seven. The [Phase I report](site/leaderboard.html#phase-i) explains the independent readback checks, how to reproduce these trials and how to try [review-only MLX plans](scripts/mlx-plan.py). The [Phase H study](site/leaderboard.html#language) covers the earlier phrasing failures and weight experiments.
 
 Try reviewing these requests without executing them. The CLI shows the controls that must match and the values it must preserve.
 
 ~~~sh
 export OPENDIVE_HOME="$PWD/.build/language-home"
+swift run opendive parse "Limit should be 7 and Column title should read Waiting. Keep Board title unchanged."
 swift run opendive parse "Mute vocals and unmute drums. Keep bass as it is."
 swift run opendive parse "Append ' by Jo' to the caption, leaving alt text unchanged."
 swift run opendive parse "Subtract the expense from the budget and enter the difference in Available."

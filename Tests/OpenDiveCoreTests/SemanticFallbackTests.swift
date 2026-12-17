@@ -58,6 +58,28 @@ struct SemanticFallbackTests {
         print("MOCK full request \(original.compactString().utf8.count) bytes, adaptive \(brief.compactString().utf8.count) bytes")
     }
 
+    @Test func verifiedRequestedStateNeedsNoSecondProviderReply() async throws {
+        let sim = fixture()
+        let state = try await sim.observe(.semantic)
+        let id = try #require(state.elements.first { $0.displayName == "Mute" }?.ordinal)
+        let transport = ReplayTransport([reply(["status": "continue", "actions": [
+            ["action": "press", "element": .number(Double(id))]]])])
+        var config = OpenAICompatibleConfig()
+        config.isLocal = false
+        config.providerName = "MOCK"
+        config.model = "MOCK semantic"
+        let model = OpenAICompatibleModel(config: config, transport: transport)
+        let fallback = StructuredAgentStrategy(model: model, mode: .semantic, route: .semanticRemote, adaptive: true)
+        let auth = CancellationAuthority()
+        auth.grant()
+        let agent = Orchestrator(observer: sim, backend: sim, surface: HeadlessSurface(confirmPolicy: .deny),
+                                 authority: auth, grant: SessionGrant(mode: .autonomous, allowedApps: ["*"]))
+        let report = await agent.run(task: TaskSpec(instruction: "Mute should be on.", maxSteps: 4), strategy: fallback)
+        #expect(report.outcome == .completed && report.verificationFailures == 0, "\(report.summary), \(report.modelCalls) calls, \(report.actionsExecuted) actions")
+        #expect(report.actionsExecuted == 1 && report.modelCalls == 1 && transport.requests.count == 1)
+        #expect(await sim.check(.selected("m", true)))
+    }
+
     @Test func malformedBatchCannotExecuteAValidPrefix() async throws {
         let sim = fixture()
         let state = try await sim.observe(.semantic)
@@ -126,6 +148,25 @@ struct SemanticFallbackTests {
             #expect(report.actionsExecuted == 0 && transport.requests.count == 2)
             #expect(!report.summary.contains("private") && !report.summary.contains("MOCK invalid output"))
         }
+    }
+
+    @Test func invalidFullBatchCannotPressAnEarlierButton() async throws {
+        let state = try await fixture().observe(.semantic)
+        let id = try #require(state.elements.first { $0.displayName == "Mute" }?.ordinal)
+        let valid: JSONValue = ["action": "press", "element": .number(Double(id))]
+        for action: JSONValue in [["action": "click", "element": 1.5], ["action": "focus", "element": 999],
+                                  ["action": "scroll", "direction": "up", "amount": -1],
+                                  ["action": "click", "x": 1e9, "y": 1e9],
+                                  ["action": "open_app", "app": " "], ["action": "wait", "amount": -1],
+                                  ["action": "set_value", "element": .number(Double(id)), "text": "wrong role"],
+                                  ["action": "drag", "element": .number(Double(id)), "to_element": 999]] {
+            let reply: JSONValue = ["status": "continue", "actions": .array([valid, action])]
+            #expect(!SemanticFallback.fullBatchValid(reply, state: state))
+        }
+        let batch: JSONValue = ["status": "continue", "actions": .array([valid, ["action": "key", "key": "bogus+invalid"]])]
+        let step = StructuredAgentStrategy.translate(batch, state: state, space: nil, source: .model(provider: "MOCK", model: "MOCK"),
+                                                     requireCompleteBatch: true)
+        guard case .fail = step else { Issue.record("A malformed action must block the entire batch"); return }
     }
 
     @Test func complexOrInterruptedCasesKeepFullFormat() async throws {

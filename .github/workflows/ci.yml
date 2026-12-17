@@ -21,6 +21,7 @@ jobs:
       - run: .build/debug/opendive run --arch=deterministic "Open Signup, set Name to Ada"
       - run: python3 scripts/test-mcp.py
       - run: python3 scripts/test-benchmark-free.py
+      - run: python3 scripts/test-mlx-plan.py
       - run: swiftc -swift-version 6 scripts/mac-validation.swift -o .build/mac-validation
       - run: python3 scripts/test-mac-validation.py .build/mac-validation
       - run: python3 scripts/build-site.py

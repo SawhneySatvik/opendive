@@ -4,13 +4,15 @@ import Foundation
 /// The full rendered state, task, corrections, results and safety rules stay intact.
 /// No ungrounded coordinates, free-form reasoning or unused geometry fields.
 enum SemanticFallback {
+    static let editHint = "Use open_app to open apps, press for buttons and set_value for fields and popups. Follow the requested order and recheck every requested value."
     private static let roles: Set<String> = [
         "AXStaticText", "AXTextField", "AXTextArea", "AXButton", "AXCheckBox", "AXSwitch",
         "AXRadioButton", "AXPopUpButton", "AXComboBox", "AXSearchField", "AXCell"
     ]
     static func eligible(_ input: StrategyInput, task: String) -> Bool {
         let s = input.state
-        guard task.utf8.count <= 512, input.corrections.isEmpty, input.notes.isEmpty,
+        guard task.utf8.count <= 512, input.corrections.isEmpty,
+              input.notes.isEmpty || (input.editStep != nil && input.notes == [editHint]),
               s.accessibilityComplete, s.ocr.isEmpty, s.windows.count == 1,
               let window = s.focusedWindow, window.isFocused, !window.isModal, window.appPID == s.frontmostApp?.pid,
               (1...24).contains(s.elements.count), s.elements.contains(where: { $0.isActionable }),
@@ -27,7 +29,7 @@ enum SemanticFallback {
     JSON only. For actions ALWAYS use "continue", even for the final click. For example, if a button has ID 9999, \
     {"status":"continue","message":"","actions":[{"action":"press","element":9999,"text":null}]}
     Use current numeric IDs. Press toggles and buttons. Use set_value with element and text for fields and popups. \
-    Batch independent edits. Inspect after navigation. Never repeat completed actions. Use text for key, open_app or type. \
+    Batch independent edits in request order. Skip unchanged controls. Inspect after navigation. Never repeat completed actions. Use text for key, open_app or type. \
     With actions:[] use "done" after checking the result, "ask" for missing details, or "fail" if blocked.
     """
 
@@ -46,6 +48,66 @@ enum SemanticFallback {
             ]]
         ]
     ]
+
+    /// The full semantic schema is used for navigation and complex states.
+    /// Validate all IDs and argument types before translation. In particular,
+    /// a fractional ID must never become a coordinate or a focused-field write.
+    static func fullBatchValid(_ reply: JSONValue, state: DesktopState) -> Bool {
+        guard case .object(let fields) = reply,
+              Set(fields.keys).isSubset(of: ["thought", "status", "message", "actions"]),
+              let status = reply["status"]?.stringValue, let actions = reply["actions"]?.arrayValue else { return false }
+        if status != "continue" { return ["ask", "fail", "done"].contains(status) && actions.isEmpty }
+        guard (1...5).contains(actions.count) else { return false }
+        return actions.allSatisfy { action in
+            guard case .object(let item) = action, let kind = item["action"]?.stringValue else { return false }
+            let present = Set(item.compactMap { $0.value == .null ? nil : $0.key })
+            let args = present.subtracting(["action"])
+            for key in ["element", "to_element"] where present.contains(key) {
+                guard case .number(let raw) = item[key], let id = Int(exactly: raw),
+                      let e = state.element(ordinal: id), e.isEnabled, !e.isSecure else { return false }
+            }
+            for key in ["x", "y", "amount"] where present.contains(key) {
+                guard case .number(let n) = item[key], n.isFinite else { return false }
+            }
+            for key in ["text", "key", "direction", "app"] where present.contains(key) {
+                guard case .string = item[key] else { return false }
+            }
+            if present.contains("x") || present.contains("y") {
+                guard let x = item["x"]?.doubleValue, let y = item["y"]?.doubleValue,
+                      CoordinateConversion.display(containing: CGPoint(x: x, y: y), in: state.displays) != nil else { return false }
+            }
+            let element = item["element"]?.intValue.flatMap { state.element(ordinal: $0) }
+            let positioned = args == ["element"] || args == ["x", "y"]
+            switch kind {
+            case "click", "double_click", "right_click": return positioned
+            case "press", "focus": return args == ["element"]
+            case "set_value": return args == ["element", "text"] && element?.actions.contains("AXSetValue") == true
+            case "type":
+                guard args == ["text"] || args == ["text", "element"] else { return false }
+                let target = element ?? state.focusedElement
+                return target?.isEditableText == true && target?.isEnabled == true && item["text"]?.stringValue?.isEmpty == false
+            case "open_app":
+                guard args == ["app"] || args == ["text"] else { return false }
+                let name = item["app"]?.stringValue ?? item["text"]?.stringValue
+                return name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            case "key":
+                let key = args.subtracting(["amount"])
+                guard key == ["key"] || key == ["text"] else { return false }
+                return !present.contains("amount") || (1...20).contains(item["amount"]?.intValue ?? 0)
+            case "drag": return args == ["element", "to_element"]
+            case "wait":
+                guard args.isSubset(of: ["amount"]) else { return false }
+                let seconds = item["amount"]?.doubleValue ?? 1
+                return (0.2...10).contains(seconds)
+            case "scroll":
+                let location = args.subtracting(["direction", "amount"])
+                return (location.isEmpty || location == ["element"] || location == ["x", "y"]) &&
+                    ["up", "down", "left", "right"].contains(item["direction"]?.stringValue ?? "") &&
+                    (!present.contains("amount") || (1...20).contains(item["amount"]?.intValue ?? 0))
+            default: return false
+            }
+        }
+    }
 
     /// Some JSON-object providers omit unused null slots or quote integer IDs.
     /// Canonicalize representation only. Never invent a target, action or status.

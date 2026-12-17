@@ -257,23 +257,62 @@ def workflow_table():
             '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
 
 
+def provider_cell(row):
+    labels = {"verified": "Verified", "failed": "Miss", "achieved-with-error": "Goal with error",
+              "false-completion": "False completion", "request-limit": "Limit", "timeout": "Timeout"}
+    if row is None:
+        return "<td>Unscored</td>"
+    replies = row.get("replies")
+    count = "Unknown usage" if replies is None else f"{replies} replies" if replies != 1 else "1 reply"
+    return f'<td>{labels[row["verdict"]]}<small>{count} · {row["durationMs"]:,} ms</small></td>'
+
+
+def generalization_table(repeat=False):
+    data = json.loads((Path(SITE) / "data/generalization-trials.json").read_text())
+    def cases(build, arch):
+        return next(r["cases"] for r in data[build]["runs"]
+                    if r["arch"] == arch and r["model"] == "nvidia/nemotron-3.5-lightning-30b-a3b")
+    if repeat:
+        sample = json.loads((Path(SITE) / "data/fallback-repeat.json").read_text())
+        models = ("nvidia/nemotron-3.5-lightning-30b-a3b", "minimaxai/minimax-m3.1-flash")
+        routes = [next(r["cases"] for r in sample["runs"] if r["arch"] == "fallback" and r["model"] == model)
+                  for model in models]
+        headers = ["Nemotron", "MiniMax"]
+        title = "Final fallback comparison"
+    else:
+        routes = [cases("before", "adaptive"), cases("after", "adaptive"), cases("after", "fallback")]
+        headers = ["Earlier Adaptive", "Current Adaptive", "Forced fallback"]
+        title = "Nemotron fallback retest"
+    rows = []
+    for task in data["matched"]:
+        cells = "".join(provider_cell(route.get(task)) for route in routes)
+        rows.append(f'<tr><th scope="row">{html.escape(data["instructions"][task])}</th>{cells}</tr>')
+    columns = "".join(f'<th scope="col">{h}</th>' for h in headers)
+    return (f'<div class="scroll" tabindex="0" role="region" aria-label="{title}"><table><thead><tr>'
+            f'<th scope="col">Development wording</th>{columns}</tr></thead><tbody>'
+            + "".join(rows) + '</tbody></table></div>')
+
+
+def transfer_table():
+    cases = json.loads((Path(SITE) / "data/generalization-trials.json").read_text())["transfer"]["cases"]
+    rows = []
+    for item in sorted(cases.values(), key=lambda row: row["verdict"]):
+        rows.append(f'<tr><th scope="row">{html.escape(item["instruction"])}</th>'
+                    f'<td>{html.escape(item["verdict"].capitalize())}</td><td>{item["actions"]}</td></tr>')
+    return ('<div class="scroll" tabindex="0" role="region" aria-label="Fresh wording results"><table><thead><tr>'
+            '<th scope="col">Instruction after freeze</th><th scope="col">Result</th><th scope="col">Actions</th>'
+            '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
+
+
 def language_table(filename="language-trials.json"):
     data = json.loads((Path(SITE) / "data" / filename).read_text())
     def cases(key):
         return next(r["cases"] for r in data[key]["runs"] if r["model"] == "minimaxai/minimax-m3.1-flash")
     prior, current = cases("before"), cases("after")
-    labels = {"verified": "Verified", "failed": "Miss", "achieved-with-error": "Goal with error",
-              "false-completion": "False completion", "request-limit": "Limit", "timeout": "Timeout"}
-    def cell(row):
-        if row is None:
-            return "<td>Unscored</td>"
-        replies = row.get("replies")
-        count = "Unknown usage" if replies is None else f"{replies} replies" if replies != 1 else "1 reply"
-        return f'<td>{labels[row["verdict"]]}<small>{count} · {row["durationMs"]:,} ms</small></td>'
     rows = []
     for task in sorted(prior.keys() | current.keys(), key=lambda t: (current.get(t, {}).get("replies", 99) > 0, t)):
         instruction = html.escape(data["development"]["cases"][task]["instruction"])
-        rows.append(f'<tr><th scope="row">{instruction}</th>{cell(prior.get(task))}{cell(current.get(task))}</tr>')
+        rows.append(f'<tr><th scope="row">{instruction}</th>{provider_cell(prior.get(task))}{provider_cell(current.get(task))}</tr>')
     return ('<div class="scroll" tabindex="0" role="region" aria-label="MiniMax Adaptive retest"><table><thead><tr>'
             '<th scope="col">Development task</th><th scope="col">Earlier</th><th scope="col">Current</th>'
             '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
@@ -632,6 +671,8 @@ def main():
             "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
     subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table, "{{paired_results}}": paired_results,
             "{{preview_panel}}": lambda: panel,
+            "{{fallback_repeat_table}}": lambda: generalization_table(repeat=True),
+            "{{generalization_table}}": generalization_table, "{{transfer_table}}": transfer_table,
             "{{intent_table}}": lambda: language_table("intent-trials.json"),
             "{{language_table}}": language_table, "{{workflow_cases}}": workflow_cases,
             "{{workflow_table}}": workflow_table, "{{workflow_models}}": workflow_models,

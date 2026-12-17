@@ -156,6 +156,10 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
     public func next(_ input: StrategyInput) async throws -> StrategyStep {
         guard let ctx = lock.withLock({ ctx }) else { throw ProviderError.invalidResponse("strategy not started") }
         let assist = ctx.mode == .assist
+        if interactiveFallback, !assist, input.corrections.isEmpty, !input.outcomes.isEmpty,
+           input.outcomes.allSatisfy(\.succeeded), case .done(let summary) = input.editStep {
+            return .done(summary: summary)
+        }
         var images: [EncodedImage] = []
         var sp: ImageSpace?
         if mode == .visual {
@@ -231,6 +235,8 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
                 return .fail(reason: "The model request budget was exhausted.")
             } catch ProviderError.missingCredentials where interactive {
                 return .fail(reason: "Check credentials for the selected model.")
+            } catch ProviderError.unsupported where interactive {
+                return .fail(reason: "The selected model cannot handle this request.")
             } catch ProviderError.refusal where interactive {
                 return .fail(reason: "The selected model declined the request.")
             } catch ProviderError.timeout where interactive {
@@ -253,7 +259,16 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
             return CompactActions.translate(resp.value, state: input.state,
                                             source: .model(provider: model.descriptor.provider, model: model.descriptor.model))
         }
-        return Self.translate(resp.value, state: input.state, space: sp, source: .model(provider: model.descriptor.provider, model: model.descriptor.model))
+        if interactive && !brief && !SemanticFallback.fullBatchValid(resp.value, state: input.state) {
+            return .fail(reason: "The model returned an invalid full action batch. Nothing in it was executed.")
+        }
+        let result = Self.translate(resp.value, state: input.state, space: sp,
+                                    source: .model(provider: model.descriptor.provider, model: model.descriptor.model),
+                                    requireCompleteBatch: interactive)
+        if interactive, case .act(let actions, _) = result, actions.count > input.actionLimit {
+            return .fail(reason: "The proposed batch exceeded the action limit. No partial batch was run.")
+        }
+        return result
     }
 
     func describe(_ s: ActionOutcome.Status) -> String {
@@ -268,7 +283,7 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
     }
 
     /// Converts a structured model reply into proposals; invalid actions become notes, not crashes.
-    public static func translate(_ v: JSONValue, state: DesktopState, space: ImageSpace?, source: ProposalSource) -> StrategyStep {
+    public static func translate(_ v: JSONValue, state: DesktopState, space: ImageSpace?, source: ProposalSource, requireCompleteBatch: Bool = false) -> StrategyStep {
         let status = v["status"]?.stringValue ?? "continue"
         let message = v["message"]?.stringValue ?? ""
         var actions: [ProposedAction] = []
@@ -337,6 +352,9 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
             default:
                 problems.append("unknown action \(kind)")
             }
+        }
+        if requireCompleteBatch && !problems.isEmpty {
+            return .fail(reason: "An invalid instruction blocked the entire model batch.")
         }
         switch status {
         case "done" where actions.isEmpty: return .done(summary: message.isEmpty ? "done" : message)

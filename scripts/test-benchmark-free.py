@@ -32,6 +32,36 @@ class TrialTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 trial.validate_workflows(invalid, "phrasing")
 
+    def test_language_split_and_forced_route_are_isolated(self):
+        data = json.loads((Path(__file__).resolve().parents[1] / "site/data/generalization-trials.json").read_text())
+        cases = data["after"]["tasks"]
+        items = [dict(id=key, family=key.split(".")[0], kind="task") for key in cases]
+        self.assertEqual(len(items), 20)
+        trial.validate_workflows(items, "language")
+        for wrong in [items[:-1], items + items[:1], items[1:] + [dict(items[0], kind="probe")]]:
+            with self.assertRaises(ValueError):
+                trial.validate_workflows(wrong, "language")
+        for split in ["preview", "development", "probes", "phrasing", "extended"]:
+            with self.assertRaises(SystemExit):
+                self.run_sample(self.args + ["--arch=fallback", "--suite=" + split])
+
+    def test_language_comparison_requires_real_model_replies_and_identical_cases(self):
+        data = json.loads((Path(__file__).resolve().parents[1] / "site/data/generalization-trials.json").read_text())
+        matched = runpy.run_path(str(Path(__file__).with_name("generalization-results.py")))["matched"]
+        prior, current = data["before"], data["after"]
+        self.assertEqual(matched(prior, current), data["matched"])
+        with self.assertRaises(ValueError):
+            matched(prior, dict(current, seed=1))
+        forced = next(r["cases"] for r in current["runs"] if r["arch"] == "fallback")
+        key = next(k for k, row in forced.items() if row["verdict"] == "verified")
+        original = forced.pop(key)
+        with self.assertRaises(ValueError):
+            matched(prior, current)
+        for change in [dict(attempts=0), dict(modelConfirmed=False), dict(replies=0)]:
+            forced[key] = dict(original, **change)
+            with self.assertRaises(ValueError):
+                matched(prior, current)
+
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
@@ -52,6 +82,30 @@ class TrialTests(unittest.TestCase):
                 redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
             trial.summarize()
             return out.getvalue()
+
+    def test_forced_export_cannot_credit_a_local_success(self):
+        export = runpy.run_path(str(Path(__file__).with_name("extended-results.py")))["export"]
+        data = json.loads((Path(__file__).resolve().parents[1] / "site/data/generalization-trials.json").read_text())
+        info = data["after"].copy()
+        model = trial.MODELS["nvidia"][0]
+        row = next(r for r in info.pop("runs") if r["arch"] == "fallback")
+        task = next(k for k, v in row["cases"].items() if v["verdict"] == "verified")
+        folder = self.out / "nvidia/fallback/1"
+        folder.mkdir(parents=True)
+        cli = self.out / "mock-cli"
+        cli.write_bytes(b"MOCK")
+        info.update(provider="nvidia", arch="fallback", models=trial.MODELS["nvidia"],
+                    cliSHA256=trial.hashlib.sha256(cli.read_bytes()).hexdigest())
+        trial.save(folder / "manifest.json", info)
+        raw = dict(row["cases"][task], model=model, scenario=task, outcome="completed", returnedModels=[model])
+        path = folder / f"0-{task}.json"
+        args = trial.argparse.Namespace(directory=self.out, cli=cli, trial=1, rules=None)
+        trial.save(path, raw)
+        self.assertTrue(export(args)["runs"][0]["cases"][task]["passed"])
+        for change in [dict(returnedModels=[]), dict(attempts=0, replies=0, returnedModels=[])]:
+            trial.save(path, dict(raw, **change))
+            with self.assertRaises(ValueError):
+                export(args)
 
     def test_cap_and_resume(self):
         with self.assertRaises(SystemExit):

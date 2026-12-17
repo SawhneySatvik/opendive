@@ -2,6 +2,8 @@
 
 ## 0.1.0 developer preview · unreleased
 
+- Interpret desired values, reordered clauses and preservation requests. Check named controls against a fresh observation before accepting a model’s completion claim.
+- Validate interactive remote batches before dispatch and skip a redundant model call when readback establishes the result. [The generalization benchmark](site/leaderboard.html#phase-i) separates fresh phrasing, local routing, free model fallback and review-only MLX plans.
 - Verify panel edits, numeric series, cross-app transfers and moves in the practice desktop. [The language benchmark](site/leaderboard.html#language) includes the six reworded tasks and the offline MLX weight experiment.
 - Stop interactive model retries after a failed repair. Require fresh instructions from the model if it claims completion while proposing a single action.
 - Review scoped instructions, preserve named exceptions, append exact quoted text and calculate an integer difference locally. The [earlier rules](site/leaderboard.html#phase-g) verified 39 of 80 development tasks.

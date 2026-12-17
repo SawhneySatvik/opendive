@@ -157,9 +157,13 @@ struct VerifiedEdits: Sendable {
                 result.append(source)
                 result += button
             case .move(let source, let destination):
-                guard let row = target(source), row.role == "AXRow", let group = target(destination), group.role == "AXGroup",
+                var item = source
+                if !state.elements.contains(where: { $0.window == 0 && $0.displayName.caseInsensitiveCompare(source) == .orderedSame }) {
+                    item = source.replacingOccurrences(of: "(?i) (card|item)$", with: "", options: .regularExpression)
+                }
+                guard let row = target(item), row.role == "AXRow", let group = target(destination), group.role == "AXGroup",
                       let point = group.center, state.hitTest(point)?.id == group.id, row.parent != group.id else { return nil }
-                result.append(Change(role: row.role, label: source, value: group.id.raw, destination: group))
+                result.append(Change(role: row.role, label: item, value: group.id.raw, destination: group))
             case .keep(let label, let expected):
                 guard let e = target(label), ["AXCheckBox", "AXSwitch", "AXTextField", "AXTextArea", "AXPopUpButton", "AXButton", "AXRow"].contains(e.role),
                       let value = Change(role: e.role, label: label, value: "").read(e) else { return nil }
@@ -174,6 +178,12 @@ struct VerifiedEdits: Sendable {
                     guard IntentParser.match(old, #"^(/[a-z0-9_-]+)+$"#) != nil else { return nil }
                 }
                 result.append(change)
+            case .value(let label, let value):
+                guard let e = target(label) else { return nil }
+                if e.role == "AXPopUpButton", e.actions.contains("AXSetValue") {
+                    result.append(Change(role: e.role, label: label, value: value))
+                } else if let change = field(label, value) { result.append(change) }
+                else { return nil }
             case .field(let label, let value):
                 guard let change = field(label, value) else { return nil }
                 result.append(change)

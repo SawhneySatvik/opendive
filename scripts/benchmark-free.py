@@ -89,7 +89,14 @@ def summarize():
 
 def validate_workflows(items, split):
     """Reject mixed splits before the first provider request or an export."""
-    if split == "phrasing":
+    if split == "language":
+        expected = {"agenda.zone", "agenda.reschedule", "board.column", "board.queue", "board.watch",
+                    "gallery.contrast", "gallery.crop", "gallery.layers", "gallery.rotate", "ledger.balance",
+                    "ledger.frozen", "ledger.series", "market.shipping", "market.tax", "mixroom.effects",
+                    "mixroom.loop", "mixroom.tempo", "transit.alerts", "transit.itinerary", "transit.swap"}
+        valid = ({x["id"] for x in items} == {key + "-variation" for key in expected}
+                 and all(x["kind"] == "task" and x["id"].split(".")[0] == x["family"] for x in items))
+    elif split == "phrasing":
         expected = {"transit.swap", "ledger.series", "mixroom.tempo", "market.shipping", "agenda.zone", "gallery.crop"}
         valid = ({x["id"] for x in items} == {key + "-reworded" for key in expected}
                  and all(x["kind"] == "task" and x["id"].split(".")[0] == x["family"] for x in items))
@@ -105,7 +112,7 @@ def validate_workflows(items, split):
 
 
 def extended_manifest(args, manifest):
-    """Obtain IDs only. The CLI is the single source of task definitions and hidden checks."""
+    """Keep only catalog metadata. The CLI owns task definitions and hidden checks."""
     root = Path(__file__).resolve().parents[1]
     env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
     with tempfile.TemporaryDirectory() as scratch:
@@ -113,7 +120,7 @@ def extended_manifest(args, manifest):
         items = json.loads(subprocess.check_output([args.cli.resolve(), "bench-list", f"--suite={args.suite}",
                                                     f"--seed={args.seed}"], env=env))
     ids = [item["id"] for item in items]
-    expected = {"extended": 52, "development": 80, "probes": 20, "phrasing": 6}[args.suite]
+    expected = {"extended": 52, "development": 80, "probes": 20, "phrasing": 6, "language": 20}[args.suite]
     if len(ids) != expected or len(set(ids)) != expected or any(not re.fullmatch(r"[a-z]+[.][a-z-]+", key) for key in ids):
         raise ValueError("Unexpected extended suite")
     priority = ["multi.copy-total", "challenge.append", "form.validation", "challenge.ambiguous",
@@ -140,8 +147,9 @@ def extended_manifest(args, manifest):
                     suiteSHA256=hash_sources(["Simulation", "Evaluation"]),
                     strategySHA256=hash_sources(["Strategies", "Grounding", "Orchestration", "Routing", "Configuration"]),
                     machine=platform.machine(), os=platform.system() + " " + platform.release())
-    if args.suite == "phrasing":
-        prompt_source = (root / "Sources/opendive/ParaphraseBench.swift").read_bytes()
+    if args.suite in ("phrasing", "language"):
+        prompt = "ParaphraseBench.swift" if args.suite == "phrasing" else "LanguageBench.swift"
+        prompt_source = (root / "Sources/opendive" / prompt).read_bytes()
         manifest["suiteSHA256"] = hashlib.sha256(bytes.fromhex(manifest["suiteSHA256"]) + prompt_source).hexdigest()
     if all("routingFamily" in item for item in items):
         manifest["routingFamilies"] = {item["id"]: item["routingFamily"] for item in items}
@@ -156,14 +164,16 @@ def main():
     parser.add_argument("--requests", type=int, required=True)
     parser.add_argument("--verified-free-account", action="store_true", required=True)
     parser.add_argument("--trial", type=int, default=1)
-    parser.add_argument("--suite", choices=["preview", "extended", "development", "probes", "phrasing"], default="preview")
+    parser.add_argument("--suite", choices=["preview", "extended", "development", "probes", "phrasing", "language"], default="preview")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--case", dest="cases", action="append", help="Limit this invocation to a task ID. Repeat for a targeted retest.")
     parser.add_argument("--seconds-per-request", type=float, default=0, help="Minimum average interval, paced between cases")
     parser.add_argument("--only", help="Limit this invocation to one model in the matrix")
-    parser.add_argument("--arch", choices=["semantic", "adaptive"], default="semantic")
+    parser.add_argument("--arch", choices=["semantic", "adaptive", "fallback"], default="semantic")
     args = parser.parse_args()
     provider = args.provider
+    if args.arch == "fallback" and args.suite != "language":
+        parser.error("Forced fallback is limited to the language challenge")
     if args.only and args.only not in MODELS[provider]:
         parser.error("Unknown model for this provider.")
     key = provider.upper() + "_API_KEY"
@@ -249,6 +259,8 @@ def run_one(args, key, model, task, work):
     run, = data["runs"]
     if run["scenario"] != task or run["usesOracle"] or run.get("maxSteps") != 6:
         raise SystemExit("CLI returned the wrong scenario or configuration.")
+    if args.arch == "fallback" and run["config"] != f"live:{provider}/{model}:fallback":
+        raise SystemExit("Expected forced Adaptive fallback")
     info, report = run["trial"], run["report"]
     status = info.get("status")
     row = dict(scenario=task, model=model, passed=run["success"] and not status,

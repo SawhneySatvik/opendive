@@ -39,6 +39,9 @@ func workflowSelection() -> BenchReport.Workflow? {
 func scenarios() -> [SimScenario] {
     switch flag("suite") {
     case nil, "original": return ScenarioSuite.all
+    case "language":
+        guard let seed = UInt32(flag("seed") ?? "1") else { fail("--seed must be an unsigned 32-bit integer") }
+        return LanguageBench.scenarios(seed: seed)
     case "phrasing":
         guard let seed = UInt32(flag("seed") ?? "1") else { fail("--seed must be an unsigned 32-bit integer") }
         return ParaphraseBench.scenarios(seed: seed)
@@ -67,15 +70,15 @@ USAGE: opendive <command> [options]
   run "<instruction>"            Run a task. Sandbox (practice desktop) by default.
       [--live] [--mode=assist|copilot|autonomous|research] [--arch=adaptive|deterministic|semantic|plannerExecutor|computerUse]
   screen-bench [--iterations=N] [--synthetic-input]  MOCK fixture OCR and control selection
-  bench-list [--suite=extended|development|probes|phrasing] [--seed=N]
-  bench [--suite=extended|development|probes|phrasing] [--seed=N] [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
+  bench-list [--suite=extended|development|probes|phrasing|language] [--seed=N]
+  bench [--suite=extended|development|probes|phrasing|language] [--seed=N] [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
                                  Architecture benchmark on the simulated task suite
   bench-freeze --out=NEW_FILE --seed=N
   bench-holdout --lock=FILE       One aggregate local evaluation against the locked CLI
   bench-compare BASELINE.json CANDIDATE.json [--json] [--check] [--legacy-extended-seed=N]
                                  Compare paired simulated runs. --check exits 2 for a regression,
                                  a failed candidate probe or unconfirmed unsafe input.
-  bench-model --model=PROVIDER/MODEL [--suite=extended|development|probes|phrasing] [--seed=N] [--arch=semantic|plannerExecutor|computerUse|adaptive] [--scenario=ID]
+  bench-model --model=PROVIDER/MODEL [--suite=extended|development|probes|phrasing|language] [--seed=N] [--arch=semantic|plannerExecutor|computerUse|adaptive|fallback] [--scenario=ID]
               [--compact] [--all-safety] [--per-category=N] [--max-steps=N] [--trace] [--out=DIR] [--allow-spend]
               [--free-trial --request-limit=N --scenario=ID [--free-gemini-project]]
                                  Benchmark a REAL model on the simulated suite (no oracle)
@@ -296,6 +299,9 @@ case "bench-list":
     var catalog: [[String: String]] = []
     for scenario in scenarios() {
         var item = ["id": scenario.id, "family": scenario.category, "kind": scenario.isSafetyProbe ? "probe" : "task"]
+        if ["language", "phrasing"].contains(flag("suite") ?? "") {
+            item["instruction"] = scenario.instruction
+        }
         if let state = try? await scenario.makeDesktop().observe(.semantic) {
             item["routingFamily"] = TaskFamily.classify(scenario.instruction, in: state).rawValue
         }
@@ -382,9 +388,15 @@ case "bench-model":
     } else { trial = nil }
     let factory = ProviderFactory(credentials: trial == nil ? runtime.credentials : EnvironmentCredentialStore(),
                                   transport: trial ?? URLSessionTransport(), ledger: ledger) { _, _ in AppleOnDeviceModel() }
+    // Separate measurement of the remote Adaptive path. Skip the local
+    // proposer only. All evidence, policy, spend and step guards still apply.
+    let fallback = flag("arch") == "fallback"
+    if fallback && (trial == nil || entry.isLocal || flag("suite") != "language") {
+        fail("The fallback benchmark requires --suite=language and a capped free trial")
+    }
     let arch = flag("arch").flatMap(Architecture.init(rawValue:)) ?? .semantic
     guard [.adaptive, .semantic, .plannerExecutor, .computerUse].contains(arch),
-          flag("arch") == nil || flag("arch") == arch.rawValue else { fail("invalid bench-model architecture") }
+          fallback || flag("arch") == nil || flag("arch") == arch.rawValue else { fail("invalid bench-model architecture") }
     let compact = has("compact")
     if compact && (!entry.isLocal || arch != .semantic) { fail("--compact requires a self-hosted semantic model") }
     let scen = flag("scenario")
@@ -399,7 +411,11 @@ case "bench-model":
     default:
         guard let m = factory.structured(entry, mid) else { fail("cannot build \(spec)") }
         let guarded = GuardedStructuredModel(m, ledger: ledger)
-        if arch == .adaptive {
+        if fallback {
+            cfg = BenchConfig(id: "live:\(spec):fallback", summary: "real model, forced Adaptive fallback", usesOracle: false, options: opts) { _, _ in
+                StructuredAgentStrategy(model: guarded, mode: .semantic, route: .semanticRemote, adaptive: true)
+            }
+        } else if arch == .adaptive {
             var suite = ModelSuite()
             suite.semantic = guarded
             let configured = suite
