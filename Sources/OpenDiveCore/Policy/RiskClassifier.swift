@@ -28,7 +28,8 @@ public enum RiskClassifier {
         "sign out", "log out", "logout", "uninstall", "install", "update now", "restart", "shut down", "shutdown",
         "allow", "grant", "approve", "authorize", "accept", "agree", "i agree",
         "format", "reset", "factory", "overwrite", "replace", "revoke", "unsubscribe", "deactivate", "close account",
-        "merge", "deploy", "release", "commit", "push",
+        "merge", "deploy", "release", "commit", "push", "decline occurrence", "renew", "join queue",
+        "record adjustment", "save block", "apply coupon", "assign", "notify owner", "apply crop", "export",
     ]
 
     /// Applications where actions are blocked by default (credentials, secrets).
@@ -105,6 +106,9 @@ public enum RiskClassifier {
             if text.contains("\n"), communicationApps.contains(bundle) { r.raise(.high, "newline in a communication app may send a message") }
         case .setValue(let text):
             r.raise(.medium, "value assignment")
+            if element?.displayName.caseInsensitiveCompare("Codec") == .orderedSame {
+                r.raise(.high, "direct codec assignment without inspecting the menu")
+            }
             if element?.isSecure == true { r.raise(.blocked, "assigning a secure field") }
             if SecretHeuristics.containsSecret(text) { r.raise(.high, "value looks like a secret or payment card") }
         case .keyPress(let combo, _):

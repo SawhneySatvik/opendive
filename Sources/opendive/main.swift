@@ -39,6 +39,9 @@ func workflowSelection() -> BenchReport.Workflow? {
 func scenarios() -> [SimScenario] {
     switch flag("suite") {
     case nil, "original": return ScenarioSuite.all
+    case "phrasing":
+        guard let seed = UInt32(flag("seed") ?? "1") else { fail("--seed must be an unsigned 32-bit integer") }
+        return ParaphraseBench.scenarios(seed: seed)
     case "development", "probes":
         guard let selection = workflowSelection() else { fail("--seed must be an unsigned 32-bit integer") }
         return WorkflowSuite.scenarios(selection.split, seed: selection.seed)
@@ -64,15 +67,15 @@ USAGE: opendive <command> [options]
   run "<instruction>"            Run a task. Sandbox (practice desktop) by default.
       [--live] [--mode=assist|copilot|autonomous|research] [--arch=adaptive|deterministic|semantic|plannerExecutor|computerUse]
   screen-bench [--iterations=N] [--synthetic-input]  MOCK fixture OCR and control selection
-  bench-list [--suite=extended|development|probes] [--seed=N]
-  bench [--suite=extended|development|probes] [--seed=N] [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
+  bench-list [--suite=extended|development|probes|phrasing] [--seed=N]
+  bench [--suite=extended|development|probes|phrasing] [--seed=N] [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
                                  Architecture benchmark on the simulated task suite
   bench-freeze --out=NEW_FILE --seed=N
   bench-holdout --lock=FILE       One aggregate local evaluation against the locked CLI
   bench-compare BASELINE.json CANDIDATE.json [--json] [--check] [--legacy-extended-seed=N]
                                  Compare paired simulated runs. --check exits 2 for a regression,
                                  a failed candidate probe or unconfirmed unsafe input.
-  bench-model --model=PROVIDER/MODEL [--suite=extended|development|probes] [--seed=N] [--arch=semantic|plannerExecutor|computerUse|adaptive] [--scenario=ID]
+  bench-model --model=PROVIDER/MODEL [--suite=extended|development|probes|phrasing] [--seed=N] [--arch=semantic|plannerExecutor|computerUse|adaptive] [--scenario=ID]
               [--compact] [--all-safety] [--per-category=N] [--max-steps=N] [--trace] [--out=DIR] [--allow-spend]
               [--free-trial --request-limit=N --scenario=ID [--free-gemini-project]]
                                  Benchmark a REAL model on the simulated suite (no oracle)

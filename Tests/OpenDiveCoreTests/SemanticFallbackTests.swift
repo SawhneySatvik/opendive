@@ -72,7 +72,8 @@ struct SemanticFallbackTests {
         for item in invalid {
             let transport = ReplayTransport([reply(["status": "continue", "message": "", "actions": .array([valid, item])])])
             let report = await run(sim, transport: transport)
-            #expect(report.outcome == .failed && report.actionsExecuted == 0 && transport.requests.count == 1)
+            #expect(report.outcome == .failed && report.actionsExecuted == 0)
+            #expect(transport.requests.count == 1, "\(report.summary)")
             #expect(await sim.check(.selected("m", false)))
         }
     }
@@ -84,6 +85,47 @@ struct SemanticFallbackTests {
         #expect(report.outcome == .failed && report.actionsExecuted == 0 && report.recoveries == 0)
         #expect(transport.requests.count == 1)
         #expect(report.summary.contains("rate limited") && !report.summary.contains("private"))
+    }
+
+    @Test func unusedNullSlotsAndQuotedIDsNeedNoRepair() async throws {
+        let sim = fixture()
+        let state = try await sim.observe(.semantic)
+        let id = try #require(state.elements.first { $0.displayName == "Mute" }?.ordinal)
+        let action = reply(["status": "continue", "actions": [["action": "press", "element": .string(String(id))]]])
+        let transport = ReplayTransport([action, reply(["status": "done", "message": "MOCK checked", "actions": []])])
+        let report = await run(sim, transport: transport)
+        #expect(report.outcome == .completed && report.actionsExecuted == 1)
+        #expect(await sim.check(.selected("m", true)))
+        #expect(transport.requests.count == 2)
+        #expect(transport.requests.allSatisfy { $0.timeoutInterval <= 20 })
+        for id in ["01", "1.0", "1e0", " 1", "-1"] {
+            let raw: JSONValue = ["status": "continue", "actions": [["action": "press", "element": .string(id)]]]
+            #expect(SemanticFallback.canonical(raw, state: state) == nil)
+        }
+    }
+
+    @Test func conflictingDoneAndPressRequiresFreshDecision() async throws {
+        let sim = fixture()
+        let state = try await sim.observe(.semantic)
+        let id = try #require(state.elements.first { $0.displayName == "Mute" }?.ordinal)
+        let conflict = reply(["status": "done", "message": "", "actions": [
+            ["action": "press", "element": .number(Double(id)), "text": .null]]])
+        let transport = ReplayTransport([conflict, conflict])
+        let report = await run(sim, transport: transport)
+        #expect(report.outcome == .failed && report.actionsExecuted == 0)
+        #expect(transport.requests.count == 2 && report.modelCalls == 2)
+        #expect(await sim.check(.selected("m", false)))
+    }
+
+    @Test func repairCannotStartAnotherRetryLoop() async {
+        let bad = ReplayTransport.Canned(body: #"{"choices":[{"message":{"content":"MOCK invalid output"}}]}"#)
+        for last in [bad, .init(status: 429, body: "private"), .init(status: 503, body: "private")] {
+            let transport = ReplayTransport([bad, last])
+            let report = await run(fixture(), transport: transport)
+            #expect(report.outcome == .failed && report.recoveries == 0)
+            #expect(report.actionsExecuted == 0 && transport.requests.count == 2)
+            #expect(!report.summary.contains("private") && !report.summary.contains("MOCK invalid output"))
+        }
     }
 
     @Test func complexOrInterruptedCasesKeepFullFormat() async throws {

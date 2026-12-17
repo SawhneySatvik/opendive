@@ -257,8 +257,8 @@ def workflow_table():
             '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
 
 
-def language_table():
-    data = json.loads((Path(SITE) / "data/language-trials.json").read_text())
+def language_table(filename="language-trials.json"):
+    data = json.loads((Path(SITE) / "data" / filename).read_text())
     def cases(key):
         return next(r["cases"] for r in data[key]["runs"] if r["model"] == "minimaxai/minimax-m3.1-flash")
     prior, current = cases("before"), cases("after")
@@ -280,7 +280,7 @@ def language_table():
 
 
 def workflow_cases():
-    data = json.loads((Path(SITE) / "data/language-trials.json").read_text())
+    data = json.loads((Path(SITE) / "data/intent-trials.json").read_text())
     cases = data["development"]["cases"]
     gained = data["replays"][str(data["seed"])]["gained"]
     labels = {"unsupported": "Couldn’t parse", "grounding": "Control not found", "verified": "Verified",
@@ -632,6 +632,7 @@ def main():
             "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
     subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table, "{{paired_results}}": paired_results,
             "{{preview_panel}}": lambda: panel,
+            "{{intent_table}}": lambda: language_table("intent-trials.json"),
             "{{language_table}}": language_table, "{{workflow_cases}}": workflow_cases,
             "{{workflow_table}}": workflow_table, "{{workflow_models}}": workflow_models,
             "{{edit_table}}": lambda: verification_table("edit-trials.json"),

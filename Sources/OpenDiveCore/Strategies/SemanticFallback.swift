@@ -24,10 +24,11 @@ enum SemanticFallback {
 
     static let system = Prompts.platformRules + """
 
-    Return JSON only. Use status "continue" for actions. With no actions, use "done" only after verifying the result, \
-    "ask" for missing information or "fail" if blocked. Keep message empty unless explaining a result or question.
-    Each action uses an element id or null and text or null. press, click, double_click, right_click and focus use ids. \
-    set_value replaces the field at id with text. type inserts text. key and open_app take the shortcut or app name in text.
+    JSON only. For actions ALWAYS use "continue", even for the final click. For example, if a button has ID 9999, \
+    {"status":"continue","message":"","actions":[{"action":"press","element":9999,"text":null}]}
+    Use current numeric IDs. Press toggles and buttons. Use set_value with element and text for fields and popups. \
+    Batch independent edits. Inspect after navigation. Never repeat completed actions. Use text for key, open_app or type. \
+    With actions:[] use "done" after checking the result, "ask" for missing details, or "fail" if blocked.
     """
 
     static let schema: JSONValue = [
@@ -45,6 +46,31 @@ enum SemanticFallback {
             ]]
         ]
     ]
+
+    /// Some JSON-object providers omit unused null slots or quote integer IDs.
+    /// Canonicalize representation only. Never invent a target, action or status.
+    static func canonical(_ raw: JSONValue, state: DesktopState) -> JSONValue? {
+        guard case .object(var reply) = raw, Set(reply.keys).isSubset(of: ["status", "message", "actions"]),
+              let actions = reply["actions"]?.arrayValue, actions.count <= 5 else { return nil }
+        if (reply["message"] == nil || reply["message"] == .null) && reply["status"] == .string("continue") { reply["message"] = .string("") }
+        var batch: [JSONValue] = []
+        for item in actions {
+            guard case .object(var action) = item else { return nil }
+            if case .string(let id) = action["element"] {
+                guard let n = Int(id), String(n) == id, state.element(ordinal: n) != nil else { return nil }
+                action["element"] = .number(Double(n))
+            }
+            if action["element"] == nil, ["open_app", "key"].contains(action["action"]?.stringValue ?? "") {
+                action["element"] = .null
+            }
+            if action["text"] == nil { action["text"] = .null }
+            batch.append(.object(action))
+        }
+        reply["actions"] = .array(batch)
+        let normalized = JSONValue.object(reply)
+        guard valid(normalized, state: state) else { return nil }
+        return normalized
+    }
 
     /// JSON-object endpoints need the same validation as schema endpoints.
     /// Reject the entire batch before translating any part of it.

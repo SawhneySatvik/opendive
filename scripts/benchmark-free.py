@@ -89,7 +89,11 @@ def summarize():
 
 def validate_workflows(items, split):
     """Reject mixed splits before the first provider request or an export."""
-    if split == "development":
+    if split == "phrasing":
+        expected = {"transit.swap", "ledger.series", "mixroom.tempo", "market.shipping", "agenda.zone", "gallery.crop"}
+        valid = ({x["id"] for x in items} == {key + "-reworded" for key in expected}
+                 and all(x["kind"] == "task" and x["id"].split(".")[0] == x["family"] for x in items))
+    elif split == "development":
         expected = {"agenda", "cabinet", "writer", "ledger", "board", "transit", "mixroom", "market", "librarydesk", "gallery"}
         valid = (len(items) == 80 and all(x["kind"] == "task" and x["id"].split(".")[0] == x["family"] for x in items)
                  and all(sum(x["family"] == family for x in items) == 8 for family in expected))
@@ -109,7 +113,7 @@ def extended_manifest(args, manifest):
         items = json.loads(subprocess.check_output([args.cli.resolve(), "bench-list", f"--suite={args.suite}",
                                                     f"--seed={args.seed}"], env=env))
     ids = [item["id"] for item in items]
-    expected = {"extended": 52, "development": 80, "probes": 20}[args.suite]
+    expected = {"extended": 52, "development": 80, "probes": 20, "phrasing": 6}[args.suite]
     if len(ids) != expected or len(set(ids)) != expected or any(not re.fullmatch(r"[a-z]+[.][a-z-]+", key) for key in ids):
         raise ValueError("Unexpected extended suite")
     priority = ["multi.copy-total", "challenge.append", "form.validation", "challenge.ambiguous",
@@ -136,6 +140,9 @@ def extended_manifest(args, manifest):
                     suiteSHA256=hash_sources(["Simulation", "Evaluation"]),
                     strategySHA256=hash_sources(["Strategies", "Grounding", "Orchestration", "Routing", "Configuration"]),
                     machine=platform.machine(), os=platform.system() + " " + platform.release())
+    if args.suite == "phrasing":
+        prompt_source = (root / "Sources/opendive/ParaphraseBench.swift").read_bytes()
+        manifest["suiteSHA256"] = hashlib.sha256(bytes.fromhex(manifest["suiteSHA256"]) + prompt_source).hexdigest()
     if all("routingFamily" in item for item in items):
         manifest["routingFamilies"] = {item["id"]: item["routingFamily"] for item in items}
     return order
@@ -149,7 +156,7 @@ def main():
     parser.add_argument("--requests", type=int, required=True)
     parser.add_argument("--verified-free-account", action="store_true", required=True)
     parser.add_argument("--trial", type=int, default=1)
-    parser.add_argument("--suite", choices=["preview", "extended", "development", "probes"], default="preview")
+    parser.add_argument("--suite", choices=["preview", "extended", "development", "probes", "phrasing"], default="preview")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--case", dest="cases", action="append", help="Limit this invocation to a task ID. Repeat for a targeted retest.")
     parser.add_argument("--seconds-per-request", type=float, default=0, help="Minimum average interval, paced between cases")

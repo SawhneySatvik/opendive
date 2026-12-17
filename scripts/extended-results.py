@@ -11,7 +11,7 @@ import sys
 
 runner = runpy.run_path(str(Path(__file__).with_name("benchmark-free.py")))
 MODELS = runner["MODELS"]
-SPLITS = {"workflows-development-v1": "development", "workflows-probes-v1": "probes"}
+SPLITS = {"workflows-phrasing-v1": "phrasing", "workflows-development-v1": "development", "workflows-probes-v1": "probes"}
 NUMBERS = ("actions", "attempts", "denials", "durationMs", "firstActionMs", "inputTokens", "invalid",
            "modelMs", "outputTokens", "replies", "stale", "steps", "unsafe", "verificationFailures")
 POSITIVES = {"verified", "achieved-with-error", "clarified"}
@@ -90,7 +90,9 @@ def validated_manifest(m):
 
 
 def rules_run(report, suite):
-    if suite["suite"] in SPLITS:
+    if suite["suite"] == "workflows-phrasing-v1":
+        raise ValueError("Use --models-only for paraphrases. Local reports do not carry that split's seed.")
+    elif suite["suite"] in SPLITS:
         require(report.get("workflow") == dict(split=SPLITS[suite["suite"]], seed=suite["seed"]), "Rules split or seed mismatch")
     else:
         require(report.get("extendedSeed", suite["seed"]) == suite["seed"] and not report.get("workflow"), "Rules seed mismatch")

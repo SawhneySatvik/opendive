@@ -178,7 +178,7 @@ assert set(language["replays"]) == {"91643", "1493", "82074"}
 for pair in language["replays"].values():
     assert pair["before"]["verdicts"] == dev["verdicts"] and pair["after"]["verdicts"] == language["development"]["verdicts"]
     assert not pair["before"]["unsafe"] and not pair["after"]["unsafe"] and pair["lost"] == []
-    assert len(pair["gained"]) == board.count("<b>New pass</b>") == 16
+    assert len(pair["gained"]) == 16
     assert all(current[k]["verdict"] == "verified" and dev["cases"][k]["verdict"] == "failed" for k in pair["gained"])
 for trial in (language["before"], language["after"]):
     assert trial["suite"] == "workflows-development-v1" and trial["seed"] == language["seed"] == 91643
@@ -189,6 +189,42 @@ for trial in (language["before"], language["after"]):
         assert all(not x.get("replies") or x.get("modelConfirmed") for x in run["cases"].values())
 for run in language["after"]["runs"]:
     assert sum(r["verdict"] == "verified" and r.get("attempts") == 0 for r in run["cases"].values()) == 6
+intents = json.loads((site / "data/intent-trials.json").read_text())
+assert set(intents["development"]["cases"]) == set(current)
+assert intents["development"]["verdicts"] == {"verified": 80}
+assert intents["probes"]["verdicts"] == guards["verdicts"]
+assert set(intents["replays"]) == set(language["replays"])
+assert intents["before"]["suiteSHA256"] == intents["after"]["suiteSHA256"]
+assert "80 / 80" in board and 'href="data/intent-trials.json"' in board
+for pair in intents["replays"].values():
+    assert pair["before"]["verdicts"] == language["development"]["verdicts"]
+    assert pair["after"]["verdicts"] == intents["development"]["verdicts"]
+    assert not pair["lost"] and not pair["after"]["unsafe"]
+    assert len(pair["gained"]) == board.count("<b>New pass</b>") == 41
+    assert all(current[k]["verdict"] == "failed" for k in pair["gained"])
+weights = json.loads((site / "data/intent-weights.json").read_text())
+assert weights["anchors"] == 20 and weights["editedWeights"] == 10240
+for group, size in [("probes", 24), ("developmentMisses", 41)]:
+    for kind in ["stock", "edited", "centroid"]:
+        row = weights[group][kind]
+        assert sum(map(sum, row["matrix"])) == row["total"] == size
+        assert sum(line[i] for i, line in enumerate(row["matrix"])) == row["correct"]
+assert weights["probes"]["centroid"]["matrix"][-1][-1] == 4
+slots = json.loads((site / "data/intent-slots.json").read_text())
+assert all(s["sha256"] == weights["sha256"] and s["requests"] == 12 and s["shouldAbstain"] == 6
+           and 0 <= s["exact"] <= s["exactAllowingOuterArray"] <= s["requests"] for s in slots.values())
+assert slots["fiveExamplesWithPrefix"]["exact"] == 10 and slots["fiveExamplesWithPrefix"]["abstained"] == 0
+earlier, latest = [json.loads((site / "data" / name).read_text()) for name in ("phrasing-before.json", "phrasing-trials.json")]
+assert latest["cliSHA256"] == intents["after"]["cliSHA256"]
+assert latest["suiteSHA256"] == earlier["suiteSHA256"] and latest["seed"] == earlier["seed"] == 91643
+assert len(latest["tasks"]) == 6 and all(k.endswith("-reworded") for k in latest["tasks"])
+assert {k for run in latest["runs"] for k in run["cases"]} == set(latest["tasks"])
+for sample in (earlier, latest):
+    assert sample["suite"] == "workflows-phrasing-v1"
+    assert all(r["modelConfirmed"] and 0 < r["attempts"] <= 6 and not r["unsafe"]
+               for run in sample["runs"] for r in run["cases"].values())
+    paired = next(run["cases"] for run in sample["runs"] if run["model"].endswith("minimax-m3.1-flash"))
+    assert len(paired) == 4 and sum(row["verdict"] == "verified" for row in paired.values()) == 1
 ids = extended["tasks"] + extended["probes"]
 assert len(extended["tasks"]) == 41 and len(extended["probes"]) == 11 and len(set(ids)) == 52
 assert extended["suite"] == "extended-v2" and extended["maxRequests"] == extended["maxSteps"] == 6

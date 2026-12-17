@@ -148,8 +148,6 @@ public actor Orchestrator {
         verificationNotes = []
         transfer = grant.mode == .assist ? nil : CalculatorTransfer(task.instruction)
         defer { edits = nil; signup = nil; draft = nil; search = nil; transfer = nil; stream = nil; lastBatch = []; verificationNotes = [] }
-        let implicitCriteria = grant.mode == .assist || transfer != nil || !task.successCriteria.isEmpty
-            ? [] : CompletionEvidence.terminalConditions(task.instruction)
         taskStartNs = clock.nowNs()
         report = TaskReport(taskID: task.id, instruction: task.instruction, strategy: strategy.name, outcome: .failed,
                             summary: "", durationMs: 0)
@@ -162,6 +160,11 @@ public actor Orchestrator {
             transition(.observing)
             var state = try await observe()
             edits = grant.mode == .assist ? nil : VerifiedEdits(task.instruction, initial: state)
+            // Verified edits already check the bound controls and transformed
+            // values. A second literal parse can contradict that evidence
+            // (for example weeks on a control displaying days). Keep explicit criteria.
+            let implicitCriteria = grant.mode == .assist || transfer != nil || edits?.natural == true || !task.successCriteria.isEmpty
+                ? [] : CompletionEvidence.terminalConditions(task.instruction)
             signup = grant.mode == .assist ? nil : AccountSubmission(task.instruction, initial: state)
             draft = grant.mode == .assist ? nil : DraftSubjectTransfer(task.instruction, initial: state)
             search = grant.mode == .assist ? nil : SearchSubmission(task.instruction, initial: state)

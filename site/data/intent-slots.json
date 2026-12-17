@@ -1,0 +1,44 @@
+{
+  "zeroShot": {
+    "model": "mlx-community/Qwen3-1.7B-4bit",
+    "sha256": "0e86d9677e519323849eac1bc272caae88567a481ff188c431f70be543d9995f",
+    "requests": 12,
+    "exact": 0,
+    "shouldAbstain": 6,
+    "abstained": 5,
+    "invalidJSON": 1,
+    "declinedSpecific": 8,
+    "exactAllowingOuterArray": 1,
+    "maxTokens": 64,
+    "medianMs": 297.68,
+    "p95Ms": 548.35
+  },
+  "fiveExamples": {
+    "model": "mlx-community/Qwen3-1.7B-4bit",
+    "sha256": "0e86d9677e519323849eac1bc272caae88567a481ff188c431f70be543d9995f",
+    "requests": 12,
+    "exact": 0,
+    "shouldAbstain": 6,
+    "abstained": 5,
+    "invalidJSON": 4,
+    "declinedSpecific": 4,
+    "exactAllowingOuterArray": 6,
+    "maxTokens": 64,
+    "medianMs": 477.0,
+    "p95Ms": 625.8
+  },
+  "fiveExamplesWithPrefix": {
+    "model": "mlx-community/Qwen3-1.7B-4bit",
+    "sha256": "0e86d9677e519323849eac1bc272caae88567a481ff188c431f70be543d9995f",
+    "requests": 12,
+    "exact": 10,
+    "shouldAbstain": 6,
+    "abstained": 0,
+    "invalidJSON": 2,
+    "declinedSpecific": 0,
+    "exactAllowingOuterArray": 10,
+    "maxTokens": 64,
+    "medianMs": 545.59,
+    "p95Ms": 628.94
+  }
+}

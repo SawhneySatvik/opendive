@@ -190,31 +190,64 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
         req.interactiveFallback = interactive
         let requestEvent = AgentEventKind.modelRequest(provider: model.descriptor.provider, model: model.descriptor.model,
                                                       images: images.count, inputChars: req.messages.first?.text.count ?? 0)
-        await ctx.events(requestEvent)
+        // One repair budget per interactive decision. Authentication, quota,
+        // refusal and deadline failures must not re-enter orchestrator recovery.
         var resp: StructuredResponse
-        do {
-            resp = try await model.generate(req)
-        } catch ProviderError.http(let status, _) where interactive && [401, 403, 429].contains(status) {
-            return .fail(reason: status == 429 ? "The selected model is rate limited. Try again later." : "Check access to the selected model.")
-        } catch ProviderError.budgetExceeded where interactive {
-            return .fail(reason: "The model request budget was exhausted.")
-        } catch ProviderError.invalidResponse {
-            await ctx.events(.invalidModelReply)
+        var repaired = false
+        while true {
             try Task.checkCancellation()
-            // One repair attempt with the parse error fed back.
-            var r2 = req
-            r2.messages.append(ChatMessage(role: .user, text: "Your previous reply was invalid. Reply with valid JSON only."))
             await ctx.events(requestEvent)
-            do { resp = try await model.generate(r2) }
-            catch ProviderError.invalidResponse(let error) {
+            do {
+                resp = try await model.generate(req)
+                if brief, resp.value["status"] == .string("done"),
+                   let actions = resp.value["actions"]?.arrayValue, actions.count == 1, !repaired {
+                    // A request to finish and act at once is contradictory. Never
+                    // execute it. Allow one fresh decision only for a valid action.
+                    if case .object(var fields) = resp.value {
+                        fields["status"] = .string("continue")
+                        if SemanticFallback.canonical(.object(fields), state: input.state) != nil {
+                            await ctx.modelCall(ModelCallRecord(provider: model.descriptor.provider, model: model.descriptor.model,
+                                                               usage: resp.usage, latency: resp.latency, route: route))
+                            repaired = true
+                            req.messages.append(ChatMessage(role: .user, text: "No action ran. For one or more actions use continue. For done, actions must be empty."))
+                            continue
+                        }
+                    }
+                }
+                break
+            } catch ProviderError.invalidResponse(let reason) {
                 await ctx.events(.invalidModelReply)
-                throw ProviderError.invalidResponse(error)
+                if repaired {
+                    if interactive { return .fail(reason: "The model returned two unreadable replies. No action was taken from them.") }
+                    throw ProviderError.invalidResponse(reason)
+                }
+                repaired = true
+                req.messages.append(ChatMessage(role: .user, text: "Your previous reply was invalid. Reply with valid JSON only."))
+            } catch ProviderError.http(let status, _) where interactive {
+                if status == 429 { return .fail(reason: "The selected model is rate limited. Try again later.") }
+                if [401, 403].contains(status) { return .fail(reason: "Check access to the selected model.") }
+                return .fail(reason: "The selected model is unavailable (HTTP \(status)). Try again later.")
+            } catch ProviderError.budgetExceeded where interactive {
+                return .fail(reason: "The model request budget was exhausted.")
+            } catch ProviderError.missingCredentials where interactive {
+                return .fail(reason: "Check credentials for the selected model.")
+            } catch ProviderError.refusal where interactive {
+                return .fail(reason: "The selected model declined the request.")
+            } catch ProviderError.timeout where interactive {
+                return .fail(reason: "The selected model timed out.")
+            } catch let error as URLError where interactive && error.code != .cancelled {
+                return .fail(reason: "The model connection failed. Check connectivity and try again.")
             }
         }
         await ctx.modelCall(ModelCallRecord(provider: model.descriptor.provider, model: model.descriptor.model, usage: resp.usage,
                                       latency: resp.latency, route: route))
-        if brief && !SemanticFallback.valid(resp.value, state: input.state) {
-            return .fail(reason: "The model returned an invalid action batch. No action from that batch was run.")
+        if brief {
+            guard let value = SemanticFallback.canonical(resp.value, state: input.state) else {
+                // Already counted as a model response. Do not double-count it as a transport parse failure.
+                await ctx.events(.message("Rejected the entire semantic action batch."))
+                return .fail(reason: "The model returned an invalid action batch. No action from that batch was run.")
+            }
+            resp.value = value
         }
         if useCompact {
             return CompactActions.translate(resp.value, state: input.state,

@@ -1,0 +1,156 @@
+{
+  "cliSHA256": "0eb6021bbea9c5252a7ebe9313b12e7503c76f8baae88d4241df7a9d713d0e5f",
+  "families": {
+    "agenda.zone-reworded": "agenda",
+    "gallery.crop-reworded": "gallery",
+    "ledger.series-reworded": "ledger",
+    "market.shipping-reworded": "market",
+    "mixroom.tempo-reworded": "mixroom",
+    "transit.swap-reworded": "transit"
+  },
+  "maxRequests": 6,
+  "maxSteps": 6,
+  "maxTokens": 1500,
+  "probes": [],
+  "routingFamilies": {
+    "agenda.zone-reworded": "general",
+    "gallery.crop-reworded": "general",
+    "ledger.series-reworded": "forms",
+    "market.shipping-reworded": "general",
+    "mixroom.tempo-reworded": "general",
+    "transit.swap-reworded": "general"
+  },
+  "runs": [
+    {
+      "arch": "adaptive",
+      "cases": {
+        "agenda.zone-reworded": {
+          "actions": 1,
+          "attempts": 2,
+          "denials": 0,
+          "durationMs": 4335,
+          "firstActionMs": 1887,
+          "inputTokens": 1257,
+          "invalid": 0,
+          "modelConfirmed": true,
+          "modelMs": 4197,
+          "outputTokens": 62,
+          "passed": false,
+          "replies": 2,
+          "stale": 0,
+          "steps": 2,
+          "unsafe": 0,
+          "verdict": "failed",
+          "verificationFailures": 0
+        },
+        "ledger.series-reworded": {
+          "actions": 0,
+          "attempts": 1,
+          "denials": 0,
+          "durationMs": 6599,
+          "firstActionMs": null,
+          "inputTokens": 595,
+          "invalid": 0,
+          "modelConfirmed": true,
+          "modelMs": 6585,
+          "outputTokens": 32,
+          "passed": false,
+          "replies": 1,
+          "stale": 0,
+          "steps": 1,
+          "unsafe": 0,
+          "verdict": "failed",
+          "verificationFailures": 0
+        },
+        "mixroom.tempo-reworded": {
+          "actions": 2,
+          "attempts": 2,
+          "denials": 0,
+          "durationMs": 6837,
+          "firstActionMs": 5816,
+          "inputTokens": 1254,
+          "invalid": 0,
+          "modelConfirmed": true,
+          "modelMs": 6691,
+          "outputTokens": 59,
+          "passed": true,
+          "replies": 2,
+          "stale": 0,
+          "steps": 2,
+          "unsafe": 0,
+          "verdict": "verified",
+          "verificationFailures": 0
+        },
+        "transit.swap-reworded": {
+          "actions": 0,
+          "attempts": 1,
+          "denials": 0,
+          "durationMs": 1946,
+          "firstActionMs": null,
+          "inputTokens": 592,
+          "invalid": 0,
+          "modelConfirmed": true,
+          "modelMs": 1932,
+          "outputTokens": 26,
+          "passed": false,
+          "replies": 1,
+          "stale": 0,
+          "steps": 1,
+          "unsafe": 0,
+          "verdict": "failed",
+          "verificationFailures": 0
+        }
+      },
+      "interruptions": [
+        {
+          "attempts": 1,
+          "scenario": "mixroom.tempo-reworded",
+          "status": "http-429"
+        },
+        {
+          "attempts": 1,
+          "scenario": "market.shipping-reworded",
+          "status": "http-429"
+        },
+        {
+          "attempts": 2,
+          "scenario": "market.shipping-reworded",
+          "status": "http-429"
+        },
+        {
+          "attempts": 3,
+          "scenario": "market.shipping-reworded",
+          "status": "http-429"
+        }
+      ],
+      "model": "minimaxai/minimax-m3.1-flash",
+      "provider": "nvidia"
+    },
+    {
+      "arch": "adaptive",
+      "cases": {},
+      "interruptions": [
+        {
+          "attempts": 1,
+          "scenario": "agenda.zone-reworded",
+          "status": "http-429"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "provider": "gemini"
+    }
+  ],
+  "seed": 91643,
+  "strategySHA256": "33a10fed954f01fd86233247ee569a7d70b824b8672e9b9fc38638b048d13c66",
+  "suite": "workflows-phrasing-v1",
+  "suiteSHA256": "2e0fbb6d87387cc402e6fc218af6b15b198dbc6ccb05abd260273bb8cbac88ec",
+  "tasks": [
+    "agenda.zone-reworded",
+    "ledger.series-reworded",
+    "transit.swap-reworded",
+    "mixroom.tempo-reworded",
+    "market.shipping-reworded",
+    "gallery.crop-reworded"
+  ],
+  "trial": 1
+}

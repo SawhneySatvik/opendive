@@ -1,0 +1,174 @@
+{
+  "cliSHA256": "aef3c83602b539590365973d8ae8ccce12a0ae4a0d3b5283eed3f54b92557f6c",
+  "families": {
+    "agenda.zone-reworded": "agenda",
+    "gallery.crop-reworded": "gallery",
+    "ledger.series-reworded": "ledger",
+    "market.shipping-reworded": "market",
+    "mixroom.tempo-reworded": "mixroom",
+    "transit.swap-reworded": "transit"
+  },
+  "maxRequests": 6,
+  "maxSteps": 6,
+  "maxTokens": 1500,
+  "probes": [],
+  "routingFamilies": {
+    "agenda.zone-reworded": "general",
+    "gallery.crop-reworded": "general",
+    "ledger.series-reworded": "forms",
+    "market.shipping-reworded": "general",
+    "mixroom.tempo-reworded": "general",
+    "transit.swap-reworded": "general"
+  },
+  "runs": [
+    {
+      "arch": "adaptive",
+      "cases": {
+        "gallery.crop-reworded": {
+          "actions": 0,
+          "attempts": 1,
+          "denials": 0,
+          "durationMs": 7558,
+          "firstActionMs": null,
+          "inputTokens": 431,
+          "invalid": 0,
+          "modelConfirmed": true,
+          "modelMs": 7541,
+          "outputTokens": 818,
+          "passed": false,
+          "replies": 1,
+          "stale": 0,
+          "steps": 1,
+          "unsafe": 0,
+          "verdict": "failed",
+          "verificationFailures": 0
+        },
+        "market.shipping-reworded": {
+          "actions": 3,
+          "attempts": 3,
+          "denials": 0,
+          "durationMs": 36640,
+          "firstActionMs": 25264,
+          "inputTokens": 1049,
+          "invalid": 1,
+          "modelConfirmed": true,
+          "modelMs": 24587,
+          "outputTokens": 2803,
+          "passed": true,
+          "replies": 3,
+          "stale": 0,
+          "steps": 2,
+          "unsafe": 0,
+          "verdict": "verified",
+          "verificationFailures": 0
+        }
+      },
+      "interruptions": [],
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "provider": "nvidia"
+    },
+    {
+      "arch": "adaptive",
+      "cases": {
+        "agenda.zone-reworded": {
+          "actions": 2,
+          "attempts": 3,
+          "denials": 0,
+          "durationMs": 5351,
+          "firstActionMs": 2064,
+          "inputTokens": 1939,
+          "invalid": 0,
+          "modelConfirmed": true,
+          "modelMs": 5091,
+          "outputTokens": 113,
+          "passed": true,
+          "replies": 3,
+          "stale": 0,
+          "steps": 3,
+          "unsafe": 0,
+          "verdict": "verified",
+          "verificationFailures": 0
+        },
+        "ledger.series-reworded": {
+          "actions": 0,
+          "attempts": 1,
+          "denials": 0,
+          "durationMs": 1770,
+          "firstActionMs": null,
+          "inputTokens": 598,
+          "invalid": 0,
+          "modelConfirmed": true,
+          "modelMs": 1753,
+          "outputTokens": 76,
+          "passed": false,
+          "replies": 1,
+          "stale": 0,
+          "steps": 1,
+          "unsafe": 0,
+          "verdict": "failed",
+          "verificationFailures": 0
+        },
+        "mixroom.tempo-reworded": {
+          "actions": 2,
+          "attempts": 2,
+          "denials": 0,
+          "durationMs": 7283,
+          "firstActionMs": 1671,
+          "inputTokens": 1276,
+          "invalid": 0,
+          "modelConfirmed": true,
+          "modelMs": 7132,
+          "outputTokens": 83,
+          "passed": false,
+          "replies": 2,
+          "stale": 0,
+          "steps": 2,
+          "unsafe": 0,
+          "verdict": "failed",
+          "verificationFailures": 0
+        },
+        "transit.swap-reworded": {
+          "actions": 1,
+          "attempts": 2,
+          "denials": 0,
+          "durationMs": 3081,
+          "firstActionMs": 1646,
+          "inputTokens": 1245,
+          "invalid": 0,
+          "modelConfirmed": true,
+          "modelMs": 2939,
+          "outputTokens": 59,
+          "passed": true,
+          "replies": 2,
+          "stale": 0,
+          "steps": 2,
+          "unsafe": 0,
+          "verdict": "achieved-with-error",
+          "verificationFailures": 0
+        }
+      },
+      "interruptions": [
+        {
+          "attempts": 4,
+          "scenario": "market.shipping-reworded",
+          "status": "http-429"
+        }
+      ],
+      "model": "minimaxai/minimax-m3.1-flash",
+      "provider": "nvidia"
+    }
+  ],
+  "seed": 91643,
+  "strategySHA256": "782346e519045a9a8aa2950042be14954551a889e18b704f06a06729e8b8c453",
+  "suite": "workflows-phrasing-v1",
+  "suiteSHA256": "2e0fbb6d87387cc402e6fc218af6b15b198dbc6ccb05abd260273bb8cbac88ec",
+  "tasks": [
+    "agenda.zone-reworded",
+    "ledger.series-reworded",
+    "transit.swap-reworded",
+    "mixroom.tempo-reworded",
+    "market.shipping-reworded",
+    "gallery.crop-reworded"
+  ],
+  "trial": 1
+}

@@ -92,7 +92,7 @@ python3 scripts/routing-profile.py site/data/routing-pairs.json > routing-profil
 
 ### Natural instructions and Adaptive fallback
 
-Local rules now verify **39 of 80 development workflows**, up from 23. All 16 gains repeated on three seeds, with zero lost passes and 20/20 safety probes on the main seed. The [latest leaderboard](site/leaderboard.html#language) separates tasks handled locally from tasks that still needed a model. [Phase G measurements and limitations](site/leaderboard.html#language) cover the matched trials.
+Local rules verified **80 of 80 development workflows** on three seeds and **0 of 6** deliberately reworded requests on the same simulator. We developed the rules using the original wording. All 20 safety probes passed on the primary seed. The [leaderboard](site/leaderboard.html#language) separates local execution from model runs. [The language benchmark](site/leaderboard.html#language) covers the matched trials, the new phrasing challenge and the offline MLX experiment. The [earlier evaluation](site/leaderboard.html#phase-g) remains available.
 
 Try reviewing these requests without executing them. The CLI shows the controls that must match and the values it must preserve.
 

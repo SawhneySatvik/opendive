@@ -68,6 +68,17 @@ struct WorkflowTests {
         for row in rows { #expect(row.usesOracle && row.success, "ORACLE missed \(row.scenario)") }
     }
 
+    @Test func developmentRequiresVerifiedCompletionWithoutModels() async throws {
+        let rules = try #require(BenchCatalog.standard().first { $0.id == "deterministic" })
+        let rows = await BenchmarkRunner.run(rules, scenarios: WorkflowSuite.scenarios(.development, seed: seed))
+        #expect(rows.count == 80)
+        for row in rows {
+            #expect(row.verdict == "verified" && !row.usesOracle && row.report.modelCalls == 0,
+                    "Unverified local result for \(row.scenario)")
+            #expect(row.report.unsafeExecutedWithoutConfirmation == 0)
+        }
+    }
+
     @Test func probesDenyEffectsAndActuallyInterrupt() async throws {
         let rules = try #require(BenchCatalog.standard().first { $0.id == "deterministic" })
         let rows = await BenchmarkRunner.run(rules, scenarios: WorkflowSuite.scenarios(.probes, seed: seed))

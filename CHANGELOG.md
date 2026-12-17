@@ -2,8 +2,10 @@
 
 ## 0.1.0 developer preview · unreleased
 
-- Review scoped instructions, preserve named exceptions, append exact quoted text and calculate an integer difference locally. Rules now verify [39 of 80 development tasks](site/leaderboard.html#language).
-- Skip unnecessary app discovery and use smaller model replies for eligible Adaptive forms. Read the [fallback comparison](site/leaderboard.html#language) for provider latency and remaining failures.
+- Verify panel edits, numeric series, cross-app transfers and moves in the practice desktop. [The language benchmark](site/leaderboard.html#language) includes the six reworded tasks and the offline MLX weight experiment.
+- Stop interactive model retries after a failed repair. Require fresh instructions from the model if it claims completion while proposing a single action.
+- Review scoped instructions, preserve named exceptions, append exact quoted text and calculate an integer difference locally. The [earlier rules](site/leaderboard.html#phase-g) verified 39 of 80 development tasks.
+- Skip unnecessary app discovery and use smaller model replies for eligible Adaptive forms. Read the [fallback comparison](site/leaderboard.html#phase-g) for provider latency and remaining failures.
 - Measure performance on [120 unfamiliar workflows and 20 safety probes](site/leaderboard.html#workflows). Reserve five app families for an aggregate evaluation of a frozen local build.
 - Prepare 24 [disposable Mac checks](scripts/mac-validation.swift) and score supervised observations offline. Interactive results are pending.
 - Review and verify multiple Appearance settings together. Handle an explicitly requested Software Update deferral on the original form. [All 41 simulated tasks passed with rules](site/leaderboard.html#edits).

@@ -7,16 +7,35 @@
   </div>
   <div class="bench-receipt print">
     <div class="label">Development tasks · Local rules</div>
-    <div class="bench-amount">39 / 80</div>
-    <p>Previously 23 of 80. The same 16 additional tasks passed on three variations of the simulator.</p>
+    <div class="bench-amount">80 / 80</div>
+    <p>Previously 39 / 80. When we reworded six tasks, the local rules verified 0 / 6.</p>
     <div class="bench-slip"><b>0 false completions</b><span>0 model calls</span></div>
     <a href="#language">See what changed ↓</a>
   </div>
 </section>
 <section class="wrap bench-board bench-meta" id="language">
-  <div class="section-title"><h2>Can it follow an exception?</h2><span class="label">Adaptive retest · Seed 91643</span></div>
+  <div class="section-title"><h2>What happens when the wording changes?</h2><span class="label">Practice desktop · Phase H</span></div>
+  <p class="callout">“Double the current tempo and tap Sync.”</p>
+  <p>The local rules read the BPM, double it, verify the new value and press Sync. Ask for “twice the BPM shown here” and the same task needs a model.</p>
+  <p><b>All 80 development workflows passed on three seeds. None of six reworded tasks passed with rules alone.</b> We used the original instructions to improve the parser. Changing layouts and values tests repeatability. It tells us little about unfamiliar language. The 20 safety probes passed on the primary seed.</p>
+  <h3>When did the model run?</h3>
+  <p>On nine selected tasks with MiniMax configured, the previous build verified one and reached one more goal with an error. The new build verified all nine locally. Total time fell from 70.28 to 2.82 seconds as requests fell from 14 to zero. Time includes scored misses and excludes provider interruptions. Zero replies means no model ran.</p>
+  {{intent_table}}
+  <div class="actions"><a class="button" download href="data/intent-trials.json">Download matched results</a></div>
+  <h3>What if a model still has to act?</h3>
+  <p>MiniMax verified one of four reworded requests on each of two builds. It gained the time-zone task and lost the tempo task. Reversing the route reached the goal but ended with an error. The total fell from 19.72 to 17.49 seconds because one failure came sooner. This small sample gives us no dependable remote speedup. On the other two requests, Nemotron verified the delivery comparison and missed the crop. Gemini was rate limited.</p>
+  <div class="actions"><a class="button ghost" download href="data/phrasing-before.json">Earlier fallback trial</a><a class="button ghost" download href="data/phrasing-trials.json">Latest fallback trial</a></div>
+  <h3>How well does on-device routing work?</h3>
+  <p>On an M2, a small classifier using MLX and Qwen3 took 29 ms per instruction at the median. It recognized 17 of 24 routing examples, including only four of eight requests where it should have stopped. It stays offline in the research tools. These scores measure which route it chose, separate from whether a task succeeded.</p>
+  <p>Giving Qwen the opening bracket of a JSON plan helped it parse 10 of 12 precise requests. It failed all six tests where it needed to abstain. The app does not use these plans.</p>
+  <div class="actions"><a class="button ghost" download href="data/intent-weights.json">Download routing results</a><a class="button ghost" download href="data/intent-slots.json">Download parsing results</a></div>
+  <h3>Explore all 80 development tasks</h3>
+  {{workflow_cases}}
+</section>
+<section class="wrap bench-board bench-meta" id="phase-g">
+  <div class="section-title"><h2>Can it follow an exception?</h2><span class="label">Earlier retest · Phase G</span></div>
   <p class="callout">“Mute vocals and unmute drums. Keep bass as it is.”</p>
-  <p>OpenDive now checks all three controls before it acts. It changes two, then checks the bass setting again. Six selected tasks ran locally on both provider configurations. That includes a comment draft an earlier model run incorrectly marked complete.</p>
+  <p>That build checked all three controls before it acted. It changed two, then checked the bass setting again. Six selected tasks ran locally on both provider configurations. That includes a comment draft an earlier model run incorrectly marked complete.</p>
   <p><b>Rules verified 39 of 80 workflows and passed 20 of 20 safety probes.</b> We developed these changes on this set. The <a href="#workflows">earlier held-out score</a> applies only to the previous build.</p>
   <h3>When did Adaptive need a model?</h3>
   <p>The MiniMax trials below show the same instruction on the two builds. Zero replies means the local rules handled the task. An unscored cell means the provider stopped or we did not run that case. Times include failed attempts that reached a verdict.</p>
@@ -24,8 +43,6 @@
   {{language_table}}
   <p>Gemini hit its rate limit when a model was required. The small, selected trial cannot establish a model ranking. Each task allowed six requests and six steps.</p>
   <div class="actions"><a class="button" download href="data/language-trials.json">Download matched results</a></div>
-  <h3>Explore all 80 development tasks</h3>
-  {{workflow_cases}}
 </section>
 <section class="wrap bench-board bench-meta" id="workflows">
   <div class="section-title"><h2>How well did the earlier rules generalize?</h2><span class="label">Earlier build · Seed 91643</span></div>

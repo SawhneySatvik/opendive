@@ -1,6 +1,6 @@
 import Foundation
 
-/// Bounded, single-window language. Parsed without any UI input so the review
+/// Bounded language with explicit observation boundaries. Parsed without any UI input so the review
 /// can show scope and exceptions before the first observation. Unknown clauses
 /// invalidate the entire interpretation. No operation holds an authorized action.
 struct NaturalEditPlan: Sendable {
@@ -12,6 +12,14 @@ struct NaturalEditPlan: Sendable {
         case choice(String, String)
         case difference(String, String, String)
         case press(String)
+        case panel(String)
+        case require(String, String)
+        case transform(String, String, factor: Int, offset: Int)
+        case series(Int)
+        case earliestLoan
+        case losslessCodec
+        case move(String, String)
+        case transfer(Transfer)
 
         var preview: String {
             switch self {
@@ -20,20 +28,28 @@ struct NaturalEditPlan: Sendable {
             case .append(let name, let text): return "Append “\(text)” to \(name)"
             case .field(let name, let value), .choice(let name, let value): return "Set \(name) to “\(value)”"
             case .difference(let a, let b, let name): return "Enter \(a) minus \(b) in \(name)"
+            case .panel(let name): return "Open \(name) and check the newly visible controls"
+            case .require(let name, let value): return "Require \(name) to stay at \(value)"
+            case .transform(let from, let to, let factor, let offset): return "Set \(to) to \(from) × \(factor) + \(offset)"
+            case .series(let count): return "Continue a constant-step series into \(count) empty cells"
+            case .losslessCodec: return "Check Codec for a single FLAC or ALAC option"
+            case .earliestLoan: return "Renew only the unique earliest loan in the displayed month"
+            case .move(let from, let to): return "Move \(from) into \(to)"
+            case .transfer(let transfer): return transfer.preview
             case .press(let name): return "Press \(name) once"
             }
         }
     }
 
     let edits: [Edit]
-    var preview: [String] { edits.map(\.preview) + ["Recheck the requested controls in the original window"] }
+    var preview: [String] { edits.map(\.preview) + ["Recheck the requested controls in the target window"] }
 
     init?(_ raw: String) {
         guard raw.utf8.count <= 1024, raw.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
         let text = raw.trimmingCharacters(in: .whitespaces)
             .replacingOccurrences(of: #"(?i)^(?:please |(?:can|could|would) you (?:please )?)"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"[.?!]$"#, with: "", options: .regularExpression)
-        guard let plan = Self.interpret(text), !plan.isEmpty else { return nil }
+        guard let plan = Self.workflow(text) ?? Self.interpret(text), !plan.isEmpty else { return nil }
         edits = plan
     }
 

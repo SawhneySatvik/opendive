@@ -24,6 +24,14 @@ def mock_run(args, key, model, task, work):
 
 
 class TrialTests(unittest.TestCase):
+    def test_paraphrase_split_preserves_distinct_task_ids(self):
+        tasks = ["ledger.series", "transit.swap", "agenda.zone", "gallery.crop", "mixroom.tempo", "market.shipping"]
+        items = [dict(id=key + "-reworded", family=key.split(".")[0], kind="task") for key in tasks]
+        trial.validate_workflows(items, "phrasing")
+        for invalid in [items[:-1], items + items[:1], items[1:] + [dict(items[0], id=tasks[0])]]:
+            with self.assertRaises(ValueError):
+                trial.validate_workflows(invalid, "phrasing")
+
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
