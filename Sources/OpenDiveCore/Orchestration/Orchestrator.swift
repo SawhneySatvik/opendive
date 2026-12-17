@@ -504,7 +504,8 @@ public actor Orchestrator {
                               history: inout [HistoryEntry], generation gen: UInt64, prefix: [ActionProposal] = [], blocked: Bool = false) async throws -> ([ActionOutcome], Bool, DesktopState?) {
         let batchID = prefix.first?.batchID ?? UUID()
         try authority.check(gen)
-        let proposals: [ActionProposal] = actions.enumerated().map { i, a in
+        let normalized = edits?.normalizeAppend(actions, in: state) ?? actions
+        let proposals: [ActionProposal] = normalized.enumerated().map { i, a in
             ActionProposal(sessionID: sessionID, taskID: currentTaskID ?? UUID(), generation: gen, observationVersion: state.version,
                            kind: a.kind, target: a.target, targetApp: state.frontmostApp, postconditions: a.postconditions,
                            claimedRisk: a.claimedRisk, confidence: a.confidence, rationale: a.rationale, source: a.source,
@@ -512,10 +513,11 @@ public actor Orchestrator {
         }
         lastBatch = proposals
         for var p in proposals {
-            if draft != nil {
+            if draft != nil || edits?.natural == true {
+                let redacted = draft != nil ? "[draft text]" : "[verified edit]"
                 switch p.kind {
-                case .setValue: p.kind = .setValue("[draft text]")
-                case .typeText: p.kind = .typeText("[draft text]")
+                case .setValue: p.kind = .setValue(redacted)
+                case .typeText: p.kind = .typeText(redacted)
                 default: break
                 }
                 p.postconditions = []
@@ -969,6 +971,7 @@ public actor Orchestrator {
     }
 
     func describe(_ p: ActionProposal) -> String {
+        if edits?.natural == true, case .setValue = p.kind { return "set the requested value in the original control" }
         if draft != nil, case .setValue = p.kind { return "set Subject from the requested field" }
         let t: String
         switch p.target {

@@ -248,7 +248,8 @@ public struct OpenAICompatibleModel: StructuredModel {
         let req = try HTTPSupport.jsonRequest(url: config.baseURL.appendingPathComponent("chat/completions"), headers: headers,
                                               body: .object(body), timeout: config.timeoutSeconds)
         let t0 = clock.nowNs()
-        let (data, resp, _) = try await HTTPSupport.sendRetrying(transport, req, attempts: config.retryAttempts,
+        let attempts = request.interactiveFallback ? 1 : config.retryAttempts
+        let (data, resp, _) = try await HTTPSupport.sendRetrying(transport, req, attempts: attempts,
                                                                  maxWaitSeconds: config.retryMaxWaitSeconds)
         try HTTPSupport.ensureOK(resp, data)
         let v = try JSONValue.parse(data)

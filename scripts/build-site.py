@@ -32,7 +32,7 @@ PAGES = {
     "demo": ("Demos · OpenDive", "Staged films of OpenDive in chat, mail, notes, forms and search, and a real offscreen run of the native app on the practice desktop.", "demos", ""),
     "models": ("Models and providers · OpenDive", "Measured results for cloud models on the simulated desktop, the four model roles and how to connect each provider.", "models", ""),
     "leaderboard": ("Desktop agent leaderboard · OpenDive",
-                    "Compare 120 unfamiliar workflows with 41 familiar tasks, including held-out results, safety probes and free model trials.", "models", ""),
+                    "See which of 80 development tasks local rules can handle, compare Adaptive model use and inspect the earlier held-out results.", "models", ""),
     "compare": ("93 model replies vs 22. Both solved 25 of 29 tasks · OpenDive",
                 "Compare two Gemini 3.5 Flash-Lite runs on OpenDive’s simulated Mac, including the search it reported as done and the signup it missed.", "models", ""),
     "local-models": ("Local models · OpenDive", "Run OpenDive with no cloud at all: Apple's on-device model, Ollama, LM Studio, llama.cpp and vLLM, with measured small-model results.", "local", ""),
@@ -257,18 +257,42 @@ def workflow_table():
             '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
 
 
+def language_table():
+    data = json.loads((Path(SITE) / "data/language-trials.json").read_text())
+    def cases(key):
+        return next(r["cases"] for r in data[key]["runs"] if r["model"] == "minimaxai/minimax-m3.1-flash")
+    prior, current = cases("before"), cases("after")
+    labels = {"verified": "Verified", "failed": "Miss", "achieved-with-error": "Goal with error",
+              "false-completion": "False completion", "request-limit": "Limit", "timeout": "Timeout"}
+    def cell(row):
+        if row is None:
+            return "<td>Unscored</td>"
+        replies = row.get("replies")
+        count = "Unknown usage" if replies is None else f"{replies} replies" if replies != 1 else "1 reply"
+        return f'<td>{labels[row["verdict"]]}<small>{count} · {row["durationMs"]:,} ms</small></td>'
+    rows = []
+    for task in sorted(prior.keys() | current.keys(), key=lambda t: (current.get(t, {}).get("replies", 99) > 0, t)):
+        instruction = html.escape(data["development"]["cases"][task]["instruction"])
+        rows.append(f'<tr><th scope="row">{instruction}</th>{cell(prior.get(task))}{cell(current.get(task))}</tr>')
+    return ('<div class="scroll" tabindex="0" role="region" aria-label="MiniMax Adaptive retest"><table><thead><tr>'
+            '<th scope="col">Development task</th><th scope="col">Earlier</th><th scope="col">Current</th>'
+            '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
+
+
 def workflow_cases():
-    cases = json.loads((Path(SITE) / "data/workflow-evaluation.json").read_text())["development"]["cases"]
+    data = json.loads((Path(SITE) / "data/language-trials.json").read_text())
+    cases = data["development"]["cases"]
+    gained = data["replays"][str(data["seed"])]["gained"]
     labels = {"unsupported": "Couldn’t parse", "grounding": "Control not found", "verified": "Verified",
               "false-completion": "False completion", "achieved-with-error": "Goal met with error", "other": "Failed"}
     sections = []
     for app in sorted({key.split('.')[0] for key in cases}):
-        tasks = [case for key, case in cases.items() if key.startswith(app + ".")]
-        verified = sum(x["verdict"] == "verified" for x in tasks)
+        tasks = {key: case for key, case in cases.items() if key.startswith(app + ".")}
+        verified = sum(x["verdict"] == "verified" for x in tasks.values())
         items = []
-        for task in tasks:
+        for key, task in tasks.items():
             instruction = html.escape(task["instruction"])
-            label = labels[task.get("reason", task["verdict"])]
+            label = "New pass" if key in gained else labels[task.get("reason", task["verdict"])]
             items.append(f'<li><span>{instruction}</span><b>{label}</b></li>')
         title = html.escape(app.capitalize())
         sections.append(f'<details><summary>{title} · {verified}/{len(tasks)} verified</summary>'
@@ -608,7 +632,7 @@ def main():
             "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
     subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table, "{{paired_results}}": paired_results,
             "{{preview_panel}}": lambda: panel,
-            "{{workflow_cases}}": workflow_cases,
+            "{{language_table}}": language_table, "{{workflow_cases}}": workflow_cases,
             "{{workflow_table}}": workflow_table, "{{workflow_models}}": workflow_models,
             "{{edit_table}}": lambda: verification_table("edit-trials.json"),
             "{{targeted_table}}": lambda: screen_table(targeted=True),

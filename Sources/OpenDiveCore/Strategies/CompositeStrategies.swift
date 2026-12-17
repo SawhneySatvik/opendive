@@ -170,8 +170,8 @@ public final class AdaptiveStrategy: AgentStrategy, @unchecked Sendable {
     }
 
     public func begin(_ ctx: StrategyContext) async throws {
-        let a = await ctx.observer.knownApps()
         let p = IntentParser.parse(ctx.task.instruction)
+        let a = !strategies.isEmpty && p.needsAppNames ? await ctx.observer.knownApps() : []
         var tracked = ctx
         // Observe the same usage as the orchestrator. The provider's spend guard still
         // enforces ledger limits. Never teach the router that an unpriced response was free.

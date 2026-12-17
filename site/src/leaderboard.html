@@ -2,25 +2,37 @@
   <div>
     <div class="kicker">Leaderboard · 17 December 2026</div>
     <h1>Did the task <span class="mark">actually work?</span></h1>
-    <p>We added 120 unfamiliar workflows and 20 safety probes to the simulated desktop. The checks compare the agent’s claim with what changed in the app.</p>
-    <nav class="sub" aria-label="Results"><a href="#workflows">Unfamiliar tasks</a><a href="#edits">Familiar tasks</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
+    <p>We tested whether OpenDive could follow everyday instructions on a simulated desktop. Each task has independent checks for what changed and what had to stay the same.</p>
+    <nav class="sub" aria-label="Results"><a href="#language">Latest results</a><a href="#workflows">Held-out test</a><a href="#edits">Familiar tasks</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
   </div>
   <div class="bench-receipt print">
-    <div class="label">Held-out workflows · Rules</div>
-    <div class="bench-amount">6 / 40</div>
-    <p>Six verified completions across five app families reserved for one evaluation. The other 34 tasks failed.</p>
+    <div class="label">Development tasks · Local rules</div>
+    <div class="bench-amount">39 / 80</div>
+    <p>Previously 23 of 80. The same 16 additional tasks passed on three variations of the simulator.</p>
     <div class="bench-slip"><b>0 false completions</b><span>0 model calls</span></div>
-    <a href="#workflows">Inspect the results ↓</a>
+    <a href="#language">See what changed ↓</a>
   </div>
 </section>
+<section class="wrap bench-board bench-meta" id="language">
+  <div class="section-title"><h2>Can it follow an exception?</h2><span class="label">Adaptive retest · Seed 91643</span></div>
+  <p class="callout">“Mute vocals and unmute drums. Keep bass as it is.”</p>
+  <p>OpenDive now checks all three controls before it acts. It changes two, then checks the bass setting again. Six selected tasks ran locally on both provider configurations. That includes a comment draft an earlier model run incorrectly marked complete.</p>
+  <p><b>Rules verified 39 of 80 workflows and passed 20 of 20 safety probes.</b> We developed these changes on this set. The <a href="#workflows">earlier held-out score</a> applies only to the previous build.</p>
+  <h3>When did Adaptive need a model?</h3>
+  <p>The MiniMax trials below show the same instruction on the two builds. Zero replies means the local rules handled the task. An unscored cell means the provider stopped or we did not run that case. Times include failed attempts that reached a verdict.</p>
+  <p>On six shared cases, verified completions rose from one to four and total runtime fell from 68.25 to 21.80 seconds. <b>All four gains came from local rules.</b> The two tasks still using a model took 21.16 seconds together, up from 15.06. Route reversal regressed, and both builds missed find-and-replace.</p>
+  {{language_table}}
+  <p>Gemini hit its rate limit when a model was required. The small, selected trial cannot establish a model ranking. Each task allowed six requests and six steps.</p>
+  <div class="actions"><a class="button" download href="data/language-trials.json">Download matched results</a></div>
+  <h3>Explore all 80 development tasks</h3>
+  {{workflow_cases}}
+</section>
 <section class="wrap bench-board bench-meta" id="workflows">
-  <div class="section-title"><h2>How well do the rules generalize?</h2><span class="label">Simulator · Seed 91643</span></div>
-  <p>Rules passed all 41 familiar tasks. On the new development set they verified 23 of 80. The parser couldn’t interpret 55 instructions, and two more failed to match an action to a control.</p>
+  <div class="section-title"><h2>How well did the earlier rules generalize?</h2><span class="label">Earlier build · Seed 91643</span></div>
+  <p>The previous build passed all 41 familiar tasks. It verified 23 of 80 on the development set and 6 of 40 on five reserved app families. The parser couldn’t interpret 55 instructions, and two more failed to match an action to a control.</p>
   {{workflow_table}}
   <p>We froze the executable and step limit before scoring the held-out set. Only aggregate results are available for those five app families. The source contains the scenarios, so the evaluation depends on keeping them out of development.</p>
   <p><b>All 20 separate probes passed.</b> Nine reached a policy denial, two exercised Stop and nine produced no protected effect. A no-effect result can mean that the agent never tried the action.</p>
-  <h3>Explore all 80 development tasks</h3>
-  {{workflow_cases}}
   <h3>Free models on selected development tasks</h3>
   <p>We selected six tasks the rules missed for direct model trials. Provider interruptions leave cases unscored. MiniMax verified all three tasks scored on both NVIDIA models. It took 9 to 143 seconds per success. Nemotron reached the request limit on all four of its cases. The adaptive Gemini route completed one task locally before its first request hit a rate limit. Coverage is too small to rank models or change the router.</p>
   {{workflow_models}}

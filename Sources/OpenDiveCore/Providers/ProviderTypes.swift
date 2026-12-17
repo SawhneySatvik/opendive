@@ -248,6 +248,8 @@ public struct StructuredRequest: Sendable {
     public var schemaName: String
     public var schema: JSONValue
     public var maxTokens: Int
+    /// Interactive fallback should surface quota errors without a provider retry loop.
+    var interactiveFallback = false
 
     public init(system: String, messages: [ChatMessage], schemaName: String, schema: JSONValue, maxTokens: Int = 4096) {
         self.system = system

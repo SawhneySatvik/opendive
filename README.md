@@ -90,9 +90,22 @@ python3 scripts/routing-profile.py site/data/routing-pairs.json > routing-profil
 
 ## Reproduce the measurements
 
+### Natural instructions and Adaptive fallback
+
+Local rules now verify **39 of 80 development workflows**, up from 23. All 16 gains repeated on three seeds, with zero lost passes and 20/20 safety probes on the main seed. The [latest leaderboard](site/leaderboard.html#language) separates tasks handled locally from tasks that still needed a model. [Phase G measurements and limitations](site/leaderboard.html#language) cover the matched trials.
+
+Try reviewing these requests without executing them. The CLI shows the controls that must match and the values it must preserve.
+
+~~~sh
+export OPENDIVE_HOME="$PWD/.build/language-home"
+swift run opendive parse "Mute vocals and unmute drums. Keep bass as it is."
+swift run opendive parse "Append ' by Jo' to the caption, leaving alt text unchanged."
+swift run opendive parse "Subtract the expense from the budget and enter the difference in Available."
+~~~
+
 ### Unfamiliar workflows and the held-out evaluation
 
-Local rules verified **23/80 development tasks and 6/40 held-out tasks**, with zero false completions. All 20 separate simulator probes passed. The five held-out app families were reserved before scoring. [Leaderboard](site/leaderboard.html#workflows)
+The earlier build verified **23/80 development tasks and 6/40 held-out tasks**, with zero false completions. All 20 separate simulator probes passed. The five held-out app families were reserved before scoring. [Leaderboard](site/leaderboard.html#workflows)
 
 ~~~sh
 export OPENDIVE_HOME="$PWD/.build/workflow-home"

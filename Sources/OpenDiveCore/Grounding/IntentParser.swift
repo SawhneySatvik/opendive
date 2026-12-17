@@ -24,6 +24,10 @@ public struct ParsedInstruction: Codable, Sendable, Hashable {
     public var confidence: Double
     public var unparsedClauses: [String]
     public var clauses: [String]
+
+    var needsAppNames: Bool {
+        confidence == 1 && steps.contains { if case .openApp = $0 { return true }; return false }
+    }
 }
 
 /// Rule-based parser for short, unambiguous commands ("open Notes", "click Save",
@@ -47,7 +51,7 @@ public enum IntentParser {
         var protected = text
         var stash: [String] = []
         // Replace quoted spans with placeholders.
-        let pattern = "\"[^\"]*\"|“[^”]*”"
+        let pattern = #"\"[^\"]*\"|“[^”]*”|(?<![\p{L}\d])'[^']*'(?![\p{L}\d])|‘[^’]*’"#
         while let r = protected.range(of: pattern, options: .regularExpression) {
             stash.append(String(protected[r]))
             protected.replaceSubrange(r, with: "§\(stash.count - 1)§")
@@ -66,7 +70,8 @@ public enum IntentParser {
         }
         // Split on " and " only between two verb-initial clauses ("open notes and type hi").
         parts = parts.flatMap { p -> [String] in
-            let sub = p.components(separatedBy: " and ")
+            let sub = p.replacingOccurrences(of: #"(?i)\s+and\s+"#, with: "\u{1}", options: .regularExpression)
+                .components(separatedBy: "\u{1}")
             if sub.count > 1, sub.allSatisfy({ startsWithVerb($0) }) { return sub }
             return [p]
         }
@@ -85,7 +90,7 @@ public enum IntentParser {
                         // Recognized for clause splitting even though rules may not handle them:
                         "create", "add", "send", "move", "delete", "remove", "search", "navigate", "rename", "compose", "reply",
                         "forward", "buy", "purchase", "order", "download", "upload", "install", "quit", "show", "sort", "archive",
-                        "empty", "share", "print", "play", "pause", "log", "sign"]
+                        "empty", "share", "print", "play", "pause", "log", "sign", "mute", "unmute", "keep", "leave", "append", "export"]
 
     static func startsWithVerb(_ s: String) -> Bool {
         let first = s.trimmingCharacters(in: .whitespaces).lowercased().split(separator: " ").first.map(String.init) ?? ""
@@ -121,7 +126,9 @@ public enum IntentParser {
     public static func verifiedEditPreview(_ text: String) -> [String]? { VerifiedEdits.preview(text) }
 
     public static func parse(_ text: String) -> ParsedInstruction {
-        let cs = clauses(text)
+        let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: #"(?i)^(?:can|could|would) you (?:please )?"#, with: "", options: .regularExpression)
+        let cs = clauses(cleaned)
         var steps: [IntentStep] = []
         var unparsed: [String] = []
         for c in cs {
@@ -249,6 +256,10 @@ public enum IntentParser {
         if let m = match(c, "^(?:fill in|fill|enter)\\s+(?:the\\s+)?(.+?)\\s+with\\s+(.+)$") {
             if m[2].range(of: #"^["“][^"”]*["”]\s*\S+"#, options: .regularExpression) != nil { return nil }
             return [.setField(field: unquote(m[1]), value: unquote(m[2]))]
+        }
+        if let m = match(c, #"^(?:turn|switch) (?:the )?(.+?) (on|off)$"#),
+           !m[1].lowercased().hasPrefix("on "), !m[1].lowercased().hasPrefix("off ") {
+            return [.toggle(target: unquote(m[1]), on: m[2].lowercased() == "on")]
         }
         if let m = match(c, "^(?:check|tick|enable|turn on|switch on)\\s+(?:the\\s+)?(.+)$") { return [.toggle(target: unquote(m[1]), on: true)] }
         if let m = match(c, "^(?:uncheck|untick|disable|turn off|switch off)\\s+(?:the\\s+)?(.+)$") { return [.toggle(target: unquote(m[1]), on: false)] }
@@ -428,7 +439,16 @@ public enum DeterministicGrounder {
                                                             postconditions: on.map { [.elementSelected(query(e), $0)] } ?? [], source: src)],
                                    confidence: conf(m), note: "toggle")
         case .drag(let source, let destination):
-            guard let a = find(source), let b = find(destination), let to = b.element.center, a.element.id != b.element.id else { return nil }
+            // Prefer a whole label such as "Field guide" over treating "Field"
+            // as a role hint. Do not redirect an exact but ineligible match.
+            func dragMatch(_ name: String) -> ElementMatch? {
+                let exact = state.elements.filter { $0.displayName.caseInsensitiveCompare(name) == .orderedSame }
+                if exact.isEmpty { return find(name) }
+                guard exact.count == 1, let e = exact.first, e.isEnabled, !e.isSecure,
+                      e.pid == state.frontmostApp?.pid, e.window == 0, e.frame?.isEmpty == false else { return nil }
+                return ElementMatch(element: e, score: 1, margin: 1, reason: "exact label")
+            }
+            guard let a = dragMatch(source), let b = dragMatch(destination), let to = b.element.center, a.element.id != b.element.id else { return nil }
             return GroundingResult(actions: [ProposedAction(kind: .drag(to: to, modifiers: []), target: .element(ElementRef(a.element)),
                                                             rationale: "drag \"\(a.element.displayName)\" onto \"\(b.element.displayName)\"",
                                                             confidence: min(conf(a), conf(b)), postconditions: [.screenChanged], source: src)],

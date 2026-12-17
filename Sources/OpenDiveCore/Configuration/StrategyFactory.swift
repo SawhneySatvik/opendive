@@ -12,8 +12,8 @@ public enum StrategyFactory {
     public static func make(_ requested: Architecture, suite: ModelSuite, settings: OpenDiveSettings, remainingBudgetUSD: Double,
                             reviewedPlan: Bool = false) -> Built {
         let ex = settings.execution
-        func semanticAgent(_ models: ModelSuite) -> StructuredAgentStrategy? {
-            models.semantic.map { StructuredAgentStrategy(model: $0, mode: .semantic, route: $0.descriptor.isLocal ? .semanticLocal : .semanticRemote, compact: ex.compactActions) }
+        func semanticAgent(_ models: ModelSuite, adaptive: Bool = false) -> StructuredAgentStrategy? {
+            models.semantic.map { StructuredAgentStrategy(model: $0, mode: .semantic, route: $0.descriptor.isLocal ? .semanticLocal : .semanticRemote, compact: ex.compactActions, adaptive: adaptive) }
         }
         func cuAgent(_ models: ModelSuite) -> ComputerUseStrategy? {
             models.computerUse.map {
@@ -47,7 +47,7 @@ public enum StrategyFactory {
                     result.append(TaskModelOption(ref: ModelRef(provider: d.provider, model: d.model), role: role,
                                                   profile: profile, strategy: strategy, priceKnown: d.isLocal || d.pricing != nil))
                 }
-                if let s = semanticAgent(models) { add(.semantic, s.route, s.model.descriptor, s) }
+                if let s = semanticAgent(models, adaptive: true) { add(.semantic, s.route, s.model.descriptor, s) }
                 if let v = models.localVision {
                     add(.localVision, .visualLocal, v.descriptor, StructuredAgentStrategy(model: v, mode: .visual, route: .visualLocal))
                 }

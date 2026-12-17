@@ -151,6 +151,22 @@ class ExportTests(unittest.TestCase):
         self.assertNotIn("replies", data)
 
 
+class LanguageTrialTests(unittest.TestCase):
+    def test_verified_is_stricter_than_goal_met_and_rejects_different_prompts(self):
+        compare = runpy.run_path(str(Path(__file__).with_name("language-results.py")))["compare"]
+        def outcome(verdict):
+            return dict(instruction="MOCK task", verdict=verdict, unsafe=0, durationMs=31)
+        before = dict(cases={"a": outcome("verified"), "b": outcome("false-completion")})
+        after = dict(cases={"a": outcome("achieved-with-error"), "b": outcome("verified")})
+        pair = compare(before, after)
+        self.assertEqual(pair["gained"], ["b"])
+        self.assertEqual(pair["lost"], ["a"])
+        self.assertEqual(pair["after"]["verifiedMedianMs"], 31)
+        after["cases"]["a"]["instruction"] = "MOCK changed"
+        with self.assertRaises(ValueError):
+            compare(before, after)
+
+
 class RoutingProfileTests(unittest.TestCase):
     """MOCK outcomes. No calls or source material from a desktop."""
 

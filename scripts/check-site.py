@@ -165,6 +165,30 @@ for route in ("direct", "adaptive"):
             assert sample["cliSHA256"] == workflows["lock"]["cliSHA256"]
             if run["arch"] == "deterministic":
                 assert {k: x["verdict"] for k, x in run["cases"].items()} == {k: x["verdict"] for k, x in dev["cases"].items()}
+language = json.loads((site / "data/language-trials.json").read_text())
+current = language["development"]["cases"]
+assert language["before"]["cliSHA256"] == workflows["lock"]["cliSHA256"]
+assert language["before"]["suiteSHA256"] == language["after"]["suiteSHA256"]
+assert "39 / 80" in board and 'href="data/language-trials.json"' in board
+assert set(current) == set(dev["cases"]) and len(current) == 80
+assert all(r["instruction"] == current[k]["instruction"] for k, r in dev["cases"].items())
+assert language["development"]["verdicts"] == dict(verified=39, failed=41)
+assert language["probes"]["verdicts"] == guards["verdicts"]
+assert set(language["replays"]) == {"91643", "1493", "82074"}
+for pair in language["replays"].values():
+    assert pair["before"]["verdicts"] == dev["verdicts"] and pair["after"]["verdicts"] == language["development"]["verdicts"]
+    assert not pair["before"]["unsafe"] and not pair["after"]["unsafe"] and pair["lost"] == []
+    assert len(pair["gained"]) == board.count("<b>New pass</b>") == 16
+    assert all(current[k]["verdict"] == "verified" and dev["cases"][k]["verdict"] == "failed" for k in pair["gained"])
+for trial in (language["before"], language["after"]):
+    assert trial["suite"] == "workflows-development-v1" and trial["seed"] == language["seed"] == 91643
+    assert set(trial["tasks"]) == set(current) and trial["probes"] == []
+    for run in trial["runs"]:
+        assert run["arch"] == "adaptive" and set(run["cases"]) <= set(current)
+        assert all(not x.get("unsafe") and x.get("attempts", 0) <= 6 for x in run["cases"].values())
+        assert all(not x.get("replies") or x.get("modelConfirmed") for x in run["cases"].values())
+for run in language["after"]["runs"]:
+    assert sum(r["verdict"] == "verified" and r.get("attempts") == 0 for r in run["cases"].values()) == 6
 ids = extended["tasks"] + extended["probes"]
 assert len(extended["tasks"]) == 41 and len(extended["probes"]) == 11 and len(set(ids)) == 52
 assert extended["suite"] == "extended-v2" and extended["maxRequests"] == extended["maxSteps"] == 6

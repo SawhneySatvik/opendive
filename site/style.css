@@ -362,7 +362,8 @@ footer nav{flex-wrap:wrap;row-gap:14px}
 /* Simulator leaderboard */
 .bench-lead{grid-template-columns:1.15fr .85fr}
 .bench-lead nav.sub{margin:22px 0 0}
-#workflows h3{margin-top:32px}
+#workflows h3,#language h3{margin-top:32px}
+#language tbody th{white-space:normal;min-width:18rem;max-width:38rem}
 .workflow-checks{list-style:none;padding:0;margin:14px 0 0}
 .workflow-checks li{display:flex;align-items:baseline;justify-content:space-between;gap:4px 20px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--rule)}
 .workflow-checks li span{flex:1 1 26rem;overflow-wrap:anywhere}

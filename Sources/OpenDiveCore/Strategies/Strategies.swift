@@ -21,7 +21,7 @@ public final class DeterministicStrategy: AgentStrategy, @unchecked Sendable {
 
     public func begin(_ ctx: StrategyContext) async throws {
         let p = IntentParser.parse(ctx.task.instruction)
-        let a = await ctx.observer.knownApps()
+        let a = p.needsAppNames ? await ctx.observer.knownApps() : []
         lock.withLock { parsed = p; index = 0; awaiting = false; apps = a; attempts = 0; dismissing = false }
     }
 
@@ -132,12 +132,14 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
     public let route: ExecutionRoute
     let preferredLongEdge: Int
     let compact: Bool
+    private let interactiveFallback: Bool
     private var ctx: StrategyContext?
     private var space: ImageSpace?
     private var taskOverride: String?
     private let lock = NSLock()
 
-    public init(model: any StructuredModel, mode: Mode, route: ExecutionRoute, preferredLongEdge: Int = 1280, compact: Bool = false) {
+    public init(model: any StructuredModel, mode: Mode, route: ExecutionRoute, preferredLongEdge: Int = 1280, compact: Bool = false, adaptive: Bool = false) {
+        self.interactiveFallback = adaptive && mode == .semantic && !model.descriptor.isLocal
         self.compact = compact && mode == .semantic && model.descriptor.isLocal
         self.model = model
         self.mode = mode
@@ -178,15 +180,24 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
         if mode == .visual, let sp { text += "\nThe screenshot is \(Int(sp.imageSize.width))x\(Int(sp.imageSize.height)) pixels; x,y are screenshot pixels." }
 
         let useCompact = compact && !assist && lock.withLock { taskOverride == nil }
-        let req = useCompact ? CompactActions.request(task: task, input: input) : StructuredRequest(system: Prompts.structuredSystem(visual: mode == .visual, assist: assist),
-                                    messages: [ChatMessage(role: .user, text: text, images: images)],
-                                    schemaName: "agent_step", schema: Prompts.actionSchema, maxTokens: 1500)
+        let interactive = interactiveFallback && !assist && lock.withLock { taskOverride == nil }
+        let brief = interactive && SemanticFallback.eligible(input, task: task)
+        var req = useCompact ? CompactActions.request(task: task, input: input) :
+            StructuredRequest(system: brief ? SemanticFallback.system : Prompts.structuredSystem(visual: mode == .visual, assist: assist),
+                              messages: [ChatMessage(role: .user, text: text, images: images)],
+                              schemaName: brief ? "semantic_step" : "agent_step",
+                              schema: brief ? SemanticFallback.schema : Prompts.actionSchema, maxTokens: 1500)
+        req.interactiveFallback = interactive
         let requestEvent = AgentEventKind.modelRequest(provider: model.descriptor.provider, model: model.descriptor.model,
                                                       images: images.count, inputChars: req.messages.first?.text.count ?? 0)
         await ctx.events(requestEvent)
         var resp: StructuredResponse
         do {
             resp = try await model.generate(req)
+        } catch ProviderError.http(let status, _) where interactive && [401, 403, 429].contains(status) {
+            return .fail(reason: status == 429 ? "The selected model is rate limited. Try again later." : "Check access to the selected model.")
+        } catch ProviderError.budgetExceeded where interactive {
+            return .fail(reason: "The model request budget was exhausted.")
         } catch ProviderError.invalidResponse {
             await ctx.events(.invalidModelReply)
             try Task.checkCancellation()
@@ -202,6 +213,9 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
         }
         await ctx.modelCall(ModelCallRecord(provider: model.descriptor.provider, model: model.descriptor.model, usage: resp.usage,
                                       latency: resp.latency, route: route))
+        if brief && !SemanticFallback.valid(resp.value, state: input.state) {
+            return .fail(reason: "The model returned an invalid action batch. No action from that batch was run.")
+        }
         if useCompact {
             return CompactActions.translate(resp.value, state: input.state,
                                             source: .model(provider: model.descriptor.provider, model: model.descriptor.model))

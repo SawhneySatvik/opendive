@@ -218,6 +218,11 @@ case "keys":
 
 case "parse":
     guard let text = positional.first else { fail("usage: opendive parse \"<instruction>\"") }
+    if let edits = IntentParser.verifiedEditPreview(text) {
+        print("Requires exact controls and readback")
+        for (i, edit) in edits.enumerated() { print("  \(i + 1). \(edit)") }
+        break
+    }
     let p = IntentParser.parse(text)
     print("confidence: \(p.confidence)")
     for (i, s) in p.steps.enumerated() { print("  \(i + 1). \(s)") }
