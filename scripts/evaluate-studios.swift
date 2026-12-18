@@ -9,7 +9,7 @@ struct Studio: Decodable, Sendable {
     let value: Int
     let on: Bool
 
-    func scenario(_ index: Int, group: String) -> SimScenario {
+    func scenario(_ index: Int, group: String, unit: String? = nil) -> SimScenario {
         let expected = String(value)
         let checks: [SimCheck] = [
             .value("number", expected), .selected("flag", on),
@@ -21,7 +21,7 @@ struct Studio: Decodable, Sendable {
         let proof: [OracleStep] = [.setValue("number", expected), .press("flag"), .press("preview")]
         return SimScenario(id: "\(group).\(index % 5 + 1)", category: group, instruction: instruction,
                            checks: checks, oracle: proof, maxSteps: 6) {
-            let entry = field("number", a, "0")
+            let entry = field("number", a + (unit.map { " (" + $0 + ")" } ?? ""), "0")
             let toggle = check("flag", b, !on)
             toggle.onPress = [.log("toggled")]
             let preserve = field("other", keep, "fixed")
@@ -46,6 +46,7 @@ struct StudioResult: Encodable {
         let oracleWithRequest: Bool?
     }
     let datasetSHA256, executableSHA256: String
+    let addedUnits: [String]?
     let cases: [String: Row]
 }
 
@@ -53,15 +54,21 @@ func hash(_ data: Data) -> String {
     SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
 }
 
-let fresh = CommandLine.arguments.dropFirst().elementsEqual(["--fresh"])
-guard fresh || CommandLine.arguments.count == 1 else { fatalError("Expected no arguments or --fresh") }
+let units = CommandLine.arguments.dropFirst().elementsEqual(["--units"])
+let fresh = units || CommandLine.arguments.dropFirst().elementsEqual(["--fresh"])
+guard fresh || CommandLine.arguments.count == 1 else { fatalError("Expected no arguments, --fresh or --units") }
 let groups = fresh ? ["ceramics", "maps", "robot", "aquarium"] : ["observatory", "sound", "garden", "lighting"]
 let file = fresh ? "phase-j-fresh.json" : "phase-j-studios.json"
 let digest = fresh ? "6da08702061b261bc98f2ff4aa4c16732a0219b65a44f9dae010c7c957166a3b" : "081b37a1e119e2818cc6868d0b15a9a1e14d8a77e8a6b9fe43aebb646b9c89a4"
 let data = try Data(contentsOf: URL(fileURLWithPath: "benchmarks/fixtures/" + file))
 let stimuli = try JSONDecoder().decode([Studio].self, from: data)
 guard hash(data) == digest, stimuli.count == 20 else { fatalError("Unexpected studio fixtures") }
-let tests = stimuli.enumerated().map { $0.element.scenario($0.offset, group: groups[$0.offset / 5]) }
+// Separate diagnostic only. Add visible unit metadata to the first four
+// ceramics fields. Keep both original 20-row evaluations byte-for-byte.
+let symbols = ["h", "RPM", "PSI", "min"]
+let tests = stimuli.prefix(units ? symbols.count : stimuli.count).enumerated().map {
+    $0.element.scenario($0.offset, group: groups[$0.offset / 5], unit: units ? symbols[$0.offset] : nil)
+}
 // The archived Phase I practice target excludes ORACLE and the benchmark
 // catalog. Both rules runs therefore use this same simulator-only runner.
 var proofs = [String: Bool]()
@@ -106,7 +113,7 @@ for test in tests {
 }
 guard results.count == tests.count else { fatalError("Incomplete trial") }
 let binary = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[0]))
-let summary = StudioResult(datasetSHA256: hash(data), executableSHA256: hash(binary), cases: results)
+let summary = StudioResult(datasetSHA256: hash(data), executableSHA256: hash(binary), addedUnits: units ? symbols : nil, cases: results)
 let encoder = JSONEncoder()
 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
 print(String(decoding: try encoder.encode(summary), as: UTF8.self))

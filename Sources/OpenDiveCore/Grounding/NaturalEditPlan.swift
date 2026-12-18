@@ -6,9 +6,11 @@ import Foundation
 struct NaturalEditPlan: Sendable {
     enum Edit: Sendable {
         case flag(String, Bool)
+        case scope(String?)
         case keep(String, Bool?)
         case append(String, String)
         case field(String, String)
+        case measured(String, MeasuredAmount)
         case value(String, String)
         case choice(String, String)
         case difference(String, String, String)
@@ -24,9 +26,11 @@ struct NaturalEditPlan: Sendable {
 
         var preview: String {
             switch self {
+            case .scope(let app): return app.map { "Require \($0) in front" } ?? "Require the Settings panel"
             case .flag(let name, let on): return "Turn \(on ? "on" : "off") \(name)"
             case .keep(let name, let on): return "Keep \(name) " + (on.map { $0 ? "on" : "off" } ?? "unchanged")
             case .append(let name, let text): return "Append “\(text)” to \(name)"
+            case .measured(let label, let quantity): return "Set \(label) to \(quantity.amount) \(quantity.unit) after checking the displayed unit"
             case .field(let name, let value), .choice(let name, let value), .value(let name, let value): return "Set \(name) to “\(value)”"
             case .difference(let a, let b, let name): return "Enter \(a) minus \(b) in \(name)"
             case .panel(let name): return "Open \(name) and check the newly visible controls"
@@ -52,7 +56,9 @@ struct NaturalEditPlan: Sendable {
         let text = raw.trimmingCharacters(in: .whitespaces)
             .replacingOccurrences(of: #"(?i)^(?:please |(?:can|could|would) you (?:please )?)"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"[.?!]$"#, with: "", options: .regularExpression)
-        guard let plan = Self.workflow(text) ?? Self.interpret(text) ?? Self.composed(text) ?? Self.requestedState(text), !plan.isEmpty else { return nil }
+        let request = text.replacingOccurrences(of: #"(?i)^(?:help me |i want you to )"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)\. can you help me$"#, with: "", options: .regularExpression)
+        guard let plan = Self.preference(request) ?? Self.workflow(request) ?? Self.interpret(request) ?? Self.composed(request) ?? Self.requestedState(request), !plan.isEmpty else { return nil }
         edits = plan
     }
 

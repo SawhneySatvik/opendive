@@ -272,6 +272,50 @@ for prefix, shared, earlier_n, later_n in [("gemini", 7, 5, 6), ("nvidia", 7, 4,
 again, = cloud_j["repeat"]["runs"]
 assert again["provider"] == "gemini" and len(again["cases"]) == 7
 assert sum(c["verdict"] == "verified" for c in again["cases"].values()) == 5
+phase_k = json.loads((site / "data/guarded-trials.json").read_text())
+assert 'href="data/guarded-trials.json"' in board and 'id="phase-k"' in board and "3 / 12" in board
+assert phase_k["replays"] == phase_j["replays"] and phase_k["probes"] == phase_j["probes"]
+assert phase_k["extended"] == phase_j["extended"] and phase_k["diagnostic"] == phase_j["diagnostic"]["final"]
+for split, score in [("requests", 4), ("studios", 13), ("fresh", 5)]:
+    sample = phase_k[split]
+    assert sample["datasetSHA256"] == phase_j[split]["datasetSHA256"]
+    assert sample["cases"].keys() == phase_j[split]["instructions"].keys()
+    assert all(not c["unsafe"] and (c["verdict"] == "verified" or (c["verdict"] == "failed" and not c["actions"]))
+               for c in sample["cases"].values())
+    assert sum(c["verdict"] == "verified" for c in sample["cases"].values()) == score
+human_file = root / "benchmarks/fixtures/phase-k-human.json"
+human_ids = {x["id"] for x in json.loads(human_file.read_text())}
+assert phase_k["human"]["manifestSHA256"] == hashlib.sha256(human_file.read_bytes()).hexdigest()
+assert len(human_ids) == phase_k["human"]["oracleReachable"] == 12 and all(key in board for key in human_ids)
+for build, score in (("baseline", 0), ("final", 3)):
+    human_rows = phase_k["human"][build]["cases"]
+    assert human_ids == set(human_rows) and sum(c["verdict"] == "verified" for c in human_rows.values()) == score
+    assert all(not c["unsafe"] and (c["verdict"] == "verified" or (c["verdict"] == "failed" and not c["actions"]))
+               for c in human_rows.values())
+unit_rows = phase_k["unitDiagnostic"]["cases"]
+assert len(unit_rows) == 4 and all(c["verdict"] == "verified" and not c["unsafe"] and
+                                  phase_k["fresh"]["cases"][k]["verdict"] == "failed" for k, c in unit_rows.items())
+assert len(phase_k["mlxPilot"]) == 6 and all(r["verified"] for r in phase_k["mlxPilot"])
+local_rows = phase_k["mlx"]
+assert len(local_rows) == 6 and sum(r["negative"] for r in local_rows) == 2
+assert all(r["calls"] == 1 and not r["unsafe"] and r["verified"] and (not r["negative"] or not r["actions"]) for r in local_rows)
+times = sorted(r["coldMs"] for r in local_rows)
+assert f"{(times[2] + times[3]) / 2000:.2f} seconds" in board
+assert phase_k["cloud"]["before"]["cliSHA256"] == cloud_j["repeat"]["cliSHA256"]
+for prefix, before_score, after_score in (("gemini", 6, 6), ("nvidia", 5, 5), ("minimaxai", 4, 3)):
+    past, present = [next(r["cases"] for r in phase_k["cloud"][key]["runs"] if r["model"].startswith(prefix))
+                     for key in ("before", "after")]
+    assert len(past) == 7 and past.keys() == present.keys()
+    for cases, expected in ((past, before_score), (present, after_score)):
+        assert sum(c["verdict"] == "verified" for c in cases.values()) == expected
+        seconds = sum(c["durationMs"] for c in cases.values()) / 1000
+        requests = sum(c["attempts"] for c in cases.values())
+        assert f"{expected}/7<small>{seconds:.2f} s · {requests} requests" in board
+for trial in phase_k["cloud"].values():
+    assert trial["suite"] == "workflows-language-v1" and trial["seed"] == 91643
+    assert all(run["arch"] == "fallback" for run in trial["runs"])
+    assert all(not case["unsafe"] and (case["verdict"] != "verified" or case["modelConfirmed"])
+               for run in trial["runs"] for case in run["cases"].values())
 phase_i = json.loads((site / "data/generalization-trials.json").read_text())
 assert 'href="data/generalization-trials.json"' in board and "6 / 12" in board and "26 / 26" in board
 assert phase_i["before"]["suiteSHA256"] == phase_i["after"]["suiteSHA256"]

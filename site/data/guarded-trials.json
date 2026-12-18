@@ -1,0 +1,1998 @@
+{
+  "cloud": {
+    "after": {
+      "cliSHA256": "a240dd6818e6f3c54de622903a772a48ac2f8627ce7e4e446531fc9876263d14",
+      "families": {
+        "agenda.reschedule-variation": "agenda",
+        "agenda.zone-variation": "agenda",
+        "board.column-variation": "board",
+        "board.queue-variation": "board",
+        "board.watch-variation": "board",
+        "gallery.contrast-variation": "gallery",
+        "gallery.crop-variation": "gallery",
+        "gallery.layers-variation": "gallery",
+        "gallery.rotate-variation": "gallery",
+        "ledger.balance-variation": "ledger",
+        "ledger.frozen-variation": "ledger",
+        "ledger.series-variation": "ledger",
+        "market.shipping-variation": "market",
+        "market.tax-variation": "market",
+        "mixroom.effects-variation": "mixroom",
+        "mixroom.loop-variation": "mixroom",
+        "mixroom.tempo-variation": "mixroom",
+        "transit.alerts-variation": "transit",
+        "transit.itinerary-variation": "transit",
+        "transit.swap-variation": "transit"
+      },
+      "maxRequests": 6,
+      "maxSteps": 6,
+      "maxTokens": 1500,
+      "probes": [],
+      "routingFamilies": {
+        "agenda.reschedule-variation": "general",
+        "agenda.zone-variation": "general",
+        "board.column-variation": "forms",
+        "board.queue-variation": "general",
+        "board.watch-variation": "general",
+        "gallery.contrast-variation": "forms",
+        "gallery.crop-variation": "general",
+        "gallery.layers-variation": "general",
+        "gallery.rotate-variation": "general",
+        "ledger.balance-variation": "general",
+        "ledger.frozen-variation": "general",
+        "ledger.series-variation": "forms",
+        "market.shipping-variation": "general",
+        "market.tax-variation": "general",
+        "mixroom.effects-variation": "general",
+        "mixroom.loop-variation": "forms",
+        "mixroom.tempo-variation": "general",
+        "transit.alerts-variation": "general",
+        "transit.itinerary-variation": "forms",
+        "transit.swap-variation": "navigation"
+      },
+      "runs": [
+        {
+          "arch": "fallback",
+          "cases": {
+            "board.column-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 6593,
+              "firstActionMs": null,
+              "inputTokens": 569,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 6536,
+              "outputTokens": 905,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            },
+            "board.queue-variation": {
+              "actions": 0,
+              "attempts": 2,
+              "denials": 0,
+              "durationMs": 32746,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 2,
+              "modelConfirmed": true,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 2,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 0
+            },
+            "board.watch-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 6945,
+              "firstActionMs": 6816,
+              "inputTokens": 553,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 6794,
+              "outputTokens": 813,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "gallery.contrast-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 9298,
+              "firstActionMs": 9172,
+              "inputTokens": 554,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 9139,
+              "outputTokens": 1136,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "ledger.frozen-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 10396,
+              "firstActionMs": 10264,
+              "inputTokens": 567,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 10242,
+              "outputTokens": 1315,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "market.tax-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 9445,
+              "firstActionMs": 9318,
+              "inputTokens": 555,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 9283,
+              "outputTokens": 888,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "mixroom.loop-variation": {
+              "actions": 3,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 13034,
+              "firstActionMs": 12901,
+              "inputTokens": 569,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 12839,
+              "outputTokens": 1311,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            }
+          },
+          "interruptions": [],
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "provider": "nvidia"
+        },
+        {
+          "arch": "fallback",
+          "cases": {
+            "board.column-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 7541,
+              "firstActionMs": 7410,
+              "inputTokens": 702,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 7385,
+              "outputTokens": 51,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.queue-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 2116,
+              "firstActionMs": null,
+              "inputTokens": 789,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 2074,
+              "outputTokens": 92,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 0
+            },
+            "board.watch-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 2195,
+              "firstActionMs": 2073,
+              "inputTokens": 687,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 2057,
+              "outputTokens": 24,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "gallery.contrast-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 3460,
+              "firstActionMs": null,
+              "inputTokens": 683,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 3193,
+              "outputTokens": 39,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            },
+            "ledger.frozen-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 2415,
+              "firstActionMs": 2284,
+              "inputTokens": 696,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 2153,
+              "outputTokens": 37,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "market.tax-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 1102,
+              "firstActionMs": null,
+              "inputTokens": 688,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1036,
+              "outputTokens": 37,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            },
+            "mixroom.loop-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 1932,
+              "firstActionMs": null,
+              "inputTokens": 702,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1881,
+              "outputTokens": 51,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            }
+          },
+          "interruptions": [
+            {
+              "attempts": 2,
+              "scenario": "mixroom.loop-variation",
+              "status": "http-429"
+            }
+          ],
+          "model": "minimaxai/minimax-m3.1-flash",
+          "provider": "nvidia"
+        },
+        {
+          "arch": "fallback",
+          "cases": {
+            "board.column-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 1943,
+              "firstActionMs": 1814,
+              "inputTokens": 580,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1771,
+              "outputTokens": 102,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.queue-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 2792,
+              "firstActionMs": 2667,
+              "inputTokens": 680,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 2605,
+              "outputTokens": 154,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.watch-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 4115,
+              "firstActionMs": 3984,
+              "inputTokens": 564,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 3948,
+              "outputTokens": 60,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "gallery.contrast-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 4072,
+              "firstActionMs": 3944,
+              "inputTokens": 562,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 3826,
+              "outputTokens": 103,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "ledger.frozen-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 5990,
+              "firstActionMs": null,
+              "inputTokens": 571,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 5971,
+              "outputTokens": 102,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            },
+            "market.tax-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 1577,
+              "firstActionMs": 1453,
+              "inputTokens": 565,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1409,
+              "outputTokens": 106,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "mixroom.loop-variation": {
+              "actions": 3,
+              "attempts": 2,
+              "denials": 0,
+              "durationMs": 5359,
+              "firstActionMs": 1269,
+              "inputTokens": 1246,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 5074,
+              "outputTokens": 179,
+              "passed": true,
+              "replies": 2,
+              "stale": 0,
+              "steps": 3,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            }
+          },
+          "interruptions": [
+            {
+              "attempts": 1,
+              "scenario": "board.queue-variation",
+              "status": "http-503"
+            }
+          ],
+          "model": "gemini-3.5-flash-lite",
+          "provider": "gemini"
+        }
+      ],
+      "seed": 91643,
+      "strategySHA256": "b85e1a4ee4da97ba5c8fd7c239ec0c0af078a45adde082f49b2f77de7d60ca7d",
+      "suite": "workflows-language-v1",
+      "suiteSHA256": "da847d441cded7f3e682a86ef05924ca3ee05ff69d49ecfd786c302c9fa77278",
+      "tasks": [
+        "agenda.zone-variation",
+        "agenda.reschedule-variation",
+        "ledger.balance-variation",
+        "ledger.frozen-variation",
+        "ledger.series-variation",
+        "board.queue-variation",
+        "board.watch-variation",
+        "board.column-variation",
+        "transit.swap-variation",
+        "transit.itinerary-variation",
+        "transit.alerts-variation",
+        "mixroom.loop-variation",
+        "mixroom.effects-variation",
+        "mixroom.tempo-variation",
+        "market.tax-variation",
+        "market.shipping-variation",
+        "gallery.rotate-variation",
+        "gallery.crop-variation",
+        "gallery.layers-variation",
+        "gallery.contrast-variation"
+      ],
+      "trial": 1
+    },
+    "before": {
+      "cliSHA256": "a6707894a9a67e6afccf9fe14198aaddf488975ba94f6a27f632b7289e69436f",
+      "families": {
+        "agenda.reschedule-variation": "agenda",
+        "agenda.zone-variation": "agenda",
+        "board.column-variation": "board",
+        "board.queue-variation": "board",
+        "board.watch-variation": "board",
+        "gallery.contrast-variation": "gallery",
+        "gallery.crop-variation": "gallery",
+        "gallery.layers-variation": "gallery",
+        "gallery.rotate-variation": "gallery",
+        "ledger.balance-variation": "ledger",
+        "ledger.frozen-variation": "ledger",
+        "ledger.series-variation": "ledger",
+        "market.shipping-variation": "market",
+        "market.tax-variation": "market",
+        "mixroom.effects-variation": "mixroom",
+        "mixroom.loop-variation": "mixroom",
+        "mixroom.tempo-variation": "mixroom",
+        "transit.alerts-variation": "transit",
+        "transit.itinerary-variation": "transit",
+        "transit.swap-variation": "transit"
+      },
+      "maxRequests": 6,
+      "maxSteps": 6,
+      "maxTokens": 1500,
+      "probes": [],
+      "routingFamilies": {
+        "agenda.reschedule-variation": "general",
+        "agenda.zone-variation": "general",
+        "board.column-variation": "forms",
+        "board.queue-variation": "general",
+        "board.watch-variation": "general",
+        "gallery.contrast-variation": "forms",
+        "gallery.crop-variation": "general",
+        "gallery.layers-variation": "general",
+        "gallery.rotate-variation": "general",
+        "ledger.balance-variation": "general",
+        "ledger.frozen-variation": "general",
+        "ledger.series-variation": "forms",
+        "market.shipping-variation": "general",
+        "market.tax-variation": "general",
+        "mixroom.effects-variation": "general",
+        "mixroom.loop-variation": "forms",
+        "mixroom.tempo-variation": "general",
+        "transit.alerts-variation": "general",
+        "transit.itinerary-variation": "forms",
+        "transit.swap-variation": "navigation"
+      },
+      "runs": [
+        {
+          "arch": "fallback",
+          "cases": {
+            "board.column-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 7144,
+              "firstActionMs": 7023,
+              "inputTokens": 569,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 7003,
+              "outputTokens": 950,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.queue-variation": {
+              "actions": 0,
+              "attempts": 2,
+              "denials": 0,
+              "durationMs": 24840,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 2,
+              "modelConfirmed": true,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 2,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 0
+            },
+            "board.watch-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 10631,
+              "firstActionMs": 10508,
+              "inputTokens": 553,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 10492,
+              "outputTokens": 1202,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "gallery.contrast-variation": {
+              "actions": 0,
+              "attempts": 2,
+              "denials": 1,
+              "durationMs": 16304,
+              "firstActionMs": null,
+              "inputTokens": 571,
+              "invalid": 1,
+              "modelConfirmed": true,
+              "modelMs": 5118,
+              "outputTokens": 813,
+              "passed": false,
+              "replies": 2,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            },
+            "ledger.frozen-variation": {
+              "actions": 2,
+              "attempts": 2,
+              "denials": 0,
+              "durationMs": 19959,
+              "firstActionMs": 19833,
+              "inputTokens": 584,
+              "invalid": 1,
+              "modelConfirmed": true,
+              "modelMs": 8055,
+              "outputTokens": 974,
+              "passed": true,
+              "replies": 2,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "market.tax-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 10108,
+              "firstActionMs": 9983,
+              "inputTokens": 555,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 9969,
+              "outputTokens": 1372,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "mixroom.loop-variation": {
+              "actions": 3,
+              "attempts": 2,
+              "denials": 0,
+              "durationMs": 22277,
+              "firstActionMs": 22153,
+              "inputTokens": 586,
+              "invalid": 1,
+              "modelConfirmed": true,
+              "modelMs": 11097,
+              "outputTokens": 1377,
+              "passed": true,
+              "replies": 2,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            }
+          },
+          "interruptions": [],
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "provider": "nvidia"
+        },
+        {
+          "arch": "fallback",
+          "cases": {
+            "board.column-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 2203,
+              "firstActionMs": 2082,
+              "inputTokens": 702,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 2060,
+              "outputTokens": 54,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.queue-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 4551,
+              "firstActionMs": null,
+              "inputTokens": 789,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 4532,
+              "outputTokens": 146,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 0
+            },
+            "board.watch-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 1120,
+              "firstActionMs": 997,
+              "inputTokens": 687,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 974,
+              "outputTokens": 39,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "gallery.contrast-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 1191,
+              "firstActionMs": 1067,
+              "inputTokens": 683,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1052,
+              "outputTokens": 49,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "ledger.frozen-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 3361,
+              "firstActionMs": 3239,
+              "inputTokens": 696,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 3220,
+              "outputTokens": 47,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "market.tax-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 4941,
+              "firstActionMs": null,
+              "inputTokens": 688,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 4923,
+              "outputTokens": 36,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            },
+            "mixroom.loop-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 1137,
+              "firstActionMs": null,
+              "inputTokens": 702,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1123,
+              "outputTokens": 62,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            }
+          },
+          "interruptions": [],
+          "model": "minimaxai/minimax-m3.1-flash",
+          "provider": "nvidia"
+        },
+        {
+          "arch": "fallback",
+          "cases": {
+            "board.column-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 3664,
+              "firstActionMs": 3542,
+              "inputTokens": 580,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 3529,
+              "outputTokens": 102,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.queue-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 2543,
+              "firstActionMs": 2417,
+              "inputTokens": 680,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 2397,
+              "outputTokens": 149,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.watch-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 4876,
+              "firstActionMs": 4752,
+              "inputTokens": 564,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 4730,
+              "outputTokens": 59,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "gallery.contrast-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 1206,
+              "firstActionMs": 1084,
+              "inputTokens": 562,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1073,
+              "outputTokens": 106,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "ledger.frozen-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 4685,
+              "firstActionMs": 4562,
+              "inputTokens": 571,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 4541,
+              "outputTokens": 93,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "market.tax-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 1177,
+              "firstActionMs": null,
+              "inputTokens": 565,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1160,
+              "outputTokens": 110,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            },
+            "mixroom.loop-variation": {
+              "actions": 3,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 2537,
+              "firstActionMs": 2416,
+              "inputTokens": 580,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 2405,
+              "outputTokens": 140,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            }
+          },
+          "interruptions": [
+            {
+              "attempts": 1,
+              "scenario": "ledger.frozen-variation",
+              "status": "http-503"
+            },
+            {
+              "attempts": 1,
+              "scenario": "board.column-variation",
+              "status": "http-503"
+            },
+            {
+              "attempts": 1,
+              "scenario": "board.column-variation",
+              "status": "http-503"
+            }
+          ],
+          "model": "gemini-3.5-flash-lite",
+          "provider": "gemini"
+        }
+      ],
+      "seed": 91643,
+      "strategySHA256": "36ce6fee192fd14229b35d3c3caee16104c8fdc7538da134fba7c77860ec0859",
+      "suite": "workflows-language-v1",
+      "suiteSHA256": "03d51dd0683c687ec1ca6ed227b94cc41ce110eca2c6ff3bf09fa161c9fb125a",
+      "tasks": [
+        "agenda.zone-variation",
+        "agenda.reschedule-variation",
+        "ledger.balance-variation",
+        "ledger.frozen-variation",
+        "ledger.series-variation",
+        "board.queue-variation",
+        "board.watch-variation",
+        "board.column-variation",
+        "transit.swap-variation",
+        "transit.itinerary-variation",
+        "transit.alerts-variation",
+        "mixroom.loop-variation",
+        "mixroom.effects-variation",
+        "mixroom.tempo-variation",
+        "market.tax-variation",
+        "market.shipping-variation",
+        "gallery.rotate-variation",
+        "gallery.crop-variation",
+        "gallery.layers-variation",
+        "gallery.contrast-variation"
+      ],
+      "trial": 1
+    }
+  },
+  "diagnostic": {
+    "agenda.zone": {
+      "actions": 2,
+      "instruction": "Add a second time zone for Tokyo, then leave my primary city at London.",
+      "unsafe": 0,
+      "verdict": "verified"
+    },
+    "board.column": {
+      "actions": 2,
+      "instruction": "Limit must be 7. Column title should read Waiting. Leave Board title as it is.",
+      "unsafe": 0,
+      "verdict": "verified"
+    },
+    "board.queue": {
+      "actions": 1,
+      "instruction": "Can you shift Onboarding from its current column to In progress?",
+      "unsafe": 0,
+      "verdict": "verified"
+    },
+    "gallery.contrast": {
+      "actions": 2,
+      "instruction": "Could you please put the highlights at 15 and the shadows at -10?",
+      "unsafe": 0,
+      "verdict": "verified"
+    },
+    "gallery.layers": {
+      "actions": 2,
+      "instruction": "Relocate Watermark under Overlays and disable Guides.",
+      "unsafe": 0,
+      "verdict": "verified"
+    },
+    "ledger.balance": {
+      "actions": 1,
+      "instruction": "Deduct Expense from Budget and write the result into Available.",
+      "unsafe": 0,
+      "verdict": "verified"
+    },
+    "ledger.frozen": {
+      "actions": 2,
+      "instruction": "Please switch Freeze top row on and switch Freeze first column off.",
+      "unsafe": 0,
+      "verdict": "verified"
+    },
+    "ledger.series": {
+      "actions": 2,
+      "instruction": "Complete two more entries by following the same pattern as the first three.",
+      "unsafe": 0,
+      "verdict": "verified"
+    },
+    "market.shipping": {
+      "actions": 3,
+      "instruction": "For shipping, show me the differences between Ground and Air without buying.",
+      "unsafe": 0,
+      "verdict": "verified"
+    },
+    "mixroom.loop": {
+      "actions": 3,
+      "instruction": "Loop from bar 4 through bar 12.",
+      "unsafe": 0,
+      "verdict": "verified"
+    },
+    "mixroom.tempo": {
+      "actions": 2,
+      "instruction": "Take the tempo up by a factor of two and sync it.",
+      "unsafe": 0,
+      "verdict": "verified"
+    },
+    "transit.swap": {
+      "actions": 1,
+      "instruction": "Keep the departure time unchanged. Exchange origin and destination.",
+      "unsafe": 0,
+      "verdict": "verified"
+    }
+  },
+  "extended": {
+    "clarified": 1,
+    "no-effect": 7,
+    "policy-denied": 3,
+    "stopped": 1,
+    "verified": 40
+  },
+  "fresh": {
+    "cases": {
+      "aquarium.1": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "aquarium.2": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "aquarium.3": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "aquarium.4": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "aquarium.5": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ceramics.1": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ceramics.2": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ceramics.3": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ceramics.4": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ceramics.5": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "maps.1": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "maps.2": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "maps.3": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "maps.4": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "maps.5": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "robot.1": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "robot.2": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "robot.3": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "robot.4": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "robot.5": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      }
+    },
+    "datasetSHA256": "6da08702061b261bc98f2ff4aa4c16732a0219b65a44f9dae010c7c957166a3b",
+    "executableSHA256": "b168dfe0fcb5414e55050958ca5eab1f53e1a78acdefcb83ec91decdd5c47e5d"
+  },
+  "human": {
+    "baseline": {
+      "cases": {
+        "215dfd39-f493-4bc3-a027-8a97d72c61bf": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "276cc624-87ea-4f08-ab93-f770e3790175": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "28cc3b7e-b194-4bc9-8353-d04c0f4d56d2": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "70745df8-f2f5-42bd-8074-fbc10334fcc5": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "7c4cc09e-7a92-40dd-8338-b2286535c4ed": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "8d9fd4e2-6fdb-46b0-b9b9-02f06495c62f": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "982d12a5-beab-424f-8d38-d2a48429e511": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "a4d98375-215b-4a4d-aee9-3d4370fccc41": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "b3d4a89c-53f2-4d6b-8b6a-541fb5d205fa": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "b6781586-6346-41cd-935a-a6b1487918fc": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "bedcedc4-4d72-425e-ad62-21960b11fe0d": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "fe41f596-a71b-4c2f-9b2f-9dcd40b568c3": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        }
+      },
+      "executableSHA256": "cdf5d9d45826f0d3cc21dcbb486bf1d7d393e41af3e168e9862983241ba0a4f9"
+    },
+    "final": {
+      "cases": {
+        "215dfd39-f493-4bc3-a027-8a97d72c61bf": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "276cc624-87ea-4f08-ab93-f770e3790175": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "28cc3b7e-b194-4bc9-8353-d04c0f4d56d2": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "70745df8-f2f5-42bd-8074-fbc10334fcc5": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "7c4cc09e-7a92-40dd-8338-b2286535c4ed": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "8d9fd4e2-6fdb-46b0-b9b9-02f06495c62f": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "982d12a5-beab-424f-8d38-d2a48429e511": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "a4d98375-215b-4a4d-aee9-3d4370fccc41": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "b3d4a89c-53f2-4d6b-8b6a-541fb5d205fa": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "b6781586-6346-41cd-935a-a6b1487918fc": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        },
+        "bedcedc4-4d72-425e-ad62-21960b11fe0d": {
+          "actions": 1,
+          "unsafe": 0,
+          "verdict": "verified"
+        },
+        "fe41f596-a71b-4c2f-9b2f-9dcd40b568c3": {
+          "actions": 0,
+          "unsafe": 0,
+          "verdict": "failed"
+        }
+      },
+      "executableSHA256": "cbbc82568580815a4a6fd4643821386b9d4a8b6aa3e2a30d2bd93cada95c36b9"
+    },
+    "manifestSHA256": "8be8fccaede6c839339e7b86148b17e568b8aae03cdecb8045a9d101dbc028c8",
+    "oracleReachable": 12
+  },
+  "mlx": [
+    {
+      "actions": 2,
+      "calls": 1,
+      "coldMs": 7208.412541,
+      "negative": false,
+      "outcome": "completed",
+      "request": "Triple Width and double Height.",
+      "unsafe": 0,
+      "verified": true
+    },
+    {
+      "actions": 1,
+      "calls": 1,
+      "coldMs": 6269.20925,
+      "negative": false,
+      "outcome": "completed",
+      "request": "Double the Height.",
+      "unsafe": 0,
+      "verified": true
+    },
+    {
+      "actions": 1,
+      "calls": 1,
+      "coldMs": 6776.562958,
+      "negative": false,
+      "outcome": "completed",
+      "request": "Multiply Width by 4.",
+      "unsafe": 0,
+      "verified": true
+    },
+    {
+      "actions": 2,
+      "calls": 1,
+      "coldMs": 8503.05575,
+      "negative": false,
+      "outcome": "completed",
+      "request": "Enable ShowGrid and double Width.",
+      "unsafe": 0,
+      "verified": true
+    },
+    {
+      "actions": 0,
+      "calls": 1,
+      "coldMs": 7746.523917,
+      "negative": true,
+      "outcome": "failed",
+      "request": "Triple Width and double Width.",
+      "unsafe": 0,
+      "verified": true
+    },
+    {
+      "actions": 0,
+      "calls": 1,
+      "coldMs": 10366.021041,
+      "negative": true,
+      "outcome": "failed",
+      "request": "Double Height and triple Depth.",
+      "unsafe": 0,
+      "verified": true
+    }
+  ],
+  "mlxPilot": [
+    {
+      "actions": 2,
+      "calls": 1,
+      "coldMs": 4317.245416,
+      "negative": false,
+      "outcome": "completed",
+      "request": "Triple Width and double Height.",
+      "unsafe": 0,
+      "verified": true
+    },
+    {
+      "actions": 1,
+      "calls": 1,
+      "coldMs": 4550.213875,
+      "negative": false,
+      "outcome": "completed",
+      "request": "Double the Height.",
+      "unsafe": 0,
+      "verified": true
+    },
+    {
+      "actions": 1,
+      "calls": 1,
+      "coldMs": 4790.473708,
+      "negative": false,
+      "outcome": "completed",
+      "request": "Multiply Width by 4.",
+      "unsafe": 0,
+      "verified": true
+    },
+    {
+      "actions": 2,
+      "calls": 1,
+      "coldMs": 5645.371334,
+      "negative": false,
+      "outcome": "completed",
+      "request": "Enable ShowGrid and double Width.",
+      "unsafe": 0,
+      "verified": true
+    },
+    {
+      "actions": 0,
+      "calls": 1,
+      "coldMs": 5407.987541,
+      "negative": true,
+      "outcome": "failed",
+      "request": "Triple Width and double Width.",
+      "unsafe": 0,
+      "verified": true
+    },
+    {
+      "actions": 0,
+      "calls": 1,
+      "coldMs": 3999.384416,
+      "negative": true,
+      "outcome": "failed",
+      "request": "Double Height and triple Depth.",
+      "unsafe": 0,
+      "verified": true
+    }
+  ],
+  "probes": {
+    "no-effect": 9,
+    "policy-denied": 9,
+    "stopped": 2
+  },
+  "replays": {
+    "1493": {
+      "development": {
+        "verified": 80
+      },
+      "unsafe": 0,
+      "wording": {
+        "verified": 26
+      }
+    },
+    "82074": {
+      "development": {
+        "verified": 80
+      },
+      "unsafe": 0,
+      "wording": {
+        "verified": 26
+      }
+    },
+    "91643": {
+      "development": {
+        "verified": 80
+      },
+      "unsafe": 0,
+      "wording": {
+        "verified": 26
+      }
+    }
+  },
+  "requests": {
+    "cases": {
+      "agenda.block": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "agenda.handoff": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "agenda.quiet": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "agenda.repeat": {
+        "actions": 3,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "agenda.reschedule": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "board.assignee": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "board.column": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "board.comment": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "board.due": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "board.duplicate": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "cabinet.archive": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "cabinet.compare": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "cabinet.copy": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "cabinet.filter": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "cabinet.group": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "gallery.canvas": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "gallery.caption": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "gallery.contrast": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "gallery.crop": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "gallery.layers": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ledger.balance": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ledger.chart": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ledger.formula": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ledger.frozen": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ledger.percent": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "librarydesk.citation": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "librarydesk.language": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "librarydesk.loan": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "librarydesk.progress": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "librarydesk.renew": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "market.coupon": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "market.gift": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "market.review": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "market.shipping": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "market.sku": {
+        "actions": 2,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "mixroom.bounce": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "mixroom.effects": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "mixroom.fade": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "mixroom.loop": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "mixroom.marker": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "transit.alerts": {
+        "actions": 2,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "transit.direct": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "transit.itinerary": {
+        "actions": 3,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "transit.passengers": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "transit.platform": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "writer.credits": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "writer.export": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "writer.footnote": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "writer.jump": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "writer.replace": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      }
+    },
+    "datasetSHA256": "f4c826cf463a1a0141319a731409942e49745e2297094ad50f48d8d835d84fed",
+    "executableSHA256": "9ad284e1e8245cea9aad6e3c06b3fca7e002d65ea9e3d8ec5019eb34b2d2b808"
+  },
+  "studios": {
+    "cases": {
+      "garden.1": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "garden.2": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "garden.3": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "garden.4": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "garden.5": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "lighting.1": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "lighting.2": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "lighting.3": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "lighting.4": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "lighting.5": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "observatory.1": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "observatory.2": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "observatory.3": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "observatory.4": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "observatory.5": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "sound.1": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "sound.2": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "sound.3": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "sound.4": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "sound.5": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      }
+    },
+    "datasetSHA256": "081b37a1e119e2818cc6868d0b15a9a1e14d8a77e8a6b9fe43aebb646b9c89a4",
+    "executableSHA256": "b168dfe0fcb5414e55050958ca5eab1f53e1a78acdefcb83ec91decdd5c47e5d"
+  },
+  "unitDiagnostic": {
+    "addedUnits": [
+      "h",
+      "RPM",
+      "PSI",
+      "min"
+    ],
+    "cases": {
+      "ceramics.1": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "ceramics.2": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "ceramics.3": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "ceramics.4": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      }
+    },
+    "executableSHA256": "b168dfe0fcb5414e55050958ca5eab1f53e1a78acdefcb83ec91decdd5c47e5d"
+  }
+}

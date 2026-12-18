@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline, review-only MLX instruction parser. Reads no UI, invokes no agent or tools."""
+"""Offline MLX parser for review or a separately guarded Swift proposal. Reads no UI, invokes no agent or tools."""
 import argparse
 import copy
 import hashlib
@@ -241,9 +241,12 @@ if __name__ == "__main__":
     cli.add_argument("folder", type=Path)
     cli.add_argument("--unconstrained", action="store_true", help="Phase I decoding with the same post-validation")
     mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--proposal", action="store_true", help="Emit only a constrained proposal for the Swift validator")
     mode.add_argument("--benchmark", action="store_true", help="Use synthetic inputs instead of a line from stdin")
     mode.add_argument("--compare", action="store_true", help="Compare warm decoders on identical inputs in both orders")
     args = cli.parse_args()
+    if args.proposal and args.unconstrained:
+        cli.error("Proposals always require constrained decoding")
     if args.compare:
         if args.unconstrained:
             cli.error("--compare already includes both decoders")
@@ -257,4 +260,4 @@ if __name__ == "__main__":
     else:
         request = sys.stdin.readline(322).removesuffix("\n")
         plan = LocalParser(args.folder, constrained=not args.unconstrained).review(request) if clauses(request) else []
-        print(json.dumps({"reviewOnly": True, "status": "review" if plan else "abstain", "steps": plan}))
+        print(json.dumps(plan if args.proposal else {"reviewOnly": True, "status": "review" if plan else "abstain", "steps": plan}))

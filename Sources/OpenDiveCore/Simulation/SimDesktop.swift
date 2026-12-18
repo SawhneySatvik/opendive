@@ -24,6 +24,8 @@ public indirect enum SimEffect: Sendable, Hashable {
     /// Appends `prefix + value of node` to the event log.
     case logValue(String, String)
     case logSelection(String, String)
+    /// Save a snapshot of the two visible practice fields at the press.
+    case recordEntry(receipt: String, time: String, label: String)
 }
 
 /// Simulated accessibility element (reference type; mutated only inside `SimDesktop`).
@@ -591,6 +593,12 @@ public actor SimDesktop: DesktopObserver, ActionBackend {
             mutate(.null)
         case .setWindowTitle(let ak, let wk, let t):
             if let w = app(ak)?.windows.first(where: { $0.key == wk }) { w.title = t; mutate(w.frame) }
+        case .recordEntry(let receipt, let time, let label):
+            if let saved = node(receipt), let when = node(time)?.value, let what = node(label)?.value {
+                saved.value = when + " · " + what
+                log.append(receipt + " " + (saved.value ?? ""))
+                mutate(saved.frame)
+            }
         case .logSelection(let prefix, let k):
             log.append(prefix + (node(k)?.selected == true ? "on" : "off")); mutate(.null)
         case .logValue(let prefix, let k):

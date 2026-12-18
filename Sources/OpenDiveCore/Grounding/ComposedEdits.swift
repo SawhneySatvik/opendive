@@ -24,6 +24,22 @@ extension NaturalEditPlan {
         return (masked, slots)
     }
 
+    /// An explicit app or Settings panel is a required part of the request.
+    /// Never discard it or navigate to an app inferred from screen content.
+    static func preference(_ request: String) -> [Edit]? {
+        let name = Self.control
+        let prefix = #"^(?:set|change|update) (?:the )?"#
+        if let m = IntentParser.match(request, prefix + #"'([a-z][a-z0-9 -]{0,64})' to (on|off) in (?:the )?settings?$"#) {
+            return [.scope(nil), .flag(m[1], m[2].lowercased() == "on")]
+        }
+        if let m = IntentParser.match(request, prefix + name + " of " + name + " to " + name + "$"),
+           !IntentParser.startsWithVerb(m[3]),
+           IntentParser.match(m[3], #"\b(without|not|except|unless|in|from|to|on|off)\b"#) == nil {
+            return [.scope(m[2]), .choice(m[1], m[3])]
+        }
+        return nil
+    }
+
     static func composed(_ request: String) -> [Edit]? {
         guard let (masked, slots) = literalSlots(request),
               IntentParser.match(masked, #"\b(?:unless|instead|either|maybe|perhaps|except|if|or|cancel|abort|never|ignore|stop)\b"#) == nil else { return nil }
@@ -54,7 +70,7 @@ extension NaturalEditPlan {
         text = text.replacingOccurrences(of: #"(?i) (?:before (?:you )?(?:click|press|tap)|before (?:clicking|pressing|tapping)) "#,
                                          with: ", then press ", options: .regularExpression)
             .replacingOccurrences(of: #"(?i),? without (?:touching|changing|modifying) "#, with: ", preserve ", options: .regularExpression)
-            .replacingOccurrences(of: #"(?i)\b(?:finally |finish by )(?:clicking|pressing|tapping) "#, with: "press ", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)\b(?:finally |finish by |conclude by )(?:clicking|pressing|tapping) "#, with: "press ", options: .regularExpression)
             .replacingOccurrences(of: #"(?i)\bfinally (?=press |click |tap |hit )"#, with: "", options: .regularExpression)
         let parts = text.replacingOccurrences(of: #"(?i)(?:,? (?:and then|then|and|but|while) |, |; |\. )"#,
                                               with: "\n", options: .regularExpression).components(separatedBy: "\n")
@@ -65,6 +81,18 @@ extension NaturalEditPlan {
         var novel = text != masked
         for (i, part) in parts.enumerated() {
             func match(_ pattern: String) -> [String]? { IntentParser.match(part, "^" + pattern + "$") }
+            func switchClause() -> [String]? {
+                if let result = match(#"(?:make sure|ensure) "# + article + name + #" is (?:switched (?:to )?|flipped to |set to )?(true|false|on|off|active|inactive|enabled|disabled)"#) { return result }
+                if let result = match(#"(?:turn|switch|toggle|flip|set) "# + article + name + #" (?:to )?(true|false|active|inactive|enabled|disabled)"#) { return result }
+                if let result = match(#"(?:toggle|flip) "# + article + name + #" (?:to )?(on|off)"#) { return result }
+                if let result = match(#"(?:switch|turn) "# + article + name + #" to (on|off)"#) { return result }
+                if let result = match(#"(?:switch|flip|toggle) "# + article + name + #" (?:to )?(active|on|enabled)(?: \(true\)| by setting it to true)"#) { return result }
+                if let result = match(#"(?:switch|flip|toggle) "# + article + name + #" (?:to )?(inactive|off|disabled)(?: \(false\)| by setting it to false)"#) { return result }
+                if let result = match(#"(enable) "# + article + name + #" by setting it to true"#).map({ [$0[0], $0[2], "on"] }) { return result }
+                if let result = match(#"(disable) "# + article + name + #" by setting it to false"#).map({ [$0[0], $0[2], "off"] }) { return result }
+                if let result = match(article + name + #" (?:turned|switched|set to) (on|off|true|false)"#) { return result }
+                return nil
+            }
             let startsOperation = IntentParser.startsWithVerb(part) ||
                 IntentParser.match(part, #"^(?:shift|relocate|preserve|adjust|put|do|don['’]t|leaving|keeping)\b"#) != nil
             let inheritedAssignment = sharedAssignment && !startsOperation
@@ -72,15 +100,19 @@ extension NaturalEditPlan {
             sharedAssignment = false
             sharedSwitch = false
 
-            if let m = match(#"(?:(?:preserve|retain)|(?:do not|don['’]t) (?:touch|alter|modify|change)) "# + article + name)
+            if let m = match(#"(?:set|put|adjust|change|update|modify) "# + article + name + #" (?:at|to) "# + MeasuredAmount.numeric + " ?" + MeasuredAmount.symbol)
+                ?? match(#"(?:enter|put|write) "# + MeasuredAmount.numeric + " ?" + MeasuredAmount.symbol + #" (?:in|into|for) "# + article + name).map({ [$0[0], $0[3], $0[1], $0[2]] }) {
+                // Unknown unit names remain a guarded request. Resolution must
+                // fail before a model or literal set-field route can act.
+                edits.append(.measured(m[1], MeasuredAmount(amount: m[2], unit: m[3])))
+                novel = true
+            } else if let m = match(#"(?:(?:preserve|retain)|(?:do not|don['’]t) (?:touch|alter|modify|change)) "# + article + name)
                 ?? match(#"(?:leave|leaving|keep|keeping) "# + article + name + #" (?:exactly )?(?:unchanged|untouched|alone|as is|as it is|the same)"#)
+                ?? match(article + name + #" left (?:alone|untouched|unchanged)"#)
                 ?? match(#"(?:make sure|ensure) "# + article + name + #" (?:stays|remains) (?:unchanged|untouched|the same)"#) {
                 edits.append(.keep(m[1], nil))
                 novel = true
-            } else if let m = match(#"(?:make sure|ensure) "# + article + name + #" is (?:switched |set to )?(true|false|on|off|active|inactive|enabled|disabled)"#)
-                ?? match(#"(?:turn|switch|toggle|flip|set) "# + article + name + #" (?:to )?(true|false|active|inactive|enabled|disabled)"#)
-                ?? match(#"(?:toggle|flip) "# + article + name + #" (?:to )?(on|off)"#)
-                ?? match(article + name + #" (?:turned|switched|set to) (on|off|true|false)"#) {
+            } else if let m = switchClause() {
                 edits.append(.flag(m[1], ["true", "on", "active", "enabled"].contains(m[2].lowercased())))
                 novel = true
             } else if let m = match(#"(?:activate|deactivate) "# + article + name), parts.count > 1 {
@@ -94,8 +126,8 @@ extension NaturalEditPlan {
                 novel = novel || parts.count > 1
             } else if let m = match(#"(enable|disable|switch on|switch off|turn on|turn off) "# + article + name) {
                 edits.append(.flag(m[2], ["enable", "switch on", "turn on"].contains(m[1].lowercased())))
-            } else if let m = match(#"(?:set|put|adjust|change) "# + article + name + #" (?:at|to) "# + scalar)
-                ?? match(article + name + #" (?:at|set to) "# + scalar)
+            } else if let m = match(#"(?:set|put|adjust|change|update|modify) "# + article + name + #" (?:at|to) "# + scalar)
+                ?? match(article + name + #" (?:at|set to|entered as) "# + scalar)
                 ?? (inheritedAssignment ? match(article + name + #" (?:at|to) "# + scalar) : nil) {
                 let value = m[2]
                 if value.hasPrefix("¤") {
@@ -106,8 +138,8 @@ extension NaturalEditPlan {
                 // Repeated explicit "set X to ..." clauses belong to the
                 // existing form and signup verifiers. Only an actual ellipsis
                 // or a different construction needs this interpretation.
-                novel = novel || match(#"(?:set|change) .+ to "# + scalar) == nil
-            } else if let m = match(#"(?:put|write|enter) "# + scalar + #" (?:in|into) "# + article + name) {
+                novel = novel || (parts.count == 1 && !value.hasPrefix("¤")) || match(#"(?:set|change) .+ to "# + scalar) == nil
+            } else if let m = match(#"(?:put|write|enter) "# + scalar + #" (?:in|into|for) "# + article + name) {
                 guard !m[1].contains("¤") else { return nil } // Preserve the insertion semantics of quoted typing.
                 edits.append(.field(m[2], m[1]))
                 novel = true
@@ -150,7 +182,7 @@ extension NaturalEditPlan {
             } else if match(#"(?:sync|synchroni[sz]e)(?: it)?"#) != nil, i == parts.count - 1,
                       case .transform(_, "Tempo", _, _) = edits.last {
                 edits.append(.press("Sync"))
-            } else if let m = match(#"(?:press|click|tap|hit) "# + article + name), i == parts.count - 1, !edits.isEmpty {
+            } else if let m = match(#"(?:press|click|tap|hit) "# + article + name + #"(?: to finish| to complete the task| to check)?"#), i == parts.count - 1, !edits.isEmpty {
                 guard IntentParser.match(m[1], #"^(?:return|enter|tab|escape|space|delete|backspace|[a-z])$"#) == nil else { return nil }
                 edits.append(.press(m[1]))
             } else if let plan = requestedState(part) ?? workflow(part), plan.allSatisfy({

@@ -7,9 +7,11 @@ public struct RunRequest: Sendable {
     public var mode: InteractionMode
     public var target: ControlTarget
     public var architecture: Architecture?
+    public var localPlan: (any LocalPlanProvider)?
     public var reviewedPlan: Bool
     public init(instruction: String, mode: InteractionMode, target: ControlTarget, architecture: Architecture? = nil,
-                reviewedPlan: Bool = false) {
+                reviewedPlan: Bool = false, localPlan: (any LocalPlanProvider)? = nil) {
+        self.localPlan = localPlan
         self.instruction = instruction
         self.mode = mode
         self.target = target
@@ -93,13 +95,16 @@ public final class AgentRuntime: @unchecked Sendable {
                     restrictedTo app: AppIdentity? = nil, onEvent: @escaping @Sendable (AgentEvent) -> Void) async -> RunResult {
         let s = settings
         let requested = req.reviewedPlan ? .deterministic : (req.architecture ?? s.execution.architecture)
-        let suite = requested == .deterministic ? ModelSuite() : self.suite(s)
+        let local = requested == .adaptive && req.mode != .assist ? req.localPlan : nil
+        let suite = requested == .deterministic || local != nil ? ModelSuite() : self.suite(s)
         ledger.beginTask()
         let snap = ledger.snapshot
         let remaining = max(0, min(s.budget.perTaskUSD, s.budget.dailyUSD - snap.dayUSD, s.budget.monthlyUSD - snap.monthUSD))
         let built = StrategyFactory.make(requested, suite: suite, settings: s, remainingBudgetUSD: remaining,
                                          reviewedPlan: req.reviewedPlan)
         var notes = suite.issues.isEmpty ? built.notes : built.notes + suite.issues
+
+        if local != nil { notes = ["Local-only Adaptive with guarded MLX fallback."] }
 
         let observer: any DesktopObserver
         let backend: any ActionBackend
@@ -135,7 +140,7 @@ public final class AgentRuntime: @unchecked Sendable {
             grant.allowShellApps = false
         }
         let orch = Orchestrator(observer: observer, backend: backend, surface: surface, authority: authority,
-                                grant: grant, options: options)
+                                grant: grant, options: options, localPlan: local)
         orch.bus.addSink(onEvent)
         if s.privacy.keepTraces {
             let ts = lock.withLock { () -> TraceStore? in

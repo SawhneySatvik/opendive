@@ -92,9 +92,17 @@ python3 scripts/routing-profile.py site/data/routing-pairs.json > routing-profil
 
 ### Natural instructions and Adaptive fallback
 
-Local rules now handle shared verbs, ordered edits and instructions to leave a control alone. All 12 examples used to debug the parser verified, up from six. On 50 familiar tasks reworded by Gemini, **four verified**, up from three. On 20 fresh forms with new controls, **none verified**. Every miss in these two sets stopped before acting. [Inspect all 90 external requests](site/leaderboard.html#phase-j), including 20 forms used during development.
+[The settings benchmark](site/leaderboard.html#phase-k) verified **3/12 human instructions** from OSWorld on simplified settings panels, up from zero. The two sets of 20 generated forms went from eight to 13 and zero to five. Both sets informed development. [Inspect the leaderboard](site/leaderboard.html#phase-k) for every goal, source and free model comparison.
 
-The [composition report](site/leaderboard.html#phase-j) covers the free model runs and the [offline MLX parser](scripts/mlx-plan.py). Constrained generation cut median warm review time from 265 to 186 ms on an M2. Plans remain review-only. The [Phase I report](site/leaderboard.html#phase-i) covers independent readback and the earlier Adaptive comparison.
+The practice planner handles a reminder and an alarm in one sentence. It asks for missing dates and approximate times before entering either. Try it with fictional labels. A reply such as `tomorrow at 10am and tomorrow at 6pm` supplies the two times in order. These commands only affect the simulated desktop.
+
+~~~sh
+export OPENDIVE_HOME="$PWD/.build/language-home"
+swift run opendive run "Set a reminder around ten am to meet Jo and also set an alarm at 6pm to pick up lunch" --practice=planner --mode=autonomous --arch=deterministic
+swift run opendive run "Set Delay to 0.5 seconds, enable Display Grid, leave Caption unchanged and press Apply" --practice=studio --mode=autonomous --arch=deterministic
+~~~
+
+The optional [constrained MLX fallback](scripts/mlx-plan.py) gives Adaptive one local proposal for unsupported numeric scaling and switch combinations. It requires explicit paths to a trusted Python interpreter, script and local weights. The standalone parser still defaults to review only. [The composition benchmark](site/leaderboard.html#phase-j) measures warm decoding. [The generalization benchmark](site/leaderboard.html#phase-i) covers the independent readback checks.
 
 Try reviewing these requests without executing them. The CLI shows the controls that must match and the values it must preserve.
 

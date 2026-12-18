@@ -10,6 +10,8 @@ struct VerifiedEdits: Sendable {
         var numberSource = false
         var inspectCodec = false
         var destination: UIElementSnapshot?
+        var binding: ControlBinding?
+        var quantity: MeasuredAmount?
 
         func control(in s: DesktopState) -> UIElementSnapshot? {
             let matches = s.elements.filter {
@@ -59,6 +61,41 @@ struct VerifiedEdits: Sendable {
     private var navigated = false
     private var deferred = false
     private var invalid = false
+    private struct EntryReceipt: Sendable {
+        let button: ElementID
+        let original: UIElementSnapshot
+        let expected: String
+    }
+    private var receipts: [EntryReceipt] = []
+
+    init(checked edits: [NaturalEditPlan.Edit], initial: DesktopState) {
+        settings = false
+        natural = true
+        changes = Self.resolve(edits, in: initial) ?? []
+        invalid = changes.isEmpty
+        app = initial.frontmostApp
+        window = initial.focusedWindow
+        bind(initial)
+    }
+
+    init?(schedule: SchedulePair, initial: DesktopState) {
+        guard !schedule.needsTiming, initial.frontmostApp?.bundleID == "test.opendive.planner" else { return nil }
+        var edits: [NaturalEditPlan.Edit] = []
+        for entry in schedule.entries {
+            guard let day = entry.day else { return nil }
+            edits += [.field(entry.kind + " time", day + " " + entry.time), .field(entry.kind + " label", entry.label),
+                      .press("Save " + entry.kind)]
+        }
+        self.init(checked: edits, initial: initial)
+        guard !invalid, original.count == 6, original.allSatisfy({ $0.role == "AXButton" || $0.value == "" }) else { return nil }
+        for (i, entry) in schedule.entries.enumerated() {
+            let name = "Saved " + entry.kind
+            guard let e = ControlBinding(name: name).resolve(in: initial), e.role == "AXStaticText", e.value == "",
+                  e.displayName == name else { return nil }
+            receipts.append(.init(button: original[3*i+2].id, original: e,
+                                  expected: changes[3*i].value + " · " + changes[3*i+1].value))
+        }
+    }
 
     init?(_ text: String, initial: DesktopState) {
         if let plan = Self.parse(text) {
@@ -109,21 +146,8 @@ struct VerifiedEdits: Sendable {
                   e.frame?.isEmpty == false, e.title != nil || e.label != nil else { return nil }
             return e
         }
-        // A role suffix is optional only if there is no literal control of
-        // that name. Never use an alias to bypass an ambiguous or disabled match.
         func qualified(_ name: String) -> UIElementSnapshot? {
-            if state.elements.contains(where: {
-                $0.pid == state.frontmostApp?.pid && $0.window == 0 &&
-                    $0.displayName.caseInsensitiveCompare(name) == .orderedSame
-            }) { return target(name) }
-            guard let m = IntentParser.match(name, #"^(.+) (field|value|button|switch|toggle|checkbox|setting)$"#),
-                  let e = target(m[1]) else { return nil }
-            switch m[2].lowercased() {
-            case "button": return e.role == "AXButton" ? e : nil
-            case "switch", "toggle", "checkbox": return ["AXSwitch", "AXCheckBox"].contains(e.role) ? e : nil
-            case "setting": return ["AXSwitch", "AXCheckBox", "AXPopUpButton", "AXTextField"].contains(e.role) ? e : nil
-            default: return e.isEditableText ? e : nil
-            }
+            ControlBinding(name: name).resolve(in: state)
         }
         func number(_ label: String) -> Change? { reading(label, in: state, numeric: true) }
         func field(_ label: String, _ value: String) -> Change? {
@@ -132,8 +156,18 @@ struct VerifiedEdits: Sendable {
             return Change(role: e.role, label: label, value: value)
         }
         for item in edits {
+            let start = result.count
+            var requested: String?
             switch item {
+            case .scope(let app):
+                guard result.isEmpty else { return nil }
+                if let app {
+                    guard state.frontmostApp?.name.caseInsensitiveCompare(app) == .orderedSame else { return nil }
+                } else {
+                    guard state.focusedWindow?.title.caseInsensitiveCompare("Settings") == .orderedSame else { return nil }
+                }
             case .flag(let label, let on):
+                requested = label
                 guard let e = qualified(label), ["AXCheckBox", "AXSwitch"].contains(e.role),
                       e.actions.contains("AXPress") else { return nil }
                 result.append(Change(role: e.role, label: e.displayName, value: on ? "1" : "0"))
@@ -182,6 +216,7 @@ struct VerifiedEdits: Sendable {
                       let point = group.center, state.hitTest(point)?.id == group.id, row.parent != group.id else { return nil }
                 result.append(Change(role: row.role, label: item, value: group.id.raw, destination: group))
             case .keep(let label, let expected):
+                requested = label
                 guard let e = qualified(label), ["AXCheckBox", "AXSwitch", "AXTextField", "AXTextArea", "AXPopUpButton", "AXButton", "AXRow"].contains(e.role),
                       let value = Change(role: e.role, label: label, value: "").read(e) else { return nil }
                 if let expected {
@@ -196,24 +231,39 @@ struct VerifiedEdits: Sendable {
                 }
                 result.append(change)
             case .value(let label, let value):
+                requested = label
                 guard let e = qualified(label) else { return nil }
                 if e.role == "AXPopUpButton", e.actions.contains("AXSetValue") {
                     result.append(Change(role: e.role, label: e.displayName, value: value))
                 } else if let change = field(e.displayName, value) { result.append(change) }
                 else { return nil }
             case .field(let label, let value):
-                guard let change = field(label, value) else { return nil }
+                requested = label
+                guard let e = qualified(label), let change = field(e.displayName, value) else { return nil }
+                result.append(change)
+            case .measured(let label, let quantity):
+                let binding = ControlBinding(name: label, measured: true)
+                guard let e = binding.resolve(in: state), e.role == "AXTextField",
+                      let value = quantity.render(in: e), var change = field(e.displayName, value) else { return nil }
+                change.binding = binding
+                change.quantity = quantity
                 result.append(change)
             case .choice(let label, let value):
-                guard let e = target(label), e.role == "AXPopUpButton", e.actions.contains("AXSetValue") else { return nil }
-                result.append(Change(role: e.role, label: label, value: value))
+                requested = label
+                guard let e = qualified(label), e.role == "AXPopUpButton", e.actions.contains("AXSetValue") else { return nil }
+                result.append(Change(role: e.role, label: e.displayName, value: value))
             case .difference(let left, let right, let label):
                 guard let a = number(left), let b = number(right), let x = Int(a.value), let y = Int(b.value),
                       let change = field(label, String(x - y)) else { return nil }
                 result += [a, b, change]
             case .press(let label):
+                requested = label
                 guard let e = qualified(label), e.role == "AXButton", e.actions.contains("AXPress") else { return nil }
                 result.append(Change(role: e.role, label: e.displayName, value: "press"))
+            }
+            if let requested {
+                guard result.count == start + 1 else { return nil }
+                result[start].binding = ControlBinding(name: requested)
             }
         }
         return result
@@ -234,6 +284,9 @@ struct VerifiedEdits: Sendable {
     }
 
     static func preview(_ text: String) -> [String]? {
+        if let pair = SchedulePair(text) {
+            return pair.entries.map(\.caption) + [pair.needsTiming ? pair.question : "Practice only · check both saved entries separately"]
+        }
         guard let plan = parse(text) else { return NaturalEditPlan(text)?.preview }
         var steps = plan.changes.map { edit in
             switch edit.role {
@@ -307,10 +360,19 @@ struct VerifiedEdits: Sendable {
     /// stay correct. An unrelated change to a pending field stops the sequence.
     private func pending(_ s: DesktopState) -> [(Change, UIElementSnapshot)]? {
         guard intact(s), original.count == changes.count else { return nil }
+        for receipt in receipts {
+            let prior = receipt.original
+            guard let current = ControlBinding(name: prior.displayName).resolve(in: s), current.id == prior.id,
+                  current.role == prior.role, current.title == prior.title, current.parent == prior.parent,
+                  current.value == (written.contains(receipt.button) ? receipt.expected : "") else { return nil }
+        }
         var remaining: [(Change, UIElementSnapshot)] = []
         for (edit, prior) in zip(changes, original) {
             guard let e = edit.control(in: s), e.id == prior.id, let actual = edit.read(e) else { return nil }
             if natural {
+                if let binding = edit.binding {
+                    guard binding.resolve(in: s)?.id == prior.id, e.parent == prior.parent else { return nil }
+                }
                 let matches = s.elements.filter {
                     $0.pid == app?.pid && $0.window == 0 && $0.displayName.caseInsensitiveCompare(edit.label) == .orderedSame
                 }
@@ -328,9 +390,10 @@ struct VerifiedEdits: Sendable {
                     guard e.actions.contains("AXPress") else { return nil }
                 } else if !edit.protected && !e.actions.contains(edit.kind == .press ? "AXPress" : "AXSetValue") { return nil }
             }
-            let matches = natural && edit.role == "AXPopUpButton" && !edit.protected
-                ? actual.caseInsensitiveCompare(edit.value) == .orderedSame
-                : actual.utf8.elementsEqual(edit.value.utf8)
+            let matches = edit.quantity?.matches(e, original: prior) ??
+                (natural && edit.role == "AXPopUpButton" && !edit.protected
+                    ? actual.caseInsensitiveCompare(edit.value) == .orderedSame
+                    : actual.utf8.elementsEqual(edit.value.utf8))
             if edit.protected {
                 guard matches else { return nil }
                 continue
@@ -428,6 +491,7 @@ struct VerifiedEdits: Sendable {
             invalid = invalid || original.first?.value != ""
         }
         if verified(s) {
+            if !receipts.isEmpty { return .done(summary: "Verified both saved practice entries. No system alarms or reminders were created.") }
             let summary = changes.last?.role == "AXButton"
                 ? "Pressed the requested button once and rechecked the original controls."
                 : "Verified all requested values in the same window."

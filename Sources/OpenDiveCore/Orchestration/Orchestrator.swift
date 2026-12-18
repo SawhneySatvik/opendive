@@ -75,7 +75,8 @@ public actor Orchestrator {
     public private(set) var grant: SessionGrant
 
     private nonisolated let corrections = Mutex<[String]>([])
-    private nonisolated let inflight = Mutex<Task<StrategyStep, any Error>?>(nil)
+    private nonisolated let inflight = Mutex<(@Sendable () -> Void)?>(nil)
+    private let localPlan: (any LocalPlanProvider)?
     private nonisolated let answers = Mutex<[String]>([])
 
     private var machine = TaskStateMachine()
@@ -98,7 +99,8 @@ public actor Orchestrator {
     public init(sessionID: UUID = UUID(), observer: any DesktopObserver, backend: any ActionBackend,
                 surface: any InteractionSurface = HeadlessSurface(), authority: CancellationAuthority, grant: SessionGrant,
                 bus: EventBus = EventBus(), clock: any MonotonicClock = SystemMonotonicClock(),
-                options: OrchestratorOptions = OrchestratorOptions()) {
+                options: OrchestratorOptions = OrchestratorOptions(), localPlan: (any LocalPlanProvider)? = nil) {
+        self.localPlan = localPlan
         self.sessionID = sessionID
         self.observer = observer
         self.backend = backend
@@ -117,18 +119,18 @@ public actor Orchestrator {
     public nonisolated func addCorrection(_ text: String) {
         corrections.withLock { $0.append(text) }
         answers.withLock { $0.append(text) }
-        inflight.withLock { $0?.cancel() }
+        inflight.withLock { $0?() }
     }
 
     /// Emergency stop: revokes authority (bumping the generation) and cancels in-flight inference.
     public nonisolated func stop(reason: String) {
         authority.stop(reason: reason)
-        inflight.withLock { $0?.cancel() }
+        inflight.withLock { $0?() }
     }
 
     public nonisolated func pause(reason: String) {
         authority.pause(reason: reason)
-        inflight.withLock { $0?.cancel() }
+        inflight.withLock { $0?() }
     }
 
     public func setOptions(_ o: OrchestratorOptions) { options = o }
@@ -161,18 +163,56 @@ public actor Orchestrator {
         do {
             transition(.observing)
             var state = try await observe()
-            edits = grant.mode == .assist ? nil : VerifiedEdits(task.instruction, initial: state)
+            var schedule = grant.mode == .assist ? nil : SchedulePair(task.instruction)
+            if let pair = schedule {
+                guard observer is SimDesktop, backend is SimDesktop, state.frontmostApp?.bundleID == "test.opendive.planner",
+                      strategy is AdaptiveStrategy || strategy is DeterministicStrategy else {
+                    return finish(.failed, "Use the practice planner to review both entries. No system reminders or alarms were set.")
+                }
+                if !pair.needsTiming {
+                    guard let plan = VerifiedEdits(schedule: pair, initial: state) else { return finish(.failed, "The planner is not empty or ready.") }
+                    edits = plan
+                    schedule = nil
+                }
+            } else {
+                edits = grant.mode == .assist ? nil : VerifiedEdits(task.instruction, initial: state)
+            }
             // Verified edits already check the bound controls and transformed
             // values. A second literal parse can contradict that evidence
             // (for example weeks on a control displaying days). Keep explicit criteria.
-            let implicitCriteria = grant.mode == .assist || transfer != nil || edits?.natural == true || !task.successCriteria.isEmpty
+            var implicitCriteria = grant.mode == .assist || schedule != nil || transfer != nil || edits?.natural == true || !task.successCriteria.isEmpty
                 ? [] : CompletionEvidence.terminalConditions(task.instruction)
             signup = grant.mode == .assist ? nil : AccountSubmission(task.instruction, initial: state)
             draft = grant.mode == .assist ? nil : DraftSubjectTransfer(task.instruction, initial: state)
             search = grant.mode == .assist ? nil : SearchSubmission(task.instruction, initial: state)
-            if grant.mode != .assist, transfer == nil, edits == nil, draft == nil, signup == nil, search == nil {
-                readback = TaskReadback(task.instruction, initial: state)
-                if readback == nil, task.successCriteria.isEmpty, implicitCriteria.isEmpty,
+            if grant.mode != .assist, schedule == nil, transfer == nil, edits == nil, draft == nil, signup == nil, search == nil {
+                if let localPlan, strategy is AdaptiveStrategy, IntentParser.parse(task.instruction).confidence < 1,
+                   LocalPlan.eligible(task.instruction, state: state) {
+                    // No model or transport retry after abstention, correction or a changed window.
+                    let generation = authority.generation
+                    guard authority.isValid(generation), corrections.withLock({ $0.isEmpty }) else {
+                        return finish(.cancelled, "The request changed before local planning.")
+                    }
+                    let start = clock.nowNs()
+                    emit(.modelRequest(provider: "mlx", model: "Qwen3-1.7B-4bit", images: 0, inputChars: task.instruction.count))
+                    let answer = try? await inference { try await localPlan.propose(task.instruction) }
+                    recordModelCall(.init(provider: "mlx", model: "Qwen3-1.7B-4bit", usage: .init(costUSD: 0),
+                                          latency: .init(totalMs: clock.nowNs().msSince(start)), route: .semanticLocal))
+                    guard authority.isValid(generation), corrections.withLock({ $0.isEmpty }), !Task.isCancelled else {
+                        return finish(.cancelled, "Local planning interrupted. No edits made.")
+                    }
+                    guard let answer, let checked = LocalPlan.bind(answer, to: task.instruction, initial: state) else {
+                        return finish(.failed, "Local plan declined or did not match the complete request. No edits made.")
+                    }
+                    edits = checked
+                    implicitCriteria = []
+                    state = try await observe()
+                    scanForInjection(state)
+                    emit(.message("Constrained MLX plan matched the request. Rechecking targets locally."))
+                } else {
+                    readback = TaskReadback(task.instruction, initial: state)
+                }
+                if edits == nil, readback == nil, task.successCriteria.isEmpty, implicitCriteria.isEmpty,
                    TaskReadback.requiresEffect(task.instruction) {
                     effects = ObservedEffects(task.instruction)
                 }
@@ -225,9 +265,18 @@ public actor Orchestrator {
 
                 report.steps += 1
                 let stepT0 = clock.nowNs()
-                let newCorrections = corrections.withLock { c -> [String] in defer { c.removeAll() }; return c }
+                var newCorrections = corrections.withLock { c -> [String] in defer { c.removeAll() }; return c }
                 for c in newCorrections { report.corrections += 1; emit(.userCorrection(text: c)) }
 
+                if let pair = schedule, !newCorrections.isEmpty {
+                    guard report.steps > 1, newCorrections.count == 1, let precise = pair.clarified(newCorrections[0]),
+                          let checked = VerifiedEdits(schedule: precise, initial: state) else {
+                        return finish(.failed, "Could not confirm both times. No practice entries were saved.")
+                    }
+                    schedule = nil
+                    edits = checked
+                    newCorrections = []
+                }
                 if !newCorrections.isEmpty { readback = nil; effects = nil }
                 let editStep = edits?.next(state, outcomes: outcomes)
                 if let editStep {
@@ -280,7 +329,9 @@ public actor Orchestrator {
                 stream = StreamProgress(observation: state, generation: plannedGeneration)
                 let step: StrategyStep
                 do {
-                    if report.modelCalls > 0, strategy is AdaptiveStrategy, !outcomes.isEmpty,
+                    if let schedule {
+                        step = .ask(question: schedule.question)
+                    } else if report.modelCalls > 0, strategy is AdaptiveStrategy, !outcomes.isEmpty,
                        outcomes.allSatisfy(\.succeeded), readback?.verified(state) == true {
                         // A second provider call adds no evidence. Still perform
                         // fresh independent checks in the normal terminal path.
@@ -410,12 +461,12 @@ public actor Orchestrator {
                 case .fail(let reason):
                     return finish(.failed, reason)
                 case .ask(let question):
+                    answers.withLock { $0.removeAll() }
                     emit(.message("Agent asks: \(question)"))
                     await surface.status(question, phase: .waiting)
                     guard options.userAnswerTimeoutSeconds > 0 else { return finish(.failed, "needs user input: \(question)") }
                     transition(.waiting)
                     let deadline = clock.nowNs() + Durations.ns(ms: options.userAnswerTimeoutSeconds * 1000)
-                    answers.withLock { $0.removeAll() }
                     while answers.withLock({ $0.isEmpty }) && clock.nowNs() < deadline && authority.isActive {
                         try await Task.sleep(nanoseconds: 20_000_000)
                     }
@@ -926,9 +977,9 @@ public actor Orchestrator {
 
     // MARK: - Helpers
 
-    private func inference(_ body: @escaping @Sendable () async throws -> StrategyStep) async throws -> StrategyStep {
+    private func inference<T: Sendable>(_ body: @escaping @Sendable () async throws -> T) async throws -> T {
         let t = Task { try await body() }
-        inflight.withLock { $0 = t }
+        inflight.withLock { $0 = { t.cancel() } }
         defer { inflight.withLock { $0 = nil } }
         return try await withTaskCancellationHandler { try await t.value } onCancel: { t.cancel() }
     }

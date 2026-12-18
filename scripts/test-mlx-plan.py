@@ -1,7 +1,9 @@
-"""MOCK response tests for review-only plans. No MLX installation or weights needed."""
+"""MOCK response tests for constrained plans. No MLX installation or weights needed."""
 import json
 from pathlib import Path
 import runpy
+import subprocess
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
@@ -64,6 +66,22 @@ class PlanGrammarTests(unittest.TestCase):
 
 
 class PlanTests(unittest.TestCase):
+    def test_wire_mode_is_explicit_and_cannot_use_free_generation(self):
+        script = Path(__file__).with_name("mlx-plan.py")
+        def call(*flags):
+            return subprocess.run([sys.executable, "-B", str(script), "unused", *flags], text=True,
+                                  input="Delete private data.\n", capture_output=True)
+        self.assertTrue(json.loads(call().stdout)["reviewOnly"])
+        self.assertEqual(json.loads(call("--proposal").stdout), [])
+        self.assertNotEqual(call("--proposal", "--unconstrained").returncode, 0)
+
+    def test_human_catalog_rejects_changed_text_and_unexpected_sources(self):
+        module = runpy.run_path(str(Path(__file__).with_name("human-requests.py")))
+        with self.assertRaises(ValueError):
+            module["collect"](lambda url: '{"instruction":"rewritten"}')
+        with self.assertRaises(ValueError):
+            module["source"](dict(app="../other", id="invalid"))
+
     def test_all_reference_plans_fit_the_validator(self):
         for request, plan in parser["BASE"]["slot_samples"]() + parser["EXTRA"] + parser["COMPOSED"]:
             if plan:

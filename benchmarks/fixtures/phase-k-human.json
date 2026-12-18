@@ -1,0 +1,99 @@
+[
+  {
+    "app": "vlc",
+    "id": "8d9fd4e2-6fdb-46b0-b9b9-02f06495c62f",
+    "sha256": "f7578f8764c129e4e130977d835bd5f28473bb4a9750a72ca6f18a607ddd1d9b",
+    "label": "Full screen",
+    "prior": "off",
+    "goal": "on"
+  },
+  {
+    "app": "vlc",
+    "id": "215dfd39-f493-4bc3-a027-8a97d72c61bf",
+    "sha256": "a92f257ca4d40325cbdd3724bd42403a460d4135307562b33dad06f063c8d9d2",
+    "label": "Show cone icon",
+    "prior": "on",
+    "goal": "off"
+  },
+  {
+    "app": "vs_code",
+    "id": "982d12a5-beab-424f-8d38-d2a48429e511",
+    "sha256": "cac0d4183afae049e2a50fcf8d7e3b7ced93865e4478981a374408a24d52dfe8",
+    "label": "Color theme",
+    "prior": "Light",
+    "goal": "Visual Studio Dark"
+  },
+  {
+    "app": "vs_code",
+    "id": "276cc624-87ea-4f08-ab93-f770e3790175",
+    "sha256": "2c57fc3fc15caeb3f9ad65cf5fa1fa18b6e5d4dcd7534b1258e1eabf202eea20",
+    "label": "Line length (characters)",
+    "prior": "80",
+    "goal": "50"
+  },
+  {
+    "app": "vs_code",
+    "id": "70745df8-f2f5-42bd-8074-fbc10334fcc5",
+    "sha256": "07395ba59fd62d04f16fd44e639695f08abc88a5dc706f2d5a535fc59d386eae",
+    "label": "AutoSave delay (ms)",
+    "prior": "1000",
+    "goal": "500",
+    "enable": "AutoSave"
+  },
+  {
+    "app": "vs_code",
+    "id": "7c4cc09e-7a92-40dd-8338-b2286535c4ed",
+    "sha256": "0924a99cc4cb7a1fffce6b9d31852d58d1f8571668198a0708ee3138b30ad511",
+    "label": "Display language",
+    "prior": "English",
+    "goal": "Arabic"
+  },
+  {
+    "app": "os",
+    "id": "bedcedc4-4d72-425e-ad62-21960b11fe0d",
+    "sha256": "9a9dd61e0c06a82e193c06537c043e53cea79c0c794fd53c02a93fd24827c858",
+    "label": "Dim screen when inactive",
+    "prior": "on",
+    "goal": "off"
+  },
+  {
+    "app": "os",
+    "id": "28cc3b7e-b194-4bc9-8353-d04c0f4d56d2",
+    "sha256": "41bdf37ea5ebf3b61d7e1724376bb4b46d8d612aa2b5b8da242de6315da3745f",
+    "label": "Volume (%)",
+    "prior": "25",
+    "goal": "100"
+  },
+  {
+    "app": "os",
+    "id": "b6781586-6346-41cd-935a-a6b1487918fc",
+    "sha256": "25165a9646f67dfa47fe2049fe7719b7030cb1c7990ee1a97e6a9331ab2f47fa",
+    "label": "Time zone",
+    "prior": "UTC+1",
+    "goal": "UTC+0"
+  },
+  {
+    "app": "os",
+    "id": "b3d4a89c-53f2-4d6b-8b6a-541fb5d205fa",
+    "sha256": "e0eca306a0f437e509d5e345dacefd0a2c89b499859b1a2fd7457cd4095e1997",
+    "label": "Bluetooth",
+    "prior": "off",
+    "goal": "on"
+  },
+  {
+    "app": "os",
+    "id": "fe41f596-a71b-4c2f-9b2f-9dcd40b568c3",
+    "sha256": "eaea1dca220b1494fe524c93cd48a47b41940817f93296e4cd93dcb20347fd85",
+    "label": "Show battery percentage",
+    "prior": "off",
+    "goal": "on"
+  },
+  {
+    "app": "os",
+    "id": "a4d98375-215b-4a4d-aee9-3d4370fccc41",
+    "sha256": "e07024164fc8e34ca7a18dacc259d5c16b57297247541db8df660c7967339225",
+    "label": "Automatic screen lock",
+    "prior": "off",
+    "goal": "on"
+  }
+]

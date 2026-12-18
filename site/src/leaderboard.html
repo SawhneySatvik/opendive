@@ -3,15 +3,34 @@
     <div class="kicker">Leaderboard · 18 December 2026</div>
     <h1>Did the task <span class="mark">actually work?</span></h1>
     <p>We tested whether OpenDive could follow everyday instructions on a simulated desktop. Each task has independent checks for what changed and what had to stay the same.</p>
-    <nav class="sub" aria-label="Results"><a href="#phase-j">Latest results</a><a href="#phase-i">Previous trial</a><a href="#language">Development tasks</a><a href="#workflows">Held-out test</a><a href="#edits">Familiar tasks</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
+    <nav class="sub" aria-label="Results"><a href="#phase-k">Latest results</a><a href="#phase-j">Previous trial</a><a href="#phase-i">Earlier wording</a><a href="#language">Development tasks</a><a href="#workflows">Held-out test</a><a href="#edits">Familiar tasks</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
   </div>
   <div class="bench-receipt print">
-    <div class="label">Independent wording · Local rules</div>
-    <div class="bench-amount">4 / 50</div>
-    <p>Verified on familiar tasks reworded by Gemini. All 46 misses stopped before acting.</p>
+    <div class="label">Human instructions · Local rules</div>
+    <div class="bench-amount">3 / 12</div>
+    <p>Verified with the settings panel already open. The other nine stopped before acting.</p>
     <div class="bench-slip"><b>0 false completions</b><span>0 model calls</span></div>
-    <a href="#phase-j">See what changed ↓</a>
+    <a href="#phase-k">See what changed ↓</a>
   </div>
+</section>
+<section class="wrap bench-board bench-meta" id="phase-k">
+  <div class="section-title"><h2>What happens with human instructions?</h2><span class="label">Practice desktop · Phase K</span></div>
+  <p>We tried 12 instructions from <a href="https://arxiv.org/abs/2404.07972">OSWorld</a> on simpler simulated screens. Rules verified three, up from zero. They changed a color theme, switched on Bluetooth and turned off screen dimming. Nine requests stopped before acting. These examples informed development. The original benchmark requires more work, including navigation in real apps.</p>
+  <details><summary>Inspect all 12 goals and sources</summary>{{human_controls}}</details>
+  <h3>One sentence, two different times</h3>
+  <p>A separate human request combined a reminder around 10 am with an alarm at 6 pm. The practice planner asked for the day and exact times before editing. It checked each saved entry separately and stopped if a receipt was missing or wrong. The test creates no system alarms or reminders.</p>
+  <h3>When is a number enough?</h3>
+  <p class="callout">“Set Delay to 0.5 seconds” becomes 500 in a field marked milliseconds. A plain number without a visible unit stops the edit.</p>
+  <p>On earlier Gemini forms, the first set rose from <b>8 to 13 of 20</b> and the second from <b>0 to 5 of 20</b>. All 22 misses stopped before input. Both sets now count as development examples. Adding units to four ceramics fields in a separate experiment let all four pass. The 50 earlier rewordings stayed at 4 / 50.</p>
+  <details><summary>First 20 forms</summary>{{guarded_studios}}</details>
+  <details><summary>Second 20 forms</summary>{{guarded_fresh}}</details>
+  <h3>Can a local model safely propose edits?</h3>
+  <p>The opt-in MLX fallback verified four numeric and switch requests in a simulated studio. Two invalid requests stopped without acting. Each call started a new Python process and loaded the weights. Median time on an M2 was 4.67 seconds in the pilot and <b>7.48 seconds</b> on the final run. The earlier 186 ms figure measures a warm decoder only. One additional CLI check timed out without acting. A separate retry verified both edits.</p>
+  <h3>Free models on seven earlier tasks</h3>
+  <p>We forced each provider to handle the same language tasks on both builds. Each row compares tasks scored by that model on both builds. Total time includes misses and excludes pacing and provider interruptions.</p>
+  {{guarded_cloud}}
+  <p>All three providers finished all seven cases. MiniMax resumed after a rate limit. Gemini and Nemotron matched their previous scores. MiniMax verified one fewer task. We left routing defaults unchanged.</p>
+  <div class="actions"><a class="button" download href="data/guarded-trials.json">Download Phase K results</a></div>
 </section>
 <section class="wrap bench-board bench-meta" id="phase-j">
   <div class="section-title"><h2>Can one verb cover two edits?</h2><span class="label">Practice desktop · Phase J</span></div>

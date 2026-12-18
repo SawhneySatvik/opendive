@@ -105,6 +105,12 @@ def export(root):
         results.setdefault("diagnostic", {})[build] = rows["cases"]
     require(results["diagnostic"]["baseline"] == read(BASE.parent / "site/data/generalization-trials.json")["transfer"]["cases"],
             "Phase I replay changed")
+    results.update(regressions(root, cli))
+    return results
+
+
+def regressions(root, cli):
+    results = {}
     replays = {}
     for seed in prev["SEEDS"]:
         cases = {}

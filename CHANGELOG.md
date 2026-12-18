@@ -2,6 +2,8 @@
 
 ## 0.1.0 developer preview · unreleased
 
+- Match equivalent labels, require visible units for conversions and verify two practice schedule entries independently. [The settings benchmark](site/leaderboard.html#phase-k) includes 12 human OSWorld instructions on simplified screens and a rerun of the free provider trials.
+- Enable a guarded, local-only MLX fallback through explicit CLI paths. The normal offline parser still returns review-only plans.
 - Resolve shared verbs and ordered edits, and stop before changing a form when protected controls cannot be bound. The [composition evaluation](site/leaderboard.html#phase-j) includes 90 model-authored requests and paired free provider trials.
 - Constrain the offline MLX plan decoder to operations and label spans allowed by a per-request grammar. Compare both decoders on the same inputs with `--compare`.
 - Interpret desired values, reordered clauses and preservation requests. Check named controls against a fresh observation before accepting a model’s completion claim.

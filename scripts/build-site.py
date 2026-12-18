@@ -267,9 +267,14 @@ def provider_cell(row):
     return f'<td>{labels[row["verdict"]]}<small>{count} · {row["durationMs"]:,} ms</small></td>'
 
 
-def composition_cases(split):
+def composition_cases(split, newest=False):
     data = json.loads((Path(SITE) / "data/composition-trials.json").read_text())[split]
-    final, baseline = data["final"]["cases"], data["baseline"]["cases"]
+    if newest:
+        final = json.loads((Path(SITE) / "data/guarded-trials.json").read_text())[split]["cases"]
+        baseline = data["final"]["cases"]
+    else:
+        final, baseline = data["final"]["cases"], data["baseline"]["cases"]
+    phase, previous = ("K", "J") if newest else ("J", "I")
     rows = []
     for key in sorted(final, key=lambda k: (final[k]["verdict"] != "verified", k)):
         new, old = final[key], baseline[key]
@@ -280,14 +285,35 @@ def composition_cases(split):
         rows.append(f'<tr><th scope="row">{instruction}<small>{html.escape(key)}{evidence}</small></th>'
                     f'<td>{html.escape(old["verdict"].capitalize())}</td>'
                     f'<td>{html.escape(new["verdict"].capitalize())}</td><td>{new["actions"]}</td></tr>')
-    return (f'<div class="scroll" role="region" tabindex="0" aria-label="Phase J {split}"><table><thead><tr>'
-            '<th scope="col">Synthetic request</th><th scope="col">Phase I</th>'
+    return (f'<div class="scroll" role="region" tabindex="0" aria-label="Phase {phase} {split}"><table><thead><tr>'
+            f'<th scope="col">Synthetic request</th><th scope="col">Phase {previous}</th>'
             '<th scope="col">Final rules</th><th scope="col">Final actions</th></tr></thead>'
             '<tbody>' + "".join(rows) + '</tbody></table></div>')
 
 
-def composition_cloud():
-    cloud = json.loads((Path(SITE) / "data/composition-trials.json").read_text())["cloud"]
+def human_controls():
+    data = json.loads((Path(SITE) / "data/guarded-trials.json").read_text())["human"]
+    examples = json.loads((Path(ROOT) / "benchmarks/fixtures/phase-k-human.json").read_text())
+    rows = []
+    for example in examples:
+        key = example["id"]
+        link = "https://github.com/xlang-ai/OSWorld/blob/824274da89357f35f0be3d2dcb5c1f568c0ebf80/evaluation_examples/examples/" + example["app"] + "/" + key + ".json"
+        goal = html.escape(example["label"] + " → " + example["goal"])
+        if "enable" in example:
+            goal = "Enable " + html.escape(example["enable"]) + " and set " + goal
+        before, after = (data[build]["cases"][key] for build in ("baseline", "final"))
+        rows.append(f'<tr><th scope="row"><a href="{html.escape(link)}">{goal}</a></th>'
+                    f'<td>{before["verdict"].capitalize()}</td><td>{after["verdict"].capitalize()}</td>'
+                    f'<td>{after["actions"]}</td></tr>')
+    return ('<div class="scroll" role="region" tabindex="0" aria-label="Human instructions"><table><thead><tr>'
+            '<th scope="col">Goal and original request</th><th scope="col">Phase J</th><th scope="col">Phase K</th>'
+            '<th scope="col">Final actions</th></tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
+
+
+def composition_cloud(newest=False):
+    report = "guarded-trials.json" if newest else "composition-trials.json"
+    cloud = json.loads((Path(SITE) / "data" / report).read_text())["cloud"]
+    earlier, current = ("J", "K") if newest else ("I", "J candidate")
     names = {"gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite", "nvidia/nemotron-3.5-lightning-30b-a3b": "Nemotron 3.5 Lightning",
              "minimaxai/minimax-m3.1-flash": "MiniMax M3.1 Flash"}
     def cell(cases, keys):
@@ -301,8 +327,8 @@ def composition_cloud():
         pair = [next(r["cases"] for r in cloud[build]["runs"] if r["model"] == model) for build in ("before", "after")]
         shared = pair[0].keys() & pair[1].keys()
         rows.append(f'<tr><th scope="row">{name}</th>{cell(pair[0], shared)}{cell(pair[1], shared)}</tr>')
-    return ('<div class="scroll" role="region" tabindex="0" aria-label="Phase J model retest"><table><thead><tr>'
-            '<th scope="col">Forced fallback</th><th scope="col">Phase I</th><th scope="col">Phase J candidate</th>'
+    return (f'<div class="scroll" role="region" tabindex="0" aria-label="Phase {current[0]} model retest"><table><thead><tr>'
+            f'<th scope="col">Forced fallback</th><th scope="col">Phase {earlier}</th><th scope="col">Phase {current}</th>'
             '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
 
 
@@ -710,6 +736,10 @@ def main():
             "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
     subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table, "{{paired_results}}": paired_results,
             "{{preview_panel}}": lambda: panel,
+            "{{guarded_cloud}}": lambda: composition_cloud(True),
+            "{{human_controls}}": human_controls,
+            "{{guarded_studios}}": lambda: composition_cases("studios", True),
+            "{{guarded_fresh}}": lambda: composition_cases("fresh", True),
             "{{composition_cloud}}": composition_cloud,
             "{{requests_table}}": lambda: composition_cases("requests"),
             "{{studios_table}}": lambda: composition_cases("studios"),

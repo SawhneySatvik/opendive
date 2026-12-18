@@ -68,7 +68,8 @@ USAGE: opendive <command> [options]
                                  Manage API keys in the login Keychain (set reads from stdin)
   parse "<instruction>"          Show how the rule-based parser understands an instruction
   run "<instruction>"            Run a task. Sandbox (practice desktop) by default.
-      [--live] [--mode=assist|copilot|autonomous|research] [--arch=adaptive|deterministic|semantic|plannerExecutor|computerUse]
+      [--live | --practice=planner|studio] [--mode=assist|copilot|autonomous|research] [--arch=adaptive|deterministic|semantic|plannerExecutor|computerUse]
+      [--mlx-python=PATH --mlx-script=PATH --mlx-weights=DIR] Local-only Adaptive, trusted files only
   screen-bench [--iterations=N] [--synthetic-input]  MOCK fixture OCR and control selection
   bench-list [--suite=extended|development|probes|phrasing|language] [--seed=N]
   bench [--suite=extended|development|probes|phrasing|language] [--seed=N] [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
@@ -237,19 +238,36 @@ case "parse":
 case "run":
     guard let text = positional.first else { fail("usage: opendive run \"<instruction>\" [--live]") }
     let mode = flag("mode").flatMap(InteractionMode.init(rawValue:)) ?? runtime.settings.safety.defaultMode
-    let arch = flag("arch").flatMap(Architecture.init(rawValue:))
+    var arch = flag("arch").flatMap(Architecture.init(rawValue:))
     let live = has("live")
+    var local: ConstrainedMLX?
+    if rest.contains(where: { $0.hasPrefix("--mlx-") }) {
+        guard let python = flag("mlx-python"), let script = flag("mlx-script"), let weights = flag("mlx-weights"),
+              !python.isEmpty, !script.isEmpty, !weights.isEmpty, mode != .assist,
+              flag("arch") == nil || arch == .adaptive else {
+            fail("MLX needs --mlx-python=PATH, --mlx-script=PATH, --mlx-weights=DIR and Adaptive action mode.")
+        }
+        arch = .adaptive
+        local = ConstrainedMLX(python: URL(fileURLWithPath: python), script: URL(fileURLWithPath: script),
+                               weights: URL(fileURLWithPath: weights))
+    }
     if live {
         print("⚠️  Live mode acts on this Mac. Press Control-C to stop; moving the mouse pauses the agent when Input Monitoring is granted.")
     }
-    let sim = live ? nil : runtime.makeSandbox(renderer: CGSimRenderer())
+    let sim: SimDesktop?
+    if let fixture = flag("practice") {
+        guard !live, let practice = ScenarioSuite.practiceForm(fixture) else {
+            fail("Use --practice=planner or --practice=studio without --live.")
+        }
+        sim = practice
+    } else { sim = live ? nil : runtime.makeSandbox(renderer: CGSimRenderer()) }
     let start = SystemMonotonicClock().nowNs()
     signal(SIGINT, SIG_IGN)
     let sigSrc = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
     sigSrc.setEventHandler { print("\n■ stop requested"); runtime.stop(reason: "Control-C") }
     sigSrc.resume()
-    let r = await runtime.run(RunRequest(instruction: text, mode: mode, target: live ? .live : .sandbox, architecture: arch),
-                              surface: TerminalSurface(), sandbox: sim) { e in
+    let r = await runtime.run(RunRequest(instruction: text, mode: mode, target: live ? .live : .sandbox, architecture: arch, localPlan: local),
+                              surface: TerminalSurface(planner: flag("practice") == "planner" ? runtime : nil), sandbox: sim) { e in
         let t = Double(e.timestampNs > start ? e.timestampNs - start : 0) / 1e6
         let line: String? = switch e.kind {
         case .routing(let d): "route → \(d.chosen?.rawValue ?? "none"): \(d.explanation.prefix(160))"
@@ -622,6 +640,7 @@ default:
 
 /// Terminal confirmations: prints the request and reads y/N. Never auto-approves.
 struct TerminalSurface: InteractionSurface {
+    let planner: AgentRuntime?
     func requestConfirmation(_ r: ConfirmationRequest) async -> Bool {
         print("\n⚠️  Confirmation needed (\(r.risk) risk): \(r.summary)")
         for reason in r.reasons { print("   - \(reason)") }
@@ -663,5 +682,10 @@ struct TerminalSurface: InteractionSurface {
     func willExecute(_ p: ActionProposal, at point: CGPoint?, glideMs: Double) async {}
     func annotate(_ a: Annotation) async { print("   ✎ annotate \(a.shape.rawValue) \(a.text ?? "") at (\(Int(a.rect.midX)), \(Int(a.rect.midY)))") }
     func clearAnnotations() async {}
-    func status(_ text: String, phase: TaskPhase) async {}
+    func status(_ text: String, phase: TaskPhase) async {
+        guard phase == .waiting, text != phase.rawValue, let planner else { return }
+        Thread.detachNewThread {
+            planner.correct(readLine() ?? "")
+        }
+    }
 }

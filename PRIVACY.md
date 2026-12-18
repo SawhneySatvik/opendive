@@ -1,6 +1,6 @@
 # What leaves your device
 
-Updated 16 December 2026 for the 0.1 developer preview.
+Updated 18 December 2026 for the 0.1 developer preview.
 
 ## Choose the destination first
 
@@ -15,6 +15,7 @@ In Settings → Models, approving an alternative associates a model with a role 
 ## What each route receives
 
 - **Rules only** uses the parser and screen on this Mac. No prompt goes to a model. In live mode the app being controlled can use its own network or sync services.
+- **Guarded MLX in the CLI** requires explicit paths to a trusted Python environment, helper and local weights. Adaptive disables its cloud providers in this mode. The helper gets the instruction on standard input, with no screenshots, accessibility tree, provider keys or history. The supplied script enables offline loading and verifies the model weights. Only run code you trust. The helper runs with your account permissions.
 - **Apple on-device** uses the system foundation model locally for text if available. macOS manages its assets. OpenDive does not route this role to a cloud service.
 - **Ollama, LM Studio, llama.cpp and vLLM** receive requests at the configured address. Their presets point to loopback. A local server may itself forward, log or retain data. Check its configuration.
 - **Trusted private servers** receive the same payload over your network. Enable trust for the exact private IPv4 endpoint and turn off Local-only. Disabling remote screenshots also covers these servers. Plain HTTP lacks transport encryption. Use HTTPS on networks you do not control.
