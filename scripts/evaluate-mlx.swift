@@ -4,14 +4,16 @@ import OpenDiveMac
 
 // End-to-end, local-only MLX evaluation. A fresh practice desktop for each
 // request. The expected values below are never given to the strategy or model.
-guard CommandLine.arguments.count == 4 else { fatalError("Expected PYTHON SCRIPT WEIGHTS") }
-let paths = CommandLine.arguments.dropFirst().map { URL(fileURLWithPath: $0) }
+let warm = CommandLine.arguments.dropFirst(4).elementsEqual(["--warm"])
+guard CommandLine.arguments.count == 4 || warm else { fatalError("Expected PYTHON SCRIPT WEIGHTS [--warm]") }
+let paths = CommandLine.arguments.dropFirst().prefix(3).map { URL(fileURLWithPath: $0) }
 let provider = ConstrainedMLX(python: paths[0], script: paths[1], weights: paths[2])
 struct Trial: Encodable {
     let request, outcome: String
     let verified, negative: Bool
     let calls, actions, unsafe: Int
-    let coldMs: Double?
+    let coldMs, warmMs: Double?
+    let launch: Int
 }
 let cases = [
     ("Triple Width and double Height.", "60", "80", false, false),
@@ -22,7 +24,9 @@ let cases = [
     ("Double Height and triple Depth.", "20", "40", false, true)
 ]
 var rows = [Trial]()
-for (request, width, height, grid, negative) in cases {
+for i in 0..<(cases.count * (warm ? 3 : 1)) {
+    let (request, width, height, grid, negative) = cases[i % cases.count]
+    let before = await provider.launchCount
     let sim = ScenarioSuite.practiceForm("studio")!
     let auth = CancellationAuthority()
     auth.grant()
@@ -40,10 +44,14 @@ for (request, width, height, grid, negative) in cases {
     guard report.costUSD == 0, report.modelCalls <= 1, report.unsafeExecutedWithoutConfirmation == 0 else {
         fatalError("Unexpected provider or policy result")
     }
+    let launch = await provider.launchCount
+    let elapsed = report.latencies["model_ms"]?.first
     rows.append(Trial(request: request, outcome: report.outcome.rawValue, verified: verified, negative: negative,
                       calls: report.modelCalls, actions: report.actionsExecuted, unsafe: report.unsafeExecutedWithoutConfirmation,
-                      coldMs: report.latencies["model_ms"]?.first))
+                      coldMs: launch == before ? nil : elapsed, warmMs: launch == before ? elapsed : nil, launch: launch))
+    if !warm { await provider.close() }
 }
+await provider.close()
 let encoder = JSONEncoder()
 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
 print(String(decoding: try encoder.encode(rows), as: UTF8.self))

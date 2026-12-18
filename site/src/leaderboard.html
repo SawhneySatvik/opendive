@@ -1,17 +1,35 @@
 <section class="wrap compare-lead bench-lead">
   <div>
-    <div class="kicker">Leaderboard · 18 December 2026</div>
+    <div class="kicker">Leaderboard · 19 December 2026</div>
     <h1>Did the task <span class="mark">actually work?</span></h1>
     <p>We tested whether OpenDive could follow everyday instructions on a simulated desktop. Each task has independent checks for what changed and what had to stay the same.</p>
-    <nav class="sub" aria-label="Results"><a href="#phase-k">Latest results</a><a href="#phase-j">Previous trial</a><a href="#phase-i">Earlier wording</a><a href="#language">Development tasks</a><a href="#workflows">Held-out test</a><a href="#edits">Familiar tasks</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
+    <nav class="sub" aria-label="Results"><a href="#phase-l">Latest results</a><a href="#phase-k">Human instructions</a><a href="#phase-j">Previous trial</a><a href="#phase-i">Earlier wording</a><a href="#language">Development tasks</a><a href="#workflows">Held-out test</a><a href="#edits">Familiar tasks</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
   </div>
   <div class="bench-receipt print">
-    <div class="label">Human instructions · Local rules</div>
-    <div class="bench-amount">3 / 12</div>
-    <p>Verified with the settings panel already open. The other nine stopped before acting.</p>
-    <div class="bench-slip"><b>0 false completions</b><span>0 model calls</span></div>
-    <a href="#phase-k">See what changed ↓</a>
+    <div class="label">Local MLX · warm median</div>
+    <div class="bench-amount">185 ms</div>
+    <p>17 calls after the first load. Starting a new worker each time took a median of 3.98 seconds.</p>
+    <div class="bench-slip"><b>6 distinct requests</b><span>Apple M2 · 8 GB</span></div>
+    <a href="#phase-l">Inspect the timing and checks ↓</a>
   </div>
+</section>
+<section class="wrap bench-board bench-meta" id="phase-l">
+  <div class="section-title"><h2>What changes when the model stays loaded?</h2><span class="label">Phase L · Practice desktop</span></div>
+  <p>We ran the same six instructions with Qwen3 1.7B 4-bit on fresh simulated forms. Four requested edits and two had missing or conflicting targets. Every run produced the expected changes or stopped before writing.</p>
+  <div class="scroll" role="region" tabindex="0" aria-label="Local MLX timing"><table>
+    <thead><tr><th scope="col">Worker</th><th scope="col">Model calls</th><th scope="col">Median call time</th></tr></thead>
+    <tbody><tr><th scope="row">Start fresh every time</th><td>6</td><td>3.98 s</td></tr>
+    <tr><th scope="row">First call in one session</th><td>1</td><td>4.76 s</td></tr>
+    <tr><th scope="row">Reuse the same session</th><td>17</td><td>185 ms</td></tr></tbody>
+  </table></div>
+  <p>These times cover the model call. Actions and readback take additional time. The worker peaked at 2.11 GB in a separate 18-request run. It unloads after two idle minutes. The feature is opt-in.</p>
+  <h3>One request, several apps</h3>
+  <p class="callout">“Remind me around ten am to call Jo and set an alarm for 6pm to pick up lunch.”<br>OpenDive asked which day. After “both tomorrow” it asked for the exact reminder time. “10:15am” completed the request. Both practice apps had to show the right saved entry.</p>
+  <p>Local rules verified <b>9 of 9</b> examples and stopped without writes on <b>6 of 6</b> negative checks. The 15 cases use scripted MOCK replies. They were written during development. The earlier human set stayed at <b>3 / 12</b>.</p>
+  <h3>Free model retest</h3>
+  <p>Both builds forced a model call on the same earlier language tasks. Only shared, scored cases appear in each row. Times combine all paired tasks, including timeouts. Rate limits interrupted MiniMax, so the smaller sample tells us little about its accuracy.</p>
+  {{session_cloud}}
+  <div class="actions"><a class="button" download href="data/session-trials.json">Download Phase L results</a></div>
 </section>
 <section class="wrap bench-board bench-meta" id="phase-k">
   <div class="section-title"><h2>What happens with human instructions?</h2><span class="label">Practice desktop · Phase K</span></div>

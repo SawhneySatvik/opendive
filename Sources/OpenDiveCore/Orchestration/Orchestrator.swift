@@ -91,6 +91,7 @@ public actor Orchestrator {
     private var search: SearchSubmission?
     private var draft: DraftSubjectTransfer?
     private var edits: VerifiedEdits?
+    private var sequence: AppSequence?
     private var readback: TaskReadback?
     private var effects: ObservedEffects?
     private var signup: AccountSubmission?
@@ -135,6 +136,15 @@ public actor Orchestrator {
 
     public func setOptions(_ o: OrchestratorOptions) { options = o }
 
+    private func prepareSchedule(_ pair: SchedulePair, in state: DesktopState, workspace: Bool) -> Bool {
+        if workspace {
+            sequence = AppSequence(AppPlan(schedule: pair))
+            return true
+        }
+        edits = VerifiedEdits(schedule: pair, initial: state)
+        return edits != nil
+    }
+
     // MARK: - Run
 
     public func run(task: TaskSpec, strategy: any AgentStrategy, mode: InteractionMode? = nil) async -> TaskReport {
@@ -151,7 +161,7 @@ public actor Orchestrator {
         expectedInputApp = nil
         verificationNotes = []
         transfer = grant.mode == .assist ? nil : CalculatorTransfer(task.instruction)
-        defer { effects = nil; readback = nil; edits = nil; signup = nil; draft = nil; search = nil; transfer = nil; stream = nil; lastBatch = []; verificationNotes = [] }
+        defer { sequence = nil; effects = nil; readback = nil; edits = nil; signup = nil; draft = nil; search = nil; transfer = nil; stream = nil; lastBatch = []; verificationNotes = [] }
         taskStartNs = clock.nowNs()
         report = TaskReport(taskID: task.id, instruction: task.instruction, strategy: strategy.name, outcome: .failed,
                             summary: "", durationMs: 0)
@@ -164,28 +174,40 @@ public actor Orchestrator {
             transition(.observing)
             var state = try await observe()
             var schedule = grant.mode == .assist ? nil : SchedulePair(task.instruction)
+            let workspace = state.frontmostApp?.bundleID?.hasPrefix("test.opendive.workspace.") == true
+            let localSteps = strategy is AdaptiveStrategy || strategy is DeterministicStrategy
+            let initialApp = state.frontmostApp
+            let initialWindow = state.focusedWindow
             if let pair = schedule {
-                guard observer is SimDesktop, backend is SimDesktop, state.frontmostApp?.bundleID == "test.opendive.planner",
-                      strategy is AdaptiveStrategy || strategy is DeterministicStrategy else {
-                    return finish(.failed, "Use the practice planner to review both entries. No system reminders or alarms were set.")
+                guard observer is SimDesktop, backend is SimDesktop, localSteps,
+                      workspace || state.frontmostApp?.bundleID == "test.opendive.planner" else {
+                    return finish(.failed, "Use practice planner or workspace for both entries. No system reminders or alarms were set.")
                 }
                 if !pair.needsTiming {
-                    guard let plan = VerifiedEdits(schedule: pair, initial: state) else { return finish(.failed, "The planner is not empty or ready.") }
-                    edits = plan
+                    guard prepareSchedule(pair, in: state, workspace: workspace) else {
+                        return finish(.failed, "The planner is not empty or ready.")
+                    }
                     schedule = nil
                 }
+            } else if grant.mode != .assist, SchedulePair.attempted(task.instruction) {
+                return finish(.failed, "Please give one reminder and one alarm with separate labels and unambiguous timing. No changes made.")
+            } else if grant.mode != .assist, AppPlan.attempted(task.instruction) {
+                guard localSteps, let plan = AppPlan(task.instruction) else {
+                    return finish(.failed, "Review every app and requested edit before starting. No changes made.")
+                }
+                sequence = AppSequence(plan)
             } else {
                 edits = grant.mode == .assist ? nil : VerifiedEdits(task.instruction, initial: state)
             }
             // Verified edits already check the bound controls and transformed
             // values. A second literal parse can contradict that evidence
             // (for example weeks on a control displaying days). Keep explicit criteria.
-            var implicitCriteria = grant.mode == .assist || schedule != nil || transfer != nil || edits?.natural == true || !task.successCriteria.isEmpty
+            var implicitCriteria = grant.mode == .assist || schedule != nil || sequence != nil || transfer != nil || edits?.natural == true || !task.successCriteria.isEmpty
                 ? [] : CompletionEvidence.terminalConditions(task.instruction)
             signup = grant.mode == .assist ? nil : AccountSubmission(task.instruction, initial: state)
             draft = grant.mode == .assist ? nil : DraftSubjectTransfer(task.instruction, initial: state)
             search = grant.mode == .assist ? nil : SearchSubmission(task.instruction, initial: state)
-            if grant.mode != .assist, schedule == nil, transfer == nil, edits == nil, draft == nil, signup == nil, search == nil {
+            if grant.mode != .assist, schedule == nil, sequence == nil, transfer == nil, edits == nil, draft == nil, signup == nil, search == nil {
                 if let localPlan, strategy is AdaptiveStrategy, IntentParser.parse(task.instruction).confidence < 1,
                    LocalPlan.eligible(task.instruction, state: state) {
                     // No model or transport retry after abstention, correction or a changed window.
@@ -269,16 +291,30 @@ public actor Orchestrator {
                 for c in newCorrections { report.corrections += 1; emit(.userCorrection(text: c)) }
 
                 if let pair = schedule, !newCorrections.isEmpty {
-                    guard report.steps > 1, newCorrections.count == 1, let precise = pair.clarified(newCorrections[0]),
-                          let checked = VerifiedEdits(schedule: precise, initial: state) else {
+                    guard report.steps > 1, newCorrections.count == 1, report.corrections <= 4 else {
+                        return finish(.failed, "Start a new request with both times. No entries saved.")
+                    }
+                    let reply = newCorrections[0].trimmingCharacters(in: .whitespacesAndNewlines)
+                    if ["cancel", "stop", "never mind", "nevermind"].contains(reply.lowercased()) {
+                        return finish(.cancelled, "Cancelled before scheduling.")
+                    }
+                    guard let updated = pair.clarified(reply) else {
                         return finish(.failed, "Could not confirm both times. No practice entries were saved.")
                     }
-                    schedule = nil
-                    edits = checked
+                    state = try await observe()
+                    scanForInjection(state)
+                    guard state.frontmostApp == initialApp, state.focusedWindow == initialWindow,
+                          !state.windows.contains(where: \.isModal) else {
+                        return finish(.failed, "Focus changed during clarification. Start again.")
+                    }
+                    schedule = updated.needsTiming ? updated : nil
+                    if !updated.needsTiming && !prepareSchedule(updated, in: state, workspace: workspace) {
+                        return finish(.failed, "The planner is not empty or ready.")
+                    }
                     newCorrections = []
                 }
                 if !newCorrections.isEmpty { readback = nil; effects = nil }
-                let editStep = edits?.next(state, outcomes: outcomes)
+                let editStep = sequence?.next(state, outcomes: outcomes) ?? edits?.next(state, outcomes: outcomes)
                 if let editStep {
                     guard newCorrections.isEmpty else { return finish(.failed, "Review the corrected edits before starting again.") }
                     if case .fail(let reason) = editStep {
@@ -322,7 +358,7 @@ public actor Orchestrator {
                 transition(.planning)
                 let input = StrategyInput(state: state, outcomes: outcomes, corrections: newCorrections, history: history,
                                           stepIndex: report.steps, notes: notes, actionLimit: options.maxBatchSize,
-                                          editStep: editStep, editReason: edits?.explanation,
+                                          editStep: editStep, editReason: sequence == nil ? edits?.explanation : "Check each app before editing and recheck every result",
                                           signupStep: signupStep, transferStep: draftStep ?? transfer?.next(state) ?? search?.next(state, outcomes: outcomes))
                 notes = []
                 let plannedGeneration = authority.generation
@@ -382,6 +418,16 @@ public actor Orchestrator {
                         guard valid else {
                             report.verificationFailures += 1
                             return finish(.failed, "The model reported completion without verifiable changes. Check the result before retrying.")
+                        }
+                    }
+                    if let sequence {
+                        transition(.verifying)
+                        let valid = sequence.verified(try await observe())
+                        emit(.verification(actionID: nil, result: valid ? .satisfied : .unsatisfied, settleMs: 0,
+                                           detail: "Checked each named window and rechecked the final controls"))
+                        guard valid else {
+                            report.verificationFailures += 1
+                            return finish(.failed, "Could not verify all apps. No automatic replay.")
                         }
                     }
                     if let edits {
@@ -603,7 +649,7 @@ public actor Orchestrator {
         }
         lastBatch = proposals
         for var p in proposals {
-            if draft != nil || edits?.natural == true {
+            if draft != nil || sequence != nil || edits?.natural == true {
                 let redacted = draft != nil ? "[draft text]" : "[verified edit]"
                 switch p.kind {
                 case .setValue: p.kind = .setValue(redacted)
@@ -648,7 +694,7 @@ public actor Orchestrator {
                 current = try await observe(emitEvent: false)
             }
             // 1. Freshness: never act on a target that changed since it was observed.
-            if (options.revalidateFreshness || readback != nil || draft != nil || signup != nil || edits != nil) && !p.kind.isReadOnly {
+            if (options.revalidateFreshness || readback != nil || draft != nil || signup != nil || sequence != nil || edits != nil) && !p.kind.isReadOnly {
                 transition(.validating)
                 let tf = clock.nowNs()
                 let (ok, reason, fresh) = try await freshness(p, observed: current, afterInBatchExecution: executedAny || !prefix.isEmpty)
@@ -744,6 +790,7 @@ public actor Orchestrator {
                 let (status, image, text, semantic) = try await perform(auth, state: current)
                 if case .activateApp(let app) = p.kind { expectedInputApp = app }
                 if case .executed = status {
+                    sequence?.executed(proposal, in: current)
                     readback?.executed(proposal, in: current)
                     if case .model = proposal.source { effects?.record(proposal, before: current) }
                 }
@@ -851,7 +898,7 @@ public actor Orchestrator {
         if readback?.permits(p, in: state) == false {
             d = .deny(reason: "The final control or its requested values could not be verified, or the action already ran.", risk: .high)
         }
-        if edits?.permits(p, in: state) == false {
+        if sequence?.permits(p, in: state) == false || edits?.permits(p, in: state) == false {
             d = .deny(reason: "Only the next requested edit or the specified deferral is permitted.", risk: .high)
         }
         if signup?.permits(p, in: state) == false {
@@ -926,12 +973,12 @@ public actor Orchestrator {
     private func freshness(_ p: ActionProposal, observed: DesktopState, afterInBatchExecution: Bool) async throws
         -> (Bool, String, DesktopState?) {
         switch p.kind {
-        case .activateApp where draft == nil && edits == nil, .wait, .observe, .zoom, .annotate, .clearAnnotations: return (true, "", nil)
+        case .activateApp where draft == nil && edits == nil && sequence == nil, .wait, .observe, .zoom, .annotate, .clearAnnotations: return (true, "", nil)
         default: break
         }
         let bounds = CoordinateConversion.desktopBounds(observed.displays)
         let observedLabels = observed.recognizedLabels(at: p.target)
-        if observedLabels.isEmpty, edits == nil, signup == nil, draft == nil, !options.forceInputObservation, !afterInBatchExecution, !bounds.isNull,
+        if observedLabels.isEmpty, sequence == nil, edits == nil, signup == nil, draft == nil, !options.forceInputObservation, !afterInBatchExecution, !bounds.isNull,
            let changed = await observer.regionChanged(bounds, sinceNs: observed.capturedAtNs), !changed {
             return (true, "", nil)  // nothing on screen changed since the observation
         }
@@ -1068,7 +1115,7 @@ public actor Orchestrator {
     }
 
     func describe(_ p: ActionProposal) -> String {
-        if edits?.natural == true, case .setValue = p.kind { return "set the requested value in the original control" }
+        if sequence != nil || edits?.natural == true, case .setValue = p.kind { return "set the requested value in the original control" }
         if draft != nil, case .setValue = p.kind { return "set Subject from the requested field" }
         let t: String
         switch p.target {

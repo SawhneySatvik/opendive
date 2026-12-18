@@ -310,10 +310,12 @@ def human_controls():
             '<th scope="col">Final actions</th></tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
 
 
-def composition_cloud(newest=False):
+def composition_cloud(newest=False, session=False):
     report = "guarded-trials.json" if newest else "composition-trials.json"
-    cloud = json.loads((Path(SITE) / "data" / report).read_text())["cloud"]
     earlier, current = ("J", "K") if newest else ("I", "J candidate")
+    if session:
+        report, earlier, current = "session-trials.json", "K", "L"
+    cloud = json.loads((Path(SITE) / "data" / report).read_text())["cloud"]
     names = {"gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite", "nvidia/nemotron-3.5-lightning-30b-a3b": "Nemotron 3.5 Lightning",
              "minimaxai/minimax-m3.1-flash": "MiniMax M3.1 Flash"}
     def cell(cases, keys):
@@ -321,7 +323,11 @@ def composition_cloud(newest=False):
         successes = sum(row["verdict"] == "verified" for row in rows)
         seconds = sum(row["durationMs"] for row in rows) / 1000
         calls = sum(row["attempts"] for row in rows)
-        return f'<td>{successes}/{len(keys)}<small>{seconds:.2f} s · {calls} requests</small></td>'
+        if not rows:
+            return "<td>No paired cases</td>"
+        timeouts = sum(row["verdict"] == "timeout" for row in rows)
+        detail = f" · {timeouts} timed out" if session and timeouts else ""
+        return f'<td>{successes}/{len(keys)}<small>{seconds:.2f} s · {calls} requests{detail}</small></td>'
     rows = []
     for model, name in names.items():
         pair = [next(r["cases"] for r in cloud[build]["runs"] if r["model"] == model) for build in ("before", "after")]
@@ -736,6 +742,7 @@ def main():
             "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
     subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table, "{{paired_results}}": paired_results,
             "{{preview_panel}}": lambda: panel,
+            "{{session_cloud}}": lambda: composition_cloud(session=True),
             "{{guarded_cloud}}": lambda: composition_cloud(True),
             "{{human_controls}}": human_controls,
             "{{guarded_studios}}": lambda: composition_cases("studios", True),

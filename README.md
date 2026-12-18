@@ -92,6 +92,16 @@ python3 scripts/routing-profile.py site/data/routing-pairs.json > routing-profil
 
 ### Natural instructions and Adaptive fallback
 
+[The multi-app workspace](site/leaderboard.html#phase-l) supports conversations and edits across two or three named apps. In **Practice desktop**, open **Standard → Reset to multi-app workspace** to try Studio, Mixer, Editor, Reminders and Clock. Use an action mode with Adaptive or Rules. Start a normal request for follow-up questions. Changing an approved preview still stops it. The workspace resets only simulated data.
+
+~~~sh
+export OPENDIVE_HOME="$PWD/.build/language-home"
+swift run opendive run 'In Studio, set Width to 60 and enable ShowGrid, then in Mixer, set Gain to 8, then in Editor, set Title to "Mix".' --practice=workspace --mode=autonomous --arch=deterministic
+swift run opendive run 'Remind me around ten am to call Jo and set an alarm at 6pm to pick up lunch.' --practice=workspace --mode=autonomous --arch=deterministic
+~~~
+
+Answer the second request with `both tomorrow`, then `10:15am`. The simulator checks both saved entries. No system reminders or alarms are created. In the workspace, select **Set up MLX** to configure an optional local practice worker. The [session guide](#run-a-local-mlx-session) covers the trusted paths and CLI. The model took **185 ms** per warm call at the median after a 4.76 second first call on our M2.
+
 [The settings benchmark](site/leaderboard.html#phase-k) verified **3/12 human instructions** from OSWorld on simplified settings panels, up from zero. The two sets of 20 generated forms went from eight to 13 and zero to five. Both sets informed development. [Inspect the leaderboard](site/leaderboard.html#phase-k) for every goal, source and free model comparison.
 
 The practice planner handles a reminder and an alarm in one sentence. It asks for missing dates and approximate times before entering either. Try it with fictional labels. A reply such as `tomorrow at 10am and tomorrow at 6pm` supplies the two times in order. These commands only affect the simulated desktop.
@@ -114,6 +124,21 @@ swift run opendive parse "Mute vocals and unmute drums. Keep bass as it is."
 swift run opendive parse "Append ' by Jo' to the caption, leaving alt text unchanged."
 swift run opendive parse "Subtract the expense from the budget and enter the difference in Available."
 ~~~
+
+### Run a local MLX session
+
+On Apple silicon, use a trusted Python environment with MLX and MLX LM. Download the [pinned Qwen3 1.7B 4-bit model](https://huggingface.co/mlx-community/Qwen3-1.7B-4bit/tree/3b1b1768f8f8cf8351c712464f906e86c2b8269e) separately. The worker checks the weights before inference. The helper runs with your account permissions.
+
+~~~sh
+export OPENDIVE_HOME="$PWD/.build/mlx-home"
+swift build -c release --product opendive
+.build/release/opendive run "Triple Width and double Height." "Multiply Width by 4." \
+  --session --practice=studio --mode=autonomous \
+  --mlx-python=/absolute/path/to/bin/python --mlx-script="$PWD/scripts/mlx-plan.py" \
+  --mlx-weights=/absolute/path/to/Qwen3-1.7B-4bit
+~~~
+
+In the Mac practice desktop, choose **Set up MLX** and supply the same three absolute paths. The first eligible request loads the worker. It exits after two idle minutes or when you close the session.
 
 ### Unfamiliar workflows and the held-out evaluation
 

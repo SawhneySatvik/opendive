@@ -29,12 +29,13 @@
 </header>
 <main id="main" class="wrap article">
 <div class="kicker">Privacy</div><h1>What leaves your device</h1>
-<p>Updated 16 December 2026 for the 0.1 developer preview.</p>
+<p>Updated 19 December 2026 for the 0.1 developer preview.</p>
 <h2>Choose the destination first</h2>
 <p>Practice is the default. Actions change simulated apps. The words you enter are real and can still reach a model. To avoid off-device model calls, enable Local-only in Settings → Privacy before starting a task. For no model calls, choose Rules only. Stop the current task before changing privacy settings. A running task uses its original provider configuration.</p>
 <p>Local-only is off by default. Remote screenshots are allowed by default for configured visual routes. A configured cloud key or matching environment variable can make a default role available. Turning off remote screenshots still allows text, including text read from the screen. The live app allowlist limits input. It does not crop captured pixels to those apps.</p>
 <h2>What each route receives</h2>
 <ul><li><b>Rules only</b> uses the parser and screen on this Mac. No prompt goes to a model. In live mode the app being controlled can use its own network or sync services.</li>
+<li><b>Guarded MLX</b> is optional in the practice desktop and CLI. A local helper receives the eligible instruction and a request ID. The supplied helper keeps model weights and a fixed prompt cache between calls, with no conversation history. It exits after two minutes idle. Only choose trusted paths. This code runs with your account permissions.</li>
 <li><b>Apple on-device</b> uses the system foundation model locally for text if available. macOS manages its assets. OpenDive does not route this role to a cloud service.</li>
 <li><b>Ollama, LM Studio, llama.cpp and vLLM</b> receive requests at the configured address. Their presets point to loopback. A local server may itself forward, log or retain data. Check its configuration.</li>
 <li><b>Trusted private servers</b> receive the same payload over your network. Enable trust for the exact private IPv4 endpoint and turn off Local-only. Disabling remote screenshots also covers these servers. Plain HTTP lacks transport encryption. Use HTTPS on networks you do not control.</li>

@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import Darwin
+import Synchronization
 import OpenDiveCore
 import OpenDiveMac
 
@@ -68,8 +69,9 @@ USAGE: opendive <command> [options]
                                  Manage API keys in the login Keychain (set reads from stdin)
   parse "<instruction>"          Show how the rule-based parser understands an instruction
   run "<instruction>"            Run a task. Sandbox (practice desktop) by default.
-      [--live | --practice=planner|studio] [--mode=assist|copilot|autonomous|research] [--arch=adaptive|deterministic|semantic|plannerExecutor|computerUse]
+      [--live | --practice=planner|studio|workspace] [--mode=assist|copilot|autonomous|research] [--arch=adaptive|deterministic|semantic|plannerExecutor|computerUse]
       [--mlx-python=PATH --mlx-script=PATH --mlx-weights=DIR] Local-only Adaptive, trusted files only
+      [--session] Pass multiple quoted instructions to the same local practice session. Stops at the first failure.
   screen-bench [--iterations=N] [--synthetic-input]  MOCK fixture OCR and control selection
   bench-list [--suite=extended|development|probes|phrasing|language] [--seed=N]
   bench [--suite=extended|development|probes|phrasing|language] [--seed=N] [--oracle-ms=N] [--config=ID] [--scenario=ID] [--out=DIR] [--trace]
@@ -251,38 +253,57 @@ case "run":
         local = ConstrainedMLX(python: URL(fileURLWithPath: python), script: URL(fileURLWithPath: script),
                                weights: URL(fileURLWithPath: weights))
     }
+    let session = has("session")
+    if session {
+        guard !live, local != nil, flag("practice") != nil, !has("screenshot"), flag("screenshot") == nil else {
+            fail("--session requires a --practice form, local MLX paths and no screenshot or live mode.")
+        }
+    } else if positional.count > 1 {
+        fail("Use one quoted instruction, or --session with multiple instructions in local practice.")
+    }
     if live {
         print("⚠️  Live mode acts on this Mac. Press Control-C to stop; moving the mouse pauses the agent when Input Monitoring is granted.")
     }
     let sim: SimDesktop?
     if let fixture = flag("practice") {
         guard !live, let practice = ScenarioSuite.practiceForm(fixture) else {
-            fail("Use --practice=planner or --practice=studio without --live.")
+            fail("Use --practice=planner, --practice=studio or --practice=workspace without --live.")
         }
         sim = practice
     } else { sim = live ? nil : runtime.makeSandbox(renderer: CGSimRenderer()) }
     let start = SystemMonotonicClock().nowNs()
     signal(SIGINT, SIG_IGN)
     let sigSrc = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
-    sigSrc.setEventHandler { print("\n■ stop requested"); runtime.stop(reason: "Control-C") }
+    let interrupted = Mutex(false)
+    sigSrc.setEventHandler { interrupted.withLock { $0 = true }; print("\n■ stop requested"); runtime.stop(reason: "Control-C") }
     sigSrc.resume()
-    let r = await runtime.run(RunRequest(instruction: text, mode: mode, target: live ? .live : .sandbox, architecture: arch, localPlan: local),
-                              surface: TerminalSurface(planner: flag("practice") == "planner" ? runtime : nil), sandbox: sim) { e in
-        let t = Double(e.timestampNs > start ? e.timestampNs - start : 0) / 1e6
-        let line: String? = switch e.kind {
-        case .routing(let d): "route → \(d.chosen?.rawValue ?? "none"): \(d.explanation.prefix(160))"
-        case .modelResponse(let p, let m, let l, _, let i, let o, _, let c, _, _): "model \(p)/\(m) \(fmt(l)) in=\(i) out=\(o)\(c > 0 ? String(format: " $%.4f", c) : "")"
-        case .proposal(let p): "propose \(p.kind.name) \(p.target.point.map { "@(\(Int($0.x)),\(Int($0.y)))" } ?? "")"
-        case .executed(_, let k, let s, let l, let sem): "exec \(k) \(s) \(fmt(l))\(sem ? " [AX]" : "")"
-        case .policy(_, let d, let r, let reasons, _) where d != "allow": "policy \(d) (\(r)) \(reasons.joined(separator: "; "))"
-        case .message(let m): "note: \(m)"
-        case .error(let m): "error: \(m)"
-        case .cancellation(let r, let us): "cancelled: \(r) (\(Int(us)) µs)"
-        case .taskFinished(let o, let d, let a, let m, let c, let s): "\(o.rawValue) in \(fmt(d)) — \(a) actions, \(m) model calls, $\(String(format: "%.4f", c)) — \(s)"
-        default: nil
+    func executeInstruction(_ text: String) async -> RunResult {
+        await runtime.run(RunRequest(instruction: text, mode: mode, target: live ? .live : .sandbox, architecture: arch, localPlan: local),
+                                  surface: TerminalSurface(planner: ["planner", "workspace"].contains(flag("practice") ?? "") ? runtime : nil), sandbox: sim) { e in
+            let t = Double(e.timestampNs > start ? e.timestampNs - start : 0) / 1e6
+            let line: String? = switch e.kind {
+            case .routing(let d): "route → \(d.chosen?.rawValue ?? "none"): \(d.explanation.prefix(160))"
+            case .modelResponse(let p, let m, let l, _, let i, let o, _, let c, _, _): "model \(p)/\(m) \(fmt(l)) in=\(i) out=\(o)\(c > 0 ? String(format: " $%.4f", c) : "")"
+            case .proposal(let p): "propose \(p.kind.name) \(p.target.point.map { "@(\(Int($0.x)),\(Int($0.y)))" } ?? "")"
+            case .executed(_, let k, let s, let l, let sem): "exec \(k) \(s) \(fmt(l))\(sem ? " [AX]" : "")"
+            case .policy(_, let d, let r, let reasons, _) where d != "allow": "policy \(d) (\(r)) \(reasons.joined(separator: "; "))"
+            case .message(let m): "note: \(m)"
+            case .error(let m): "error: \(m)"
+            case .cancellation(let r, let us): "cancelled: \(r) (\(Int(us)) µs)"
+            case .taskFinished(let o, let d, let a, let m, let c, let s): "\(o.rawValue) in \(fmt(d)) — \(a) actions, \(m) model calls, $\(String(format: "%.4f", c)) — \(s)"
+            default: nil
+            }
+            if let line { print(String(format: "%8.1f ms  ", t) + line) }
         }
-        if let line { print(String(format: "%8.1f ms  ", t) + line) }
     }
+    var r = await executeInstruction(text)
+    if session {
+        for next in positional.dropFirst() {
+            guard !interrupted.withLock({ $0 }), r.report?.outcome == .completed else { break }
+            r = await executeInstruction(next)
+        }
+    }
+    await local?.close()
     for n in r.notes { print("· \(n)") }
     if let sim, let path = flag("screenshot") {
         if let img = try? await sim.screenshot(limits: .generic, preferredLongEdge: 1440, region: nil) {

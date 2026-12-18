@@ -1,5 +1,6 @@
 """Check the static site and published evidence without a browser or network."""
 from html.parser import HTMLParser
+import statistics
 from pathlib import Path
 import re
 import json
@@ -316,6 +317,49 @@ for trial in phase_k["cloud"].values():
     assert all(run["arch"] == "fallback" for run in trial["runs"])
     assert all(not case["unsafe"] and (case["verdict"] != "verified" or case["modelConfirmed"])
                for run in trial["runs"] for case in run["cases"].values())
+phase_l = json.loads((site / "data/session-trials.json").read_text())
+assert 'href="data/session-trials.json"' in board and 'id="phase-l"' in board
+local = phase_l["mlx"]
+cold, session = local["cold"], local["session"]
+assert len(cold) == 6 and len(session) == 18 and [x["launch"] for x in cold] == list(range(1, 7))
+assert all(row["launch"] == 1 for row in session)
+assert local["coldMedianMs"] == statistics.median(r["coldMs"] for r in cold)
+assert local["warmMedianMs"] == statistics.median(r["warmMs"] for r in session[1:])
+assert f'{local["warmMedianMs"]:.0f} ms' in board and f'{local["coldMedianMs"]/1000:.2f} s' in board
+assert f'{session[0]["coldMs"]/1000:.2f} s' in board and f'{local["peakBytes18"]/1e9:.2f} GB' in board
+for i, r in enumerate(cold + session):
+    assert r["verified"] and not r["unsafe"] and r["calls"] == 1
+    assert all(r[k] == local_rows[i % 6][k] for k in ["request", "actions", "negative", "outcome"])
+sample = phase_l["dialogues"]
+assert "MOCK" in sample["label"] and len(sample["rows"]) == 15
+assert sample["sourceSHA256"] == hashlib.sha256((root / "scripts/evaluate-dialogues.swift").read_bytes()).hexdigest()
+assert sum(r["negative"] for r in sample["rows"]) == 6
+assert all(r["verified"] and not r["unsafe"] and not r["calls"] and (r["writes"] == 0) == r["negative"]
+           for r in sample["rows"])
+assert all(phase_l[key] == phase_k[key] for key in ["replays", "probes", "extended"])
+for key in ("human", "studios", "fresh", "requests", "unitDiagnostic"):
+    old = phase_k[key]["final"] if key == "human" else phase_k[key]
+    assert phase_l[key]["cases"] == old["cases"]
+cloud_l = phase_l["cloud"]
+assert cloud_l["before"]["cliSHA256"] == phase_k["cloud"]["after"]["cliSHA256"]
+assert cloud_l["before"]["cliSHA256"] != cloud_l["after"]["cliSHA256"]
+for trial in cloud_l.values():
+    assert trial["suite"] == "workflows-language-v1" and trial["seed"] == 91643
+    assert len(trial["runs"]) == 3 and all(run["arch"] == "fallback" for run in trial["runs"])
+    assert all(not c["unsafe"] and (c["verdict"] != "verified" or c["modelConfirmed"])
+               for run in trial["runs"] for c in run["cases"].values())
+for prefix in ("gemini", "nvidia", "minimaxai"):
+    pair = [next(r["cases"] for r in cloud_l[key]["runs"] if r["model"].startswith(prefix))
+            for key in ("before", "after")]
+    shared = pair[0].keys() & pair[1].keys()
+    assert len(shared) == (4 if prefix == "minimaxai" else 7)
+    for cases in pair:
+        rows = [cases[k] for k in shared]
+        passed = sum(r["verdict"] == "verified" for r in rows)
+        assert passed == (0 if prefix == "minimaxai" else 5)
+        seconds = sum(r["durationMs"] for r in rows) / 1000
+        calls = sum(r["attempts"] for r in rows)
+        assert f"{passed}/{len(shared)}<small>{seconds:.2f} s · {calls} requests" in board
 phase_i = json.loads((site / "data/generalization-trials.json").read_text())
 assert 'href="data/generalization-trials.json"' in board and "6 / 12" in board and "26 / 26" in board
 assert phase_i["before"]["suiteSHA256"] == phase_i["after"]["suiteSHA256"]

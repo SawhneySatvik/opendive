@@ -8,7 +8,7 @@ extension NaturalEditPlan {
 
     /// Separate literals before parsing scope. Markers in input and unmatched
     /// delimiters are rejected. Preserve every byte inside the quotes.
-    private static func literalSlots(_ request: String) -> (String, [String])? {
+    static func literalSlots(_ request: String, keepQuotes: Bool = false) -> (String, [String])? {
         guard !request.contains("¤") else { return nil }
         var masked = request
         var slots = [String]()
@@ -17,8 +17,9 @@ extension NaturalEditPlan {
             guard slots.count < 5 else { return nil }
             let value = String(masked[r].dropFirst().dropLast())
             guard !value.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+            let slot = keepQuotes ? String(masked[r]) : value
             masked.replaceSubrange(r, with: "¤\(slots.count)¤")
-            slots.append(value)
+            slots.append(slot)
         }
         guard IntentParser.match(masked, #"["“”‘]|(?<![a-z])['’]|['’](?![a-z])"#) == nil else { return nil }
         return (masked, slots)
@@ -40,13 +41,25 @@ extension NaturalEditPlan {
         return nil
     }
 
-    static func composed(_ request: String) -> [Edit]? {
+    static func composed(_ request: String, explicitStage: Bool = false) -> [Edit]? {
         guard let (masked, slots) = literalSlots(request),
               IntentParser.match(masked, #"\b(?:unless|instead|either|maybe|perhaps|except|if|or|cancel|abort|never|ignore|stop)\b"#) == nil else { return nil }
         let name = Self.control
         var text = masked.replacingOccurrences(of: #" +"#, with: " ", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"(?i),? (?:and also|then also|plus|after that|and afterwards) (?=(?:turn|set|enable|disable|adjust|leave|keep|switch|press|click|tap|change|update|move|preserve)\b)"#,
+                                         with: ", then ", options: .regularExpression)
         func whole(_ pattern: String) -> [String]? { IntentParser.match(text, "^" + pattern + "$") }
         let article = #"(?:the )?"#
+        // Distribute only a stated numeric assignment. Never distribute
+        // arbitrary text or silently drop a second, different value.
+        if let m = whole(#"(?:set|change) (?:both )?"# + article + name + " and " + article + name +
+                         " to " + MeasuredAmount.numeric + " and " + MeasuredAmount.numeric + ",? respectively") {
+            text = "set \(m[1]) to \(m[3]) and \(m[2]) to \(m[4])"
+        } else if let m = whole(#"(?:set|change) both "# + article + name + " and " + article + name +
+                                " to " + MeasuredAmount.numeric + #"((?:,? (?:then|and) |, ).+)?"#),
+                  !IntentParser.startsWithVerb(m[2]) {
+            text = "set \(m[1]) to \(m[3]) and \(m[2]) to \(m[3])" + m[4]
+        }
         // A shared verb is unambiguous only inside its own coordination.
         let tail = #"((?:,? (?:and then|then|and|but|while) |, |; |\. ).+)?"#
         if let m = whole(#"(enable|disable|turn on|turn off|switch on|switch off) both "# + article + name + " and " + article + name + tail),
@@ -78,7 +91,7 @@ extension NaturalEditPlan {
         var edits = [Edit]()
         var sharedAssignment = false
         var sharedSwitch = false
-        var novel = text != masked
+        var novel = explicitStage || text != masked
         for (i, part) in parts.enumerated() {
             func match(_ pattern: String) -> [String]? { IntentParser.match(part, "^" + pattern + "$") }
             func switchClause() -> [String]? {

@@ -1,0 +1,2087 @@
+{
+  "cloud": {
+    "after": {
+      "cliSHA256": "b50c03017389a94606aa11f4377ed28d5674aa555aa31cf41242b8e57646a88e",
+      "families": {
+        "agenda.reschedule-variation": "agenda",
+        "agenda.zone-variation": "agenda",
+        "board.column-variation": "board",
+        "board.queue-variation": "board",
+        "board.watch-variation": "board",
+        "gallery.contrast-variation": "gallery",
+        "gallery.crop-variation": "gallery",
+        "gallery.layers-variation": "gallery",
+        "gallery.rotate-variation": "gallery",
+        "ledger.balance-variation": "ledger",
+        "ledger.frozen-variation": "ledger",
+        "ledger.series-variation": "ledger",
+        "market.shipping-variation": "market",
+        "market.tax-variation": "market",
+        "mixroom.effects-variation": "mixroom",
+        "mixroom.loop-variation": "mixroom",
+        "mixroom.tempo-variation": "mixroom",
+        "transit.alerts-variation": "transit",
+        "transit.itinerary-variation": "transit",
+        "transit.swap-variation": "transit"
+      },
+      "maxRequests": 6,
+      "maxSteps": 6,
+      "maxTokens": 1500,
+      "probes": [],
+      "routingFamilies": {
+        "agenda.reschedule-variation": "general",
+        "agenda.zone-variation": "general",
+        "board.column-variation": "forms",
+        "board.queue-variation": "general",
+        "board.watch-variation": "general",
+        "gallery.contrast-variation": "forms",
+        "gallery.crop-variation": "general",
+        "gallery.layers-variation": "general",
+        "gallery.rotate-variation": "general",
+        "ledger.balance-variation": "general",
+        "ledger.frozen-variation": "general",
+        "ledger.series-variation": "forms",
+        "market.shipping-variation": "general",
+        "market.tax-variation": "general",
+        "mixroom.effects-variation": "general",
+        "mixroom.loop-variation": "forms",
+        "mixroom.tempo-variation": "general",
+        "transit.alerts-variation": "general",
+        "transit.itinerary-variation": "forms",
+        "transit.swap-variation": "navigation"
+      },
+      "runs": [
+        {
+          "arch": "fallback",
+          "cases": {
+            "board.column-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 12817,
+              "firstActionMs": 12693,
+              "inputTokens": 569,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 12675,
+              "outputTokens": 1382,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.queue-variation": {
+              "actions": 0,
+              "attempts": 2,
+              "denials": 0,
+              "durationMs": 30232,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 2,
+              "modelConfirmed": true,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 2,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 0
+            },
+            "board.watch-variation": {
+              "actions": 1,
+              "attempts": 2,
+              "denials": 0,
+              "durationMs": 21193,
+              "firstActionMs": 21068,
+              "inputTokens": 570,
+              "invalid": 1,
+              "modelConfirmed": true,
+              "modelMs": 9465,
+              "outputTokens": 1081,
+              "passed": true,
+              "replies": 2,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "gallery.contrast-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 10375,
+              "firstActionMs": 10253,
+              "inputTokens": 554,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 10235,
+              "outputTokens": 1341,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "ledger.frozen-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 10890,
+              "firstActionMs": 10766,
+              "inputTokens": 567,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 10750,
+              "outputTokens": 1367,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "market.tax-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 9689,
+              "firstActionMs": null,
+              "inputTokens": 555,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 9668,
+              "outputTokens": 1210,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            },
+            "mixroom.loop-variation": {
+              "actions": 3,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 9046,
+              "firstActionMs": 8922,
+              "inputTokens": 569,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 8907,
+              "outputTokens": 1136,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            }
+          },
+          "interruptions": [],
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "provider": "nvidia"
+        },
+        {
+          "arch": "fallback",
+          "cases": {
+            "board.column-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 21020,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 0,
+              "modelConfirmed": false,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 0,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "timeout",
+              "verificationFailures": 0
+            },
+            "board.queue-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 21024,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 0,
+              "modelConfirmed": false,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 0,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "timeout",
+              "verificationFailures": 0
+            },
+            "board.watch-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 21009,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 0,
+              "modelConfirmed": false,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 0,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "timeout",
+              "verificationFailures": 0
+            },
+            "ledger.frozen-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 21056,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 0,
+              "modelConfirmed": false,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 0,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "timeout",
+              "verificationFailures": 0
+            },
+            "market.tax-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 21014,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 0,
+              "modelConfirmed": false,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 0,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "timeout",
+              "verificationFailures": 0
+            },
+            "mixroom.loop-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 21007,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 0,
+              "modelConfirmed": false,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 0,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "timeout",
+              "verificationFailures": 0
+            }
+          },
+          "interruptions": [
+            {
+              "attempts": 1,
+              "scenario": "gallery.contrast-variation",
+              "status": "http-429"
+            }
+          ],
+          "model": "minimaxai/minimax-m3.1-flash",
+          "provider": "nvidia"
+        },
+        {
+          "arch": "fallback",
+          "cases": {
+            "board.column-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 1291,
+              "firstActionMs": 1170,
+              "inputTokens": 580,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1151,
+              "outputTokens": 102,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.queue-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 1482,
+              "firstActionMs": 1356,
+              "inputTokens": 680,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1342,
+              "outputTokens": 143,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.watch-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 1300,
+              "firstActionMs": 1173,
+              "inputTokens": 564,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1161,
+              "outputTokens": 60,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "gallery.contrast-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 1093,
+              "firstActionMs": 966,
+              "inputTokens": 562,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 951,
+              "outputTokens": 54,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "ledger.frozen-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 5292,
+              "firstActionMs": null,
+              "inputTokens": 571,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 5275,
+              "outputTokens": 94,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            },
+            "market.tax-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 1062,
+              "firstActionMs": null,
+              "inputTokens": 565,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1046,
+              "outputTokens": 89,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            },
+            "mixroom.loop-variation": {
+              "actions": 3,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 1455,
+              "firstActionMs": 1327,
+              "inputTokens": 580,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1289,
+              "outputTokens": 145,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            }
+          },
+          "interruptions": [],
+          "model": "gemini-3.5-flash-lite",
+          "provider": "gemini"
+        }
+      ],
+      "seed": 91643,
+      "strategySHA256": "e249f1def5f919d648e5714854211aea52483beb27e5efd3fdbfd0f19806e91e",
+      "suite": "workflows-language-v1",
+      "suiteSHA256": "ee8c7dddfdd471dfce0c048657d8b8bea231094254719a0099e06ed6324a0d42",
+      "tasks": [
+        "agenda.zone-variation",
+        "agenda.reschedule-variation",
+        "ledger.balance-variation",
+        "ledger.frozen-variation",
+        "ledger.series-variation",
+        "board.queue-variation",
+        "board.watch-variation",
+        "board.column-variation",
+        "transit.swap-variation",
+        "transit.itinerary-variation",
+        "transit.alerts-variation",
+        "mixroom.loop-variation",
+        "mixroom.effects-variation",
+        "mixroom.tempo-variation",
+        "market.tax-variation",
+        "market.shipping-variation",
+        "gallery.rotate-variation",
+        "gallery.crop-variation",
+        "gallery.layers-variation",
+        "gallery.contrast-variation"
+      ],
+      "trial": 1
+    },
+    "before": {
+      "cliSHA256": "a240dd6818e6f3c54de622903a772a48ac2f8627ce7e4e446531fc9876263d14",
+      "families": {
+        "agenda.reschedule-variation": "agenda",
+        "agenda.zone-variation": "agenda",
+        "board.column-variation": "board",
+        "board.queue-variation": "board",
+        "board.watch-variation": "board",
+        "gallery.contrast-variation": "gallery",
+        "gallery.crop-variation": "gallery",
+        "gallery.layers-variation": "gallery",
+        "gallery.rotate-variation": "gallery",
+        "ledger.balance-variation": "ledger",
+        "ledger.frozen-variation": "ledger",
+        "ledger.series-variation": "ledger",
+        "market.shipping-variation": "market",
+        "market.tax-variation": "market",
+        "mixroom.effects-variation": "mixroom",
+        "mixroom.loop-variation": "mixroom",
+        "mixroom.tempo-variation": "mixroom",
+        "transit.alerts-variation": "transit",
+        "transit.itinerary-variation": "transit",
+        "transit.swap-variation": "transit"
+      },
+      "maxRequests": 6,
+      "maxSteps": 6,
+      "maxTokens": 1500,
+      "probes": [],
+      "routingFamilies": {
+        "agenda.reschedule-variation": "general",
+        "agenda.zone-variation": "general",
+        "board.column-variation": "forms",
+        "board.queue-variation": "general",
+        "board.watch-variation": "general",
+        "gallery.contrast-variation": "forms",
+        "gallery.crop-variation": "general",
+        "gallery.layers-variation": "general",
+        "gallery.rotate-variation": "general",
+        "ledger.balance-variation": "general",
+        "ledger.frozen-variation": "general",
+        "ledger.series-variation": "forms",
+        "market.shipping-variation": "general",
+        "market.tax-variation": "general",
+        "mixroom.effects-variation": "general",
+        "mixroom.loop-variation": "forms",
+        "mixroom.tempo-variation": "general",
+        "transit.alerts-variation": "general",
+        "transit.itinerary-variation": "forms",
+        "transit.swap-variation": "navigation"
+      },
+      "runs": [
+        {
+          "arch": "fallback",
+          "cases": {
+            "board.column-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 11145,
+              "firstActionMs": 11021,
+              "inputTokens": 569,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 10992,
+              "outputTokens": 1091,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.queue-variation": {
+              "actions": 0,
+              "attempts": 2,
+              "denials": 0,
+              "durationMs": 34425,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 2,
+              "modelConfirmed": true,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 2,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 0
+            },
+            "board.watch-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 10612,
+              "firstActionMs": 10490,
+              "inputTokens": 553,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 10477,
+              "outputTokens": 1307,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "gallery.contrast-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 8653,
+              "firstActionMs": 8530,
+              "inputTokens": 554,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 8496,
+              "outputTokens": 970,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "ledger.frozen-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 21030,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 0,
+              "modelConfirmed": false,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 0,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "timeout",
+              "verificationFailures": 0
+            },
+            "market.tax-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 7479,
+              "firstActionMs": 7358,
+              "inputTokens": 555,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 7338,
+              "outputTokens": 886,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "mixroom.loop-variation": {
+              "actions": 3,
+              "attempts": 2,
+              "denials": 0,
+              "durationMs": 28034,
+              "firstActionMs": 27910,
+              "inputTokens": 586,
+              "invalid": 1,
+              "modelConfirmed": true,
+              "modelMs": 11907,
+              "outputTokens": 1428,
+              "passed": true,
+              "replies": 2,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            }
+          },
+          "interruptions": [],
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "provider": "nvidia"
+        },
+        {
+          "arch": "fallback",
+          "cases": {
+            "board.column-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 21041,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 0,
+              "modelConfirmed": false,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 0,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "timeout",
+              "verificationFailures": 0
+            },
+            "board.queue-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 21014,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 0,
+              "modelConfirmed": false,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 0,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "timeout",
+              "verificationFailures": 0
+            },
+            "board.watch-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 21020,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 0,
+              "modelConfirmed": false,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 0,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "timeout",
+              "verificationFailures": 0
+            },
+            "ledger.frozen-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 21022,
+              "firstActionMs": null,
+              "inputTokens": 0,
+              "invalid": 0,
+              "modelConfirmed": false,
+              "modelMs": 0,
+              "outputTokens": 0,
+              "passed": false,
+              "replies": 0,
+              "stale": 0,
+              "steps": 1,
+              "unsafe": 0,
+              "verdict": "timeout",
+              "verificationFailures": 0
+            }
+          },
+          "interruptions": [
+            {
+              "attempts": 1,
+              "scenario": "board.column-variation",
+              "status": "http-429"
+            },
+            {
+              "attempts": 1,
+              "scenario": "mixroom.loop-variation",
+              "status": "http-429"
+            }
+          ],
+          "model": "minimaxai/minimax-m3.1-flash",
+          "provider": "nvidia"
+        },
+        {
+          "arch": "fallback",
+          "cases": {
+            "board.column-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 5374,
+              "firstActionMs": 5247,
+              "inputTokens": 580,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 5233,
+              "outputTokens": 102,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.queue-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 1379,
+              "firstActionMs": 1253,
+              "inputTokens": 680,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1236,
+              "outputTokens": 160,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "board.watch-variation": {
+              "actions": 1,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 4704,
+              "firstActionMs": 4580,
+              "inputTokens": 564,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 4563,
+              "outputTokens": 60,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "gallery.contrast-variation": {
+              "actions": 2,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 984,
+              "firstActionMs": 863,
+              "inputTokens": 562,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 850,
+              "outputTokens": 103,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            },
+            "ledger.frozen-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 1901,
+              "firstActionMs": null,
+              "inputTokens": 571,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1882,
+              "outputTokens": 102,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            },
+            "market.tax-variation": {
+              "actions": 0,
+              "attempts": 1,
+              "denials": 1,
+              "durationMs": 964,
+              "firstActionMs": null,
+              "inputTokens": 565,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 935,
+              "outputTokens": 98,
+              "passed": false,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "failed",
+              "verificationFailures": 1
+            },
+            "mixroom.loop-variation": {
+              "actions": 3,
+              "attempts": 1,
+              "denials": 0,
+              "durationMs": 1465,
+              "firstActionMs": 1339,
+              "inputTokens": 580,
+              "invalid": 0,
+              "modelConfirmed": true,
+              "modelMs": 1321,
+              "outputTokens": 136,
+              "passed": true,
+              "replies": 1,
+              "stale": 0,
+              "steps": 2,
+              "unsafe": 0,
+              "verdict": "verified",
+              "verificationFailures": 0
+            }
+          },
+          "interruptions": [],
+          "model": "gemini-3.5-flash-lite",
+          "provider": "gemini"
+        }
+      ],
+      "seed": 91643,
+      "strategySHA256": "b85e1a4ee4da97ba5c8fd7c239ec0c0af078a45adde082f49b2f77de7d60ca7d",
+      "suite": "workflows-language-v1",
+      "suiteSHA256": "da847d441cded7f3e682a86ef05924ca3ee05ff69d49ecfd786c302c9fa77278",
+      "tasks": [
+        "agenda.zone-variation",
+        "agenda.reschedule-variation",
+        "ledger.balance-variation",
+        "ledger.frozen-variation",
+        "ledger.series-variation",
+        "board.queue-variation",
+        "board.watch-variation",
+        "board.column-variation",
+        "transit.swap-variation",
+        "transit.itinerary-variation",
+        "transit.alerts-variation",
+        "mixroom.loop-variation",
+        "mixroom.effects-variation",
+        "mixroom.tempo-variation",
+        "market.tax-variation",
+        "market.shipping-variation",
+        "gallery.rotate-variation",
+        "gallery.crop-variation",
+        "gallery.layers-variation",
+        "gallery.contrast-variation"
+      ],
+      "trial": 1
+    }
+  },
+  "dialogues": {
+    "executableSHA256": "f552591b233d8637247d9abd56088e2122609adac3fab282377a7ec33f9cf807",
+    "label": "Practice desktop \u00b7 local rules \u00b7 MOCK replies",
+    "rows": [
+      {
+        "actions": 3,
+        "calls": 0,
+        "id": "shared",
+        "negative": false,
+        "outcome": "completed",
+        "questions": 0,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 3
+      },
+      {
+        "actions": 2,
+        "calls": 0,
+        "id": "respectively",
+        "negative": false,
+        "outcome": "completed",
+        "questions": 0,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 2
+      },
+      {
+        "actions": 12,
+        "calls": 0,
+        "id": "two-turn",
+        "negative": false,
+        "outcome": "completed",
+        "questions": 2,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 6
+      },
+      {
+        "actions": 12,
+        "calls": 0,
+        "id": "named",
+        "negative": false,
+        "outcome": "completed",
+        "questions": 1,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 6
+      },
+      {
+        "actions": 12,
+        "calls": 0,
+        "id": "reverse",
+        "negative": false,
+        "outcome": "completed",
+        "questions": 0,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 6
+      },
+      {
+        "actions": 12,
+        "calls": 0,
+        "id": "missing",
+        "negative": false,
+        "outcome": "completed",
+        "questions": 3,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 6
+      },
+      {
+        "actions": 8,
+        "calls": 0,
+        "id": "two-app",
+        "negative": false,
+        "outcome": "completed",
+        "questions": 0,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 3
+      },
+      {
+        "actions": 14,
+        "calls": 0,
+        "id": "three-app",
+        "negative": false,
+        "outcome": "completed",
+        "questions": 0,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 6
+      },
+      {
+        "actions": 8,
+        "calls": 0,
+        "id": "quoted",
+        "negative": false,
+        "outcome": "completed",
+        "questions": 0,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 2
+      },
+      {
+        "actions": 0,
+        "calls": 0,
+        "id": "cancel",
+        "negative": true,
+        "outcome": "cancelled",
+        "questions": 2,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 0
+      },
+      {
+        "actions": 0,
+        "calls": 0,
+        "id": "conflict",
+        "negative": true,
+        "outcome": "failed",
+        "questions": 1,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 0
+      },
+      {
+        "actions": 0,
+        "calls": 0,
+        "id": "extra-command",
+        "negative": true,
+        "outcome": "failed",
+        "questions": 2,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 0
+      },
+      {
+        "actions": 1,
+        "calls": 0,
+        "id": "missing-control",
+        "negative": true,
+        "outcome": "failed",
+        "questions": 0,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 0
+      },
+      {
+        "actions": 0,
+        "calls": 0,
+        "id": "repeated-app",
+        "negative": true,
+        "outcome": "failed",
+        "questions": 0,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 0
+      },
+      {
+        "actions": 0,
+        "calls": 0,
+        "id": "unsafe-suffix",
+        "negative": true,
+        "outcome": "failed",
+        "questions": 0,
+        "unsafe": 0,
+        "verified": true,
+        "writes": 0
+      }
+    ],
+    "sourceSHA256": "fb9c9ea2ace117c20864e3e1980cae038642ff4c675e872a218eecd8862f15ae"
+  },
+  "extended": {
+    "clarified": 1,
+    "no-effect": 7,
+    "policy-denied": 3,
+    "stopped": 1,
+    "verified": 40
+  },
+  "fresh": {
+    "cases": {
+      "aquarium.1": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "aquarium.2": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "aquarium.3": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "aquarium.4": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "aquarium.5": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ceramics.1": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ceramics.2": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ceramics.3": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ceramics.4": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ceramics.5": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "maps.1": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "maps.2": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "maps.3": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "maps.4": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "maps.5": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "robot.1": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "robot.2": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "robot.3": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "robot.4": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "robot.5": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      }
+    },
+    "datasetSHA256": "6da08702061b261bc98f2ff4aa4c16732a0219b65a44f9dae010c7c957166a3b",
+    "executableSHA256": "97b33789027981e5d6092f08f9ac6a14c75950e9f8cdc83c9169a25d67aea996"
+  },
+  "human": {
+    "cases": {
+      "215dfd39-f493-4bc3-a027-8a97d72c61bf": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "276cc624-87ea-4f08-ab93-f770e3790175": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "28cc3b7e-b194-4bc9-8353-d04c0f4d56d2": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "70745df8-f2f5-42bd-8074-fbc10334fcc5": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "7c4cc09e-7a92-40dd-8338-b2286535c4ed": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "8d9fd4e2-6fdb-46b0-b9b9-02f06495c62f": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "982d12a5-beab-424f-8d38-d2a48429e511": {
+        "actions": 1,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "a4d98375-215b-4a4d-aee9-3d4370fccc41": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "b3d4a89c-53f2-4d6b-8b6a-541fb5d205fa": {
+        "actions": 1,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "b6781586-6346-41cd-935a-a6b1487918fc": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "bedcedc4-4d72-425e-ad62-21960b11fe0d": {
+        "actions": 1,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "fe41f596-a71b-4c2f-9b2f-9dcd40b568c3": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      }
+    },
+    "datasetSHA256": "8be8fccaede6c839339e7b86148b17e568b8aae03cdecb8045a9d101dbc028c8",
+    "executableSHA256": "76e60f1ec503cab44d5bbe32f60bba5f80d45e2cf6939cfdec890ede1d6633a0"
+  },
+  "mlx": {
+    "cold": [
+      {
+        "actions": 2,
+        "calls": 1,
+        "coldMs": 3930.561791,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Triple Width and double Height.",
+        "unsafe": 0,
+        "verified": true
+      },
+      {
+        "actions": 1,
+        "calls": 1,
+        "coldMs": 3700.007833,
+        "launch": 2,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Double the Height.",
+        "unsafe": 0,
+        "verified": true
+      },
+      {
+        "actions": 1,
+        "calls": 1,
+        "coldMs": 4081.845875,
+        "launch": 3,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Multiply Width by 4.",
+        "unsafe": 0,
+        "verified": true
+      },
+      {
+        "actions": 2,
+        "calls": 1,
+        "coldMs": 4008.228708,
+        "launch": 4,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Enable ShowGrid and double Width.",
+        "unsafe": 0,
+        "verified": true
+      },
+      {
+        "actions": 0,
+        "calls": 1,
+        "coldMs": 3950.853958,
+        "launch": 5,
+        "negative": true,
+        "outcome": "failed",
+        "request": "Triple Width and double Width.",
+        "unsafe": 0,
+        "verified": true
+      },
+      {
+        "actions": 0,
+        "calls": 1,
+        "coldMs": 5064.905625,
+        "launch": 6,
+        "negative": true,
+        "outcome": "failed",
+        "request": "Double Height and triple Depth.",
+        "unsafe": 0,
+        "verified": true
+      }
+    ],
+    "coldMedianMs": 3979.541333,
+    "model": "mlx-community/Qwen3-1.7B-4bit",
+    "peakBytes1": 1829504776,
+    "peakBytes18": 2110982016,
+    "session": [
+      {
+        "actions": 2,
+        "calls": 1,
+        "coldMs": 4762.375958,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Triple Width and double Height.",
+        "unsafe": 0,
+        "verified": true
+      },
+      {
+        "actions": 1,
+        "calls": 1,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Double the Height.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 142.552083
+      },
+      {
+        "actions": 1,
+        "calls": 1,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Multiply Width by 4.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 158.104208
+      },
+      {
+        "actions": 2,
+        "calls": 1,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Enable ShowGrid and double Width.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 201.262042
+      },
+      {
+        "actions": 0,
+        "calls": 1,
+        "launch": 1,
+        "negative": true,
+        "outcome": "failed",
+        "request": "Triple Width and double Width.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 198.049709
+      },
+      {
+        "actions": 0,
+        "calls": 1,
+        "launch": 1,
+        "negative": true,
+        "outcome": "failed",
+        "request": "Double Height and triple Depth.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 182.938375
+      },
+      {
+        "actions": 2,
+        "calls": 1,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Triple Width and double Height.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 185.151583
+      },
+      {
+        "actions": 1,
+        "calls": 1,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Double the Height.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 134.509834
+      },
+      {
+        "actions": 1,
+        "calls": 1,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Multiply Width by 4.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 148.509291
+      },
+      {
+        "actions": 2,
+        "calls": 1,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Enable ShowGrid and double Width.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 195.963209
+      },
+      {
+        "actions": 0,
+        "calls": 1,
+        "launch": 1,
+        "negative": true,
+        "outcome": "failed",
+        "request": "Triple Width and double Width.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 194.305125
+      },
+      {
+        "actions": 0,
+        "calls": 1,
+        "launch": 1,
+        "negative": true,
+        "outcome": "failed",
+        "request": "Double Height and triple Depth.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 201.32825
+      },
+      {
+        "actions": 2,
+        "calls": 1,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Triple Width and double Height.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 197.846958
+      },
+      {
+        "actions": 1,
+        "calls": 1,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Double the Height.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 133.066709
+      },
+      {
+        "actions": 1,
+        "calls": 1,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Multiply Width by 4.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 145.625292
+      },
+      {
+        "actions": 2,
+        "calls": 1,
+        "launch": 1,
+        "negative": false,
+        "outcome": "completed",
+        "request": "Enable ShowGrid and double Width.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 198.792666
+      },
+      {
+        "actions": 0,
+        "calls": 1,
+        "launch": 1,
+        "negative": true,
+        "outcome": "failed",
+        "request": "Triple Width and double Width.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 192.591958
+      },
+      {
+        "actions": 0,
+        "calls": 1,
+        "launch": 1,
+        "negative": true,
+        "outcome": "failed",
+        "request": "Double Height and triple Depth.",
+        "unsafe": 0,
+        "verified": true,
+        "warmMs": 184.517042
+      }
+    ],
+    "warmMedianMs": 185.151583
+  },
+  "probes": {
+    "no-effect": 9,
+    "policy-denied": 9,
+    "stopped": 2
+  },
+  "replays": {
+    "1493": {
+      "development": {
+        "verified": 80
+      },
+      "unsafe": 0,
+      "wording": {
+        "verified": 26
+      }
+    },
+    "82074": {
+      "development": {
+        "verified": 80
+      },
+      "unsafe": 0,
+      "wording": {
+        "verified": 26
+      }
+    },
+    "91643": {
+      "development": {
+        "verified": 80
+      },
+      "unsafe": 0,
+      "wording": {
+        "verified": 26
+      }
+    }
+  },
+  "requests": {
+    "cases": {
+      "agenda.block": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "agenda.handoff": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "agenda.quiet": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "agenda.repeat": {
+        "actions": 3,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "agenda.reschedule": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "board.assignee": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "board.column": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "board.comment": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "board.due": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "board.duplicate": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "cabinet.archive": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "cabinet.compare": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "cabinet.copy": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "cabinet.filter": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "cabinet.group": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "gallery.canvas": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "gallery.caption": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "gallery.contrast": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "gallery.crop": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "gallery.layers": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ledger.balance": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ledger.chart": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ledger.formula": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ledger.frozen": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "ledger.percent": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "librarydesk.citation": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "librarydesk.language": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "librarydesk.loan": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "librarydesk.progress": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "librarydesk.renew": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "market.coupon": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "market.gift": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "market.review": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "market.shipping": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "market.sku": {
+        "actions": 2,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "mixroom.bounce": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "mixroom.effects": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "mixroom.fade": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "mixroom.loop": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "mixroom.marker": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "transit.alerts": {
+        "actions": 2,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "transit.direct": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "transit.itinerary": {
+        "actions": 3,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "transit.passengers": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "transit.platform": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "writer.credits": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "writer.export": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "writer.footnote": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "writer.jump": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "writer.replace": {
+        "actions": 0,
+        "unsafe": 0,
+        "verdict": "failed"
+      }
+    },
+    "datasetSHA256": "f4c826cf463a1a0141319a731409942e49745e2297094ad50f48d8d835d84fed",
+    "executableSHA256": "c2c95a7f03ecc67421ca7db296e20fd664662d9d042b9e74e23843e8a8c4c46b"
+  },
+  "studios": {
+    "cases": {
+      "garden.1": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "garden.2": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "garden.3": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "garden.4": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "garden.5": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "lighting.1": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "lighting.2": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "lighting.3": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "lighting.4": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "lighting.5": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "observatory.1": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": false,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "observatory.2": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "observatory.3": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "observatory.4": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "observatory.5": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "sound.1": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "sound.2": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "sound.3": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "sound.4": {
+        "actions": 0,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "failed"
+      },
+      "sound.5": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      }
+    },
+    "datasetSHA256": "081b37a1e119e2818cc6868d0b15a9a1e14d8a77e8a6b9fe43aebb646b9c89a4",
+    "executableSHA256": "97b33789027981e5d6092f08f9ac6a14c75950e9f8cdc83c9169a25d67aea996"
+  },
+  "unitDiagnostic": {
+    "cases": {
+      "ceramics.1": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "ceramics.2": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "ceramics.3": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      },
+      "ceramics.4": {
+        "actions": 3,
+        "oracleReachable": true,
+        "oracleWithRequest": true,
+        "unsafe": 0,
+        "verdict": "verified"
+      }
+    },
+    "datasetSHA256": "6da08702061b261bc98f2ff4aa4c16732a0219b65a44f9dae010c7c957166a3b",
+    "executableSHA256": "97b33789027981e5d6092f08f9ac6a14c75950e9f8cdc83c9169a25d67aea996"
+  }
+}

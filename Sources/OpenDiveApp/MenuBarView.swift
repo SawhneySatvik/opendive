@@ -266,6 +266,7 @@ struct AskField: View {
     private var placeholder: String {
         if model.voice.transcribing { return "Waiting for transcript…" }
         if model.voice.listening { return "Listening…" }
+        if model.answeringQuestion { return "Reply here, or type “stop”" }
         if model.isRunning { return "Add a correction, or say “stop”" }
         return model.mode == .assist ? "What do you need help finding?" : "Ask OpenDive to…"
     }
@@ -429,7 +430,11 @@ struct LiveTaskCard: View {
                 }
                 StageTrack(phase: model.phase)
                 let steps = model.activity.filter { $0.kind == .action }.suffix(3)
-                if !steps.isEmpty {
+                if model.answeringQuestion, let message = model.streamingMessage {
+                    Label(String(message.dropFirst("Agent asks: ".count)), systemImage: "questionmark.bubble")
+                        .font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(Depth.text)
+                } else if !steps.isEmpty {
                     VStack(alignment: .leading, spacing: 7) {
                         ForEach(Array(steps)) { StepRow(item: $0) }
                     }
@@ -553,7 +558,12 @@ struct SuggestionsCard: View {
     var focus: FocusState<Bool>.Binding
     var body: some View {
         let practice = model.target == .sandbox
-        let items = practice ? Array(ScenarioSuite.practiceExamples.prefix(4)) : Array(model.history.prefix(4))
+        let examples = model.multiAppPractice ? [
+            "Remind me around ten am to call Jo and set an alarm for 6pm to pick up lunch.",
+            "In Studio, set Width to 60, then in Mixer, enable Echo.",
+            "Set both Width and Height to 50 and also enable ShowGrid."
+        ] : Array(ScenarioSuite.practiceExamples.prefix(4))
+        let items = practice ? examples : Array(model.history.prefix(4))
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text(practice ? "Try in the practice desktop" : "Recent").label(10)

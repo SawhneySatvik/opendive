@@ -1,5 +1,6 @@
 """MOCK response tests for constrained plans. No MLX installation or weights needed."""
 import json
+import io
 from pathlib import Path
 import runpy
 import subprocess
@@ -81,6 +82,25 @@ class PlanTests(unittest.TestCase):
             module["collect"](lambda url: '{"instruction":"rewritten"}')
         with self.assertRaises(ValueError):
             module["source"](dict(app="../other", id="invalid"))
+
+    def test_worker_never_reuses_a_reply_or_exposes_conversation(self):
+        model = Mock()
+        model.review.side_effect = [[["scale", "Speed", 2]], []]
+        stream = b"".join((json.dumps({"id": k * 36, "instruction": t}) + "\n").encode()
+                          for k, t in [("A", "Double Speed."), ("B", "Stop.")])
+        sink = io.StringIO()
+        parser["serve"](model, io.BytesIO(stream), sink)
+        self.assertEqual([json.loads(line) for line in sink.getvalue().splitlines()],
+                         [dict(id="A"*36, steps=[["scale", "Speed", 2]]), dict(id="B"*36, steps=[])])
+        self.assertEqual([c.args[0] for c in model.review.call_args_list], ["Double Speed.", "Stop."])
+
+    def test_bad_worker_frames_stop_before_inference(self):
+        model = Mock()
+        for raw in [b"{}\n", b"{", b" " * 2048 + b"\n", b'{"id":"bad","instruction":"Double Speed."}\n',
+                    b'{"id":"' + b"A" * 36 + b'","instruction":"request","screen":"bad"}\n']:
+            with self.assertRaises(ValueError):
+                parser["serve"](model, io.BytesIO(raw), io.StringIO())
+        model.review.assert_not_called()
 
     def test_all_reference_plans_fit_the_validator(self):
         for request, plan in parser["BASE"]["slot_samples"]() + parser["EXTRA"] + parser["COMPOSED"]:

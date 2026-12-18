@@ -2,6 +2,7 @@
 
 ## 0.1.0 developer preview · unreleased
 
+- [The multi-app workspace](site/leaderboard.html#phase-l) supports multi-turn practice scheduling, verified edits across two or three apps, and opt-in warm MLX sessions in the Mac practice desktop and CLI. The new leaderboard separates first load, repeated calls and provider timeouts.
 - Match equivalent labels, require visible units for conversions and verify two practice schedule entries independently. [The settings benchmark](site/leaderboard.html#phase-k) includes 12 human OSWorld instructions on simplified screens and a rerun of the free provider trials.
 - Enable a guarded, local-only MLX fallback through explicit CLI paths. The normal offline parser still returns review-only plans.
 - Resolve shared verbs and ordered edits, and stop before changing a form when protected controls cannot be bound. The [composition evaluation](site/leaderboard.html#phase-j) includes 90 model-authored requests and paired free provider trials.

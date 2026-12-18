@@ -118,6 +118,12 @@ final class AppModel {
 
     // Sandbox
     var sandbox: SimDesktop
+    private(set) var multiAppPractice = false
+    private(set) var practiceMLX: ConstrainedMLX?
+    var answeringQuestion: Bool {
+        isRunning && !approvedPlan && phase == .waiting && confirmation == nil &&
+            streamingMessage?.hasPrefix("Agent asks:") == true
+    }
     var sandboxImage: CGImage?
     let sandboxScreen = CGSize(width: 1440, height: 900)
 
@@ -375,8 +381,9 @@ final class AppModel {
         if isRunning {
             if confirmation == nil && pausedReason == nil, IntentSpeculator.stopPhrases.contains(text.lowercased()) { stop(reason: "you typed stop"); return }
             if approvedPlan { stop(reason: "Plan changed. Preview a new command to continue."); return }
+            let detail = answeringQuestion ? "Answer" : "Correction"
             runtime.correct(text)
-            appendActivity(ActivityItem(kind: .user, icon: "arrow.uturn.right", title: text, detail: "Correction", status: .neutral))
+            appendActivity(ActivityItem(kind: .user, icon: "arrow.uturn.right", title: text, detail: detail, status: .neutral))
             // Only the explicit Resume button may resume a paused task.
         } else {
             start(text)
@@ -439,7 +446,10 @@ final class AppModel {
         let (stream, cont) = AsyncStream<AgentEvent>.makeStream(bufferingPolicy: .unbounded)
         eventContinuation = cont
         let drain = Task { for await e in stream { self.handle(e) } }
-        let req = RunRequest(instruction: instruction, mode: mode, target: target, architecture: architectureOverride, reviewedPlan: reviewed)
+        let local = target == .sandbox && !reviewed && mode != .assist ? practiceMLX : nil
+        let req = RunRequest(instruction: instruction, mode: mode, target: target,
+                             architecture: local == nil ? architectureOverride : .adaptive,
+                             reviewedPlan: reviewed, localPlan: local)
         let surface = AppSurface(sandboxPacing: target == .sandbox)
         let sim: SimDesktop? = target == .sandbox ? sandbox : nil
         let runtime = self.runtime
@@ -600,9 +610,21 @@ final class AppModel {
 
     // MARK: Sandbox
 
-    func resetSandbox() {
-        guard !isRunning else { return }
-        sandbox = runtime.makeSandbox()
+    func setPracticeMLX(_ provider: ConstrainedMLX?) {
+        guard !isRunning, preview == nil else { return }
+        let previous = practiceMLX
+        practiceMLX = provider
+        Task { await previous?.close() }
+    }
+
+    func resetSandbox(multiApp: Bool? = nil) {
+        guard !isRunning, preview == nil else { return }
+        if let multiApp { multiAppPractice = multiApp }
+        if multiAppPractice, let sim = ScenarioSuite.practiceForm("workspace", renderer: CGSimRenderer()) {
+            sandbox = sim
+        } else {
+            sandbox = runtime.makeSandbox()
+        }
         annotations = []
         renderSandbox()
     }

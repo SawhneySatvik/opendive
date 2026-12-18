@@ -80,15 +80,19 @@ struct VerifiedEdits: Sendable {
 
     init?(schedule: SchedulePair, initial: DesktopState) {
         guard !schedule.needsTiming, initial.frontmostApp?.bundleID == "test.opendive.planner" else { return nil }
+        self.init(entries: schedule.entries, initial: initial)
+    }
+
+    init?(entries: [SchedulePair.Entry], initial: DesktopState) {
         var edits: [NaturalEditPlan.Edit] = []
-        for entry in schedule.entries {
-            guard let day = entry.day else { return nil }
-            edits += [.field(entry.kind + " time", day + " " + entry.time), .field(entry.kind + " label", entry.label),
+        for entry in entries {
+            guard let day = entry.day, let time = entry.time, !entry.approximate else { return nil }
+            edits += [.field(entry.kind + " time", day + " " + time), .field(entry.kind + " label", entry.label),
                       .press("Save " + entry.kind)]
         }
         self.init(checked: edits, initial: initial)
-        guard !invalid, original.count == 6, original.allSatisfy({ $0.role == "AXButton" || $0.value == "" }) else { return nil }
-        for (i, entry) in schedule.entries.enumerated() {
+        guard !invalid, original.count == entries.count * 3, original.allSatisfy({ $0.role == "AXButton" || $0.value == "" }) else { return nil }
+        for (i, entry) in entries.enumerated() {
             let name = "Saved " + entry.kind
             guard let e = ControlBinding(name: name).resolve(in: initial), e.role == "AXStaticText", e.value == "",
                   e.displayName == name else { return nil }
@@ -284,6 +288,7 @@ struct VerifiedEdits: Sendable {
     }
 
     static func preview(_ text: String) -> [String]? {
+        if let plan = AppPlan(text) { return plan.preview }
         if let pair = SchedulePair(text) {
             return pair.entries.map(\.caption) + [pair.needsTiming ? pair.question : "Practice only · check both saved entries separately"]
         }
@@ -502,6 +507,8 @@ struct VerifiedEdits: Sendable {
         }
         return .act([action], note: interrupted ? "Defer this software update once and recheck the original fields." : explanation)
     }
+
+    func intactStage(_ s: DesktopState) -> Bool { pending(s) != nil }
 
     func verified(_ s: DesktopState) -> Bool { panel == nil && transfer == nil && pending(s)?.isEmpty == true }
 

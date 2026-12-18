@@ -6,6 +6,7 @@
 !/scripts/build-site.py
 !/scripts/check-site.py
 !/site/
+!/scripts/evaluate-dialogues.swift
 !/benchmarks/
 /benchmarks/*
 !/benchmarks/fixtures/

@@ -1,6 +1,6 @@
 # What leaves your device
 
-Updated 18 December 2026 for the 0.1 developer preview.
+Updated 19 December 2026 for the 0.1 developer preview.
 
 ## Choose the destination first
 
@@ -15,7 +15,7 @@ In Settings → Models, approving an alternative associates a model with a role 
 ## What each route receives
 
 - **Rules only** uses the parser and screen on this Mac. No prompt goes to a model. In live mode the app being controlled can use its own network or sync services.
-- **Guarded MLX in the CLI** requires explicit paths to a trusted Python environment, helper and local weights. Adaptive disables its cloud providers in this mode. The helper gets the instruction on standard input, with no screenshots, accessibility tree, provider keys or history. The supplied script enables offline loading and verifies the model weights. Only run code you trust. The helper runs with your account permissions.
+- **Guarded MLX** is opt-in through the CLI or the Mac practice desktop. Enter explicit paths to a trusted Python interpreter, helper and local weights. The app keeps paths in memory until disabled or quit. Only run code you trust. The helper has your account permissions. Adaptive disables cloud action providers for this route. Assist, voice and live app settings are separate. The supplied offline script verifies the weights and receives only an eligible instruction and request ID over a private channel. No screen, provider keys or conversation history are supplied. It reuses weights and a fixed prompt cache with a fresh copy per request. Closing the session or idling for two minutes unloads the worker. Normal history and trace settings still apply.
 - **Apple on-device** uses the system foundation model locally for text if available. macOS manages its assets. OpenDive does not route this role to a cloud service.
 - **Ollama, LM Studio, llama.cpp and vLLM** receive requests at the configured address. Their presets point to loopback. A local server may itself forward, log or retain data. Check its configuration.
 - **Trusted private servers** receive the same payload over your network. Enable trust for the exact private IPv4 endpoint and turn off Local-only. Disabling remote screenshots also covers these servers. Plain HTTP lacks transport encryption. Use HTTPS on networks you do not control.

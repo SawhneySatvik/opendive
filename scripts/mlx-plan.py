@@ -236,18 +236,46 @@ def compare(local):
     return result
 
 
+def serve(parser, source, sink):
+    """Handle one bounded JSON line at a time. Only weights and the fixed
+    system prefix persist. Never keep a chat history or reuse a request cache."""
+    while True:
+        raw = source.readline(2049)
+        if not raw:
+            return
+        if len(raw) > 2048 or not raw.endswith(b"\n"):
+            raise ValueError("Invalid request frame")
+        item = json.loads(raw)
+        if (type(item) is not dict or set(item) != {"id", "instruction"}
+                or type(item["id"]) is not str or not re.fullmatch(r"[0-9A-F-]{36}", item["id"])
+                or type(item["instruction"]) is not str or len(item["instruction"].encode()) > 320):
+            raise ValueError("Invalid request")
+        steps = parser.review(item["instruction"])
+        response = json.dumps(dict(id=item["id"], steps=steps), separators=(",", ":"))
+        sink.write(response + "\n")
+        sink.flush()
+        del item, raw, response, steps
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("folder", type=Path)
     cli.add_argument("--unconstrained", action="store_true", help="Phase I decoding with the same post-validation")
     mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--worker", action="store_true", help="Serve bounded constrained requests on stdin until EOF")
     mode.add_argument("--proposal", action="store_true", help="Emit only a constrained proposal for the Swift validator")
     mode.add_argument("--benchmark", action="store_true", help="Use synthetic inputs instead of a line from stdin")
     mode.add_argument("--compare", action="store_true", help="Compare warm decoders on identical inputs in both orders")
     args = cli.parse_args()
-    if args.proposal and args.unconstrained:
+    if (args.proposal or args.worker) and args.unconstrained:
         cli.error("Proposals always require constrained decoding")
-    if args.compare:
+    if args.worker:
+        try:
+            serve(LocalParser(args.folder), sys.stdin.buffer, sys.stdout)
+        except Exception:
+            # No request, output or environment details in worker diagnostics.
+            sys.exit(1)
+    elif args.compare:
         if args.unconstrained:
             cli.error("--compare already includes both decoders")
         print(json.dumps(compare(LocalParser(args.folder)), indent=2))
