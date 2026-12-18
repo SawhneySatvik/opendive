@@ -2,6 +2,8 @@
 
 ## 0.1.0 developer preview · unreleased
 
+- Resolve shared verbs and ordered edits, and stop before changing a form when protected controls cannot be bound. The [composition evaluation](site/leaderboard.html#phase-j) includes 90 model-authored requests and paired free provider trials.
+- Constrain the offline MLX plan decoder to operations and label spans allowed by a per-request grammar. Compare both decoders on the same inputs with `--compare`.
 - Interpret desired values, reordered clauses and preservation requests. Check named controls against a fresh observation before accepting a model’s completion claim.
 - Validate interactive remote batches before dispatch and skip a redundant model call when readback establishes the result. [The generalization benchmark](site/leaderboard.html#phase-i) separates fresh phrasing, local routing, free model fallback and review-only MLX plans.
 - Verify panel edits, numeric series, cross-app transfers and moves in the practice desktop. [The language benchmark](site/leaderboard.html#language) includes the six reworded tasks and the offline MLX weight experiment.

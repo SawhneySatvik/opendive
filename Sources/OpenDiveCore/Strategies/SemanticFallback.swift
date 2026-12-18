@@ -24,11 +24,20 @@ enum SemanticFallback {
         }
     }
 
+    static let fullHint = """
+
+    Every action requires status "continue". Return "done" only with an empty actions array. \
+    Moving an item to a group needs a single drag with element = source row ID, to_element = destination group ID. \
+    Each ID comes from the current screen. Use null for unused slots. Keep the response short.
+    """
+
     static let system = Prompts.platformRules + """
 
     JSON only. For actions ALWAYS use "continue", even for the final click. For example, if a button has ID 9999, \
     {"status":"continue","message":"","actions":[{"action":"press","element":9999,"text":null}]}
-    Use current numeric IDs. Press toggles and buttons. Use set_value with element and text for fields and popups. \
+    Use current numeric IDs. For a checkbox or switch compare [on] or [off] to the goal. \
+    Press once to change it, with text=null. Use set_value only on fields and popups, with a string even for numbers. \
+    Follow the user's order even if the IDs are out of order. Keep the response short. \
     Batch independent edits in request order. Skip unchanged controls. Inspect after navigation. Never repeat completed actions. Use text for key, open_app or type. \
     With actions:[] use "done" after checking the result, "ask" for missing details, or "fail" if blocked.
     """

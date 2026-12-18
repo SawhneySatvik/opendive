@@ -109,6 +109,22 @@ struct VerifiedEdits: Sendable {
                   e.frame?.isEmpty == false, e.title != nil || e.label != nil else { return nil }
             return e
         }
+        // A role suffix is optional only if there is no literal control of
+        // that name. Never use an alias to bypass an ambiguous or disabled match.
+        func qualified(_ name: String) -> UIElementSnapshot? {
+            if state.elements.contains(where: {
+                $0.pid == state.frontmostApp?.pid && $0.window == 0 &&
+                    $0.displayName.caseInsensitiveCompare(name) == .orderedSame
+            }) { return target(name) }
+            guard let m = IntentParser.match(name, #"^(.+) (field|value|button|switch|toggle|checkbox|setting)$"#),
+                  let e = target(m[1]) else { return nil }
+            switch m[2].lowercased() {
+            case "button": return e.role == "AXButton" ? e : nil
+            case "switch", "toggle", "checkbox": return ["AXSwitch", "AXCheckBox"].contains(e.role) ? e : nil
+            case "setting": return ["AXSwitch", "AXCheckBox", "AXPopUpButton", "AXTextField"].contains(e.role) ? e : nil
+            default: return e.isEditableText ? e : nil
+            }
+        }
         func number(_ label: String) -> Change? { reading(label, in: state, numeric: true) }
         func field(_ label: String, _ value: String) -> Change? {
             guard let e = target(label), ["AXTextField", "AXTextArea"].contains(e.role),
@@ -118,9 +134,9 @@ struct VerifiedEdits: Sendable {
         for item in edits {
             switch item {
             case .flag(let label, let on):
-                guard let e = target(label), ["AXCheckBox", "AXSwitch"].contains(e.role),
+                guard let e = qualified(label), ["AXCheckBox", "AXSwitch"].contains(e.role),
                       e.actions.contains("AXPress") else { return nil }
-                result.append(Change(role: e.role, label: label, value: on ? "1" : "0"))
+                result.append(Change(role: e.role, label: e.displayName, value: on ? "1" : "0"))
             case .panel, .transfer: return nil
             case .require(let label, let expected):
                 guard let e = target(label), ["AXTextField", "AXPopUpButton"].contains(e.role),
@@ -130,13 +146,14 @@ struct VerifiedEdits: Sendable {
                 guard let source = number(from), let n = Int(source.value), n >= 0, n * factor + offset >= 0,
                       target(to)?.value == "", let change = field(to, String(n * factor + offset)) else { return nil }
                 result += [source, change]
-            case .series(let count):
+            case .series(let count, let terms):
                 let ranges = state.elements.compactMap { e -> String? in
                     guard e.pid == state.frontmostApp?.pid, e.window == 0, let label = VisibleOperands.read(e)?.label,
                           IntentParser.match(label, #"^[a-z][0-9]+ to [a-z][0-9]+$"#) != nil else { return nil }
                     return label
                 }
                 guard ranges.count == 1, let label = ranges.first, let source = reading(label, in: state),
+                      terms == nil || terms == source.value.components(separatedBy: ",").count,
                       let cells = VisibleOperands.series(label, source.value, count: count) else { return nil }
                 result.append(source)
                 for (name, value) in cells {
@@ -165,12 +182,12 @@ struct VerifiedEdits: Sendable {
                       let point = group.center, state.hitTest(point)?.id == group.id, row.parent != group.id else { return nil }
                 result.append(Change(role: row.role, label: item, value: group.id.raw, destination: group))
             case .keep(let label, let expected):
-                guard let e = target(label), ["AXCheckBox", "AXSwitch", "AXTextField", "AXTextArea", "AXPopUpButton", "AXButton", "AXRow"].contains(e.role),
+                guard let e = qualified(label), ["AXCheckBox", "AXSwitch", "AXTextField", "AXTextArea", "AXPopUpButton", "AXButton", "AXRow"].contains(e.role),
                       let value = Change(role: e.role, label: label, value: "").read(e) else { return nil }
                 if let expected {
                     guard ["AXCheckBox", "AXSwitch"].contains(e.role), value == (expected ? "1" : "0") else { return nil }
                 }
-                result.append(Change(role: e.role, label: label, value: value, protected: true))
+                result.append(Change(role: e.role, label: e.displayName, value: value, protected: true))
             case .append(let label, let suffix):
                 guard let old = target(label)?.value, old.utf8.count <= 512,
                       !suffix.trimmingCharacters(in: .whitespaces).isEmpty, let change = field(label, old + suffix) else { return nil }
@@ -179,10 +196,10 @@ struct VerifiedEdits: Sendable {
                 }
                 result.append(change)
             case .value(let label, let value):
-                guard let e = target(label) else { return nil }
+                guard let e = qualified(label) else { return nil }
                 if e.role == "AXPopUpButton", e.actions.contains("AXSetValue") {
-                    result.append(Change(role: e.role, label: label, value: value))
-                } else if let change = field(label, value) { result.append(change) }
+                    result.append(Change(role: e.role, label: e.displayName, value: value))
+                } else if let change = field(e.displayName, value) { result.append(change) }
                 else { return nil }
             case .field(let label, let value):
                 guard let change = field(label, value) else { return nil }
@@ -195,8 +212,8 @@ struct VerifiedEdits: Sendable {
                       let change = field(label, String(x - y)) else { return nil }
                 result += [a, b, change]
             case .press(let label):
-                guard let e = target(label), e.role == "AXButton", e.actions.contains("AXPress") else { return nil }
-                result.append(Change(role: e.role, label: label, value: "press"))
+                guard let e = qualified(label), e.role == "AXButton", e.actions.contains("AXPress") else { return nil }
+                result.append(Change(role: e.role, label: e.displayName, value: "press"))
             }
         }
         return result

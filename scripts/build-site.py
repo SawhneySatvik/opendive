@@ -267,6 +267,45 @@ def provider_cell(row):
     return f'<td>{labels[row["verdict"]]}<small>{count} · {row["durationMs"]:,} ms</small></td>'
 
 
+def composition_cases(split):
+    data = json.loads((Path(SITE) / "data/composition-trials.json").read_text())[split]
+    final, baseline = data["final"]["cases"], data["baseline"]["cases"]
+    rows = []
+    for key in sorted(final, key=lambda k: (final[k]["verdict"] != "verified", k)):
+        new, old = final[key], baseline[key]
+        instruction = html.escape(data["instructions"][key])
+        evidence = ""
+        if "oracleWithRequest" in new:
+            evidence = " · ORACLE with wording " + ("passed" if new["oracleWithRequest"] else "failed")
+        rows.append(f'<tr><th scope="row">{instruction}<small>{html.escape(key)}{evidence}</small></th>'
+                    f'<td>{html.escape(old["verdict"].capitalize())}</td>'
+                    f'<td>{html.escape(new["verdict"].capitalize())}</td><td>{new["actions"]}</td></tr>')
+    return (f'<div class="scroll" role="region" tabindex="0" aria-label="Phase J {split}"><table><thead><tr>'
+            '<th scope="col">Synthetic request</th><th scope="col">Phase I</th>'
+            '<th scope="col">Final rules</th><th scope="col">Final actions</th></tr></thead>'
+            '<tbody>' + "".join(rows) + '</tbody></table></div>')
+
+
+def composition_cloud():
+    cloud = json.loads((Path(SITE) / "data/composition-trials.json").read_text())["cloud"]
+    names = {"gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite", "nvidia/nemotron-3.5-lightning-30b-a3b": "Nemotron 3.5 Lightning",
+             "minimaxai/minimax-m3.1-flash": "MiniMax M3.1 Flash"}
+    def cell(cases, keys):
+        rows = [cases[k] for k in keys]
+        successes = sum(row["verdict"] == "verified" for row in rows)
+        seconds = sum(row["durationMs"] for row in rows) / 1000
+        calls = sum(row["attempts"] for row in rows)
+        return f'<td>{successes}/{len(keys)}<small>{seconds:.2f} s · {calls} requests</small></td>'
+    rows = []
+    for model, name in names.items():
+        pair = [next(r["cases"] for r in cloud[build]["runs"] if r["model"] == model) for build in ("before", "after")]
+        shared = pair[0].keys() & pair[1].keys()
+        rows.append(f'<tr><th scope="row">{name}</th>{cell(pair[0], shared)}{cell(pair[1], shared)}</tr>')
+    return ('<div class="scroll" role="region" tabindex="0" aria-label="Phase J model retest"><table><thead><tr>'
+            '<th scope="col">Forced fallback</th><th scope="col">Phase I</th><th scope="col">Phase J candidate</th>'
+            '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
+
+
 def generalization_table(repeat=False):
     data = json.loads((Path(SITE) / "data/generalization-trials.json").read_text())
     def cases(build, arch):
@@ -671,6 +710,10 @@ def main():
             "{{launch_transcript}}", transcript("opendive-launch", "Read the launch transcript"))
     subs = {"{{cloud_table}}": cloud_table, "{{category_table}}": category_table, "{{paired_results}}": paired_results,
             "{{preview_panel}}": lambda: panel,
+            "{{composition_cloud}}": composition_cloud,
+            "{{requests_table}}": lambda: composition_cases("requests"),
+            "{{studios_table}}": lambda: composition_cases("studios"),
+            "{{fresh_table}}": lambda: composition_cases("fresh"),
             "{{fallback_repeat_table}}": lambda: generalization_table(repeat=True),
             "{{generalization_table}}": generalization_table, "{{transfer_table}}": transfer_table,
             "{{intent_table}}": lambda: language_table("intent-trials.json"),

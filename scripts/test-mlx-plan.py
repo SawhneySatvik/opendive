@@ -3,15 +3,69 @@ import json
 from pathlib import Path
 import runpy
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 parser = runpy.run_path(str(Path(__file__).with_name("mlx-plan.py")))
 validate = parser["validate"]
 
 
+class PlanGrammarTests(unittest.TestCase):
+    """Exercise the decoder without installing MLX. One character per MOCK token."""
+    def graph(self, request):
+        return parser["GRAMMAR"]["grammar"](parser["clauses"](request), list)
+
+    def accepts(self, graph, raw):
+        for token in raw[1:]:
+            if token not in graph:
+                return False
+            graph = graph[token]
+        return not graph
+
+    def test_all_expected_plans_and_abstention_are_reachable(self):
+        for request, plan in parser["BASE"]["slot_samples"]() + parser["EXTRA"] + parser["COMPOSED"]:
+            if parser["clauses"](request):
+                root = self.graph(request)
+                self.assertTrue(self.accepts(root, "[]"))
+                self.assertTrue(self.accepts(root, json.dumps(plan, separators=(",", ":"))), request)
+
+    def test_forbids_early_termination_foreign_labels_operations_and_types(self):
+        graph = self.graph("Enable Grid then triple Scale.")
+        for raw in ['[["toggle","Grid",true]]', '[["toggle","Grid",1],["scale","Scale",3]]',
+                    '[["toggle","Map",true],["scale","Scale",3]]', '[["toggle","Grid",true],["scale","Grid",3]]',
+                    '[["shell","Grid"],["scale","Scale",3]]', '[["toggle","Grid",true],["scale","Scale",11]]']:
+            self.assertFalse(self.accepts(graph, raw), raw)
+
+    def test_grammar_is_separate_from_semantics(self):
+        request = "Switch Grid off and triple Scale."
+        wrong = '[["toggle","Grid",true],["scale","Scale",2]]'
+        self.assertTrue(self.accepts(self.graph(request), wrong))
+        self.assertEqual(validate(request, wrong), [])
+
+    def test_only_permitted_tokens_can_be_selected_and_forced_edges_are_fed_back(self):
+        plan = '[["toggle","Night mode",true],["press","Apply"]]'
+        graph = self.graph("Enable Night mode and press Apply.")
+        seen = []
+        def choose(pending, allowed):
+            seen.extend(pending)
+            token = plan[len(seen) + 1]
+            self.assertGreater(len(allowed), 1)
+            self.assertIn(token, allowed)
+            return token
+        decode = parser["GRAMMAR"]["decode"]
+        self.assertEqual("[" + "".join(decode(graph, choose)), plan)
+        self.assertIsNone(decode(graph, lambda pending, allowed: allowed[0], limit=1))
+        with self.assertRaises(ValueError):
+            decode(graph, lambda pending, allowed: "#")
+
+    def test_invalid_alphabet_is_rejected_before_encoding(self):
+        for parts in [[], ["Press A"] * 5, ['Click A"]'], ["foo\nbar"]]:
+            with self.assertRaises(ValueError):
+                parser["GRAMMAR"]["grammar"](parts, list)
+
+
 class PlanTests(unittest.TestCase):
     def test_all_reference_plans_fit_the_validator(self):
-        for request, plan in parser["BASE"]["slot_samples"]() + parser["EXTRA"]:
+        for request, plan in parser["BASE"]["slot_samples"]() + parser["EXTRA"] + parser["COMPOSED"]:
             if plan:
                 self.assertEqual(validate(request, json.dumps(plan)), plan, request)
 
@@ -22,6 +76,21 @@ class PlanTests(unittest.TestCase):
                         "Enable Quiet unless busy.", "Disable A or enable B.", "Click A\npress B.", "a" * 321]:
             self.assertEqual(local.review(request), [])
         local.propose.assert_not_called()
+
+    def test_comparison_uses_identical_request_pools_and_scrubs_proposals(self):
+        local = Mock()
+        local.review.return_value = []
+        with patch.object(parser["time"], "perf_counter", side_effect=range(480)):
+            result = parser["compare"](local)
+        self.assertEqual(local.review.call_count, 242)
+        exporter = runpy.run_path(str(Path(__file__).with_name("composition-results.py")))["paired_mlx"]
+        public = exporter(result)
+        self.assertEqual(public["constrained"]["calls"], 84)
+        self.assertEqual(public["unconstrained"]["composed"]["abstained"], 8)
+        self.assertNotIn("verdicts", json.dumps(public))
+        result["constrained"]["verdicts"][0] = "untrusted response"
+        with self.assertRaises(ValueError):
+            exporter(result)
 
     def test_no_action_or_argument_repair(self):
         for request, step in [

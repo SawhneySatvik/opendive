@@ -6,3 +6,6 @@
 !/scripts/build-site.py
 !/scripts/check-site.py
 !/site/
+!/benchmarks/
+/benchmarks/*
+!/benchmarks/fixtures/

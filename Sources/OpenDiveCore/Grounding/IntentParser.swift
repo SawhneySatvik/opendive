@@ -90,7 +90,8 @@ public enum IntentParser {
                         // Recognized for clause splitting even though rules may not handle them:
                         "create", "add", "send", "move", "delete", "remove", "search", "navigate", "rename", "compose", "reply",
                         "forward", "buy", "purchase", "order", "download", "upload", "install", "quit", "show", "sort", "archive",
-                        "empty", "share", "print", "play", "pause", "log", "sign", "mute", "unmute", "keep", "leave", "append", "export"]
+                        "empty", "share", "print", "play", "pause", "log", "sign", "mute", "unmute", "keep", "leave", "append", "export",
+                        "preserve", "ensure", "maintain", "retain", "adjust", "flip", "deactivate", "do", "never"]
 
     static func startsWithVerb(_ s: String) -> Bool {
         let first = s.trimmingCharacters(in: .whitespaces).lowercased().split(separator: " ").first.map(String.init) ?? ""
@@ -177,7 +178,8 @@ public enum IntentParser {
     static func plausible(_ s: IntentStep) -> Bool {
         func targetOK(_ t: String) -> Bool {
             let words = t.split(separator: " ")
-            return !t.isEmpty && words.count <= 7 && !t.lowercased().contains(" and ")
+            return !t.isEmpty && words.count <= 7 && !t.lowercased().contains(" and ") &&
+                match(t, #"\b(?:without|unless|except|while|preserve|keeping|leaving|never|instead|do not|don['’]t)\b"#) == nil
         }
         switch s {
         case .openApp(let a): return targetOK(a) && a.split(separator: " ").count <= 4

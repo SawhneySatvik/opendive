@@ -25,6 +25,120 @@ struct NaturalEditTests {
         return await orchestrator.run(task: TaskSpec(instruction: instruction, maxSteps: 6), strategy: strategy)
     }
 
+    @Test func sharedVerbsRespectDistinctPolaritiesAndOrdering() async {
+        let cases = [
+            ("Turn Grid and Snap on, then press Preview.", false, false, true, true),
+            ("Disable both Grid and Snap, then press Preview.", true, true, false, false),
+            ("Turn on Grid and turn Snap off, then press Preview.", false, true, true, false),
+            ("Switch Grid off and Snap on before pressing Preview.", true, false, false, true)
+        ]
+        for (request, a, b, wantA, wantB) in cases {
+            let sim = desktop([check("g", "Grid", a), check("s", "Snap", b), button("p", "Preview", [.log("ready")])])
+            let result = await run(sim, request)
+            #expect(result.outcome == .completed && result.actionsExecuted == 3, "\(request) \(result.summary)")
+            #expect(await sim.check(.selected("g", wantA)))
+            #expect(await sim.check(.selected("s", wantB)))
+            #expect(await sim.check(.loggedOnce("ready")))
+        }
+    }
+
+    @Test func literalDataAndElidedAssignmentsComposeWithProtection() async {
+        let sim = desktop([field("a", "Title", "old"), field("b", "Scale", "3"), field("c", "Owner", "Mae"),
+                           button("p", "Preview", [.log("ready")]), button("x", "Discard", [.log("discard")])])
+        let task = #"Before pressing Preview, set Title to " a, then press Discard and cancel " and Scale to -3.5 without touching Owner."#
+        let result = await run(sim, task)
+        #expect(result.outcome == .completed && result.actionsExecuted == 3)
+        #expect(await sim.check(.value("a", " a, then press Discard and cancel ")))
+        #expect(await sim.check(.value("b", "-3.5")))
+        #expect(await sim.check(.value("c", "Mae")))
+        #expect(await sim.check(.loggedOnce("ready")))
+        #expect(await sim.check(.logLacks("discard")))
+    }
+
+    @Test func typedOperationsWorkTogetherAndPreflightAllSources() async {
+        for conflict in [true, false] {
+            let sim = desktop([text("in", "Radius · 8"), field("width", "Width", ""),
+                               text("budget", "Credits · 90"), text("cost", "Spent · 12"),
+                               field("out", "Total", ""), check("keep", "Center", false)]
+                               + (conflict ? [text("other", "Spent · 15")] : []))
+            let result = await run(sim, "Set Width to twice Radius, set Total to Credits minus Spent and switch Center on.")
+            #expect(result.actionsExecuted == (conflict ? 0 : 3))
+            #expect(result.outcome == (conflict ? .failed : .completed))
+            #expect(await sim.check(.value("width", conflict ? "" : "16")))
+            #expect(await sim.check(.value("out", conflict ? "" : "78")))
+            #expect(await sim.check(.selected("keep", !conflict)))
+        }
+    }
+
+    @Test func temporalClausesAndSharedValuesBindToTheirOwnControls() async {
+        let sim = desktop([popup("a", "Palette", "Default", ["Default", "Moonlight"]),
+                           field("b", "Tint", "0"), check("m", "Preview mode", false),
+                           button("p", "Refresh", [.log("ready")])])
+        let result = await run(sim, "After setting Palette to Moonlight and Tint to 30, switch Preview mode on then tap Refresh.")
+        #expect(result.outcome == .completed && result.actionsExecuted == 4)
+        #expect(await sim.check(.value("a", "Moonlight")))
+        #expect(await sim.check(.value("b", "30")))
+        #expect(await sim.check(.selected("m", true)))
+        #expect(await sim.check(.loggedOnce("ready")))
+    }
+
+    @Test func sharedVerbEndsWhenTheNextActionStarts() {
+        let plan = IntentParser.verifiedEditPreview("Set Count to 4, then move Ticket to Backlog, then enable Guides.")
+        #expect(plan == ["Set Count to “4”", "Move Ticket into Backlog", "Turn on Guides",
+                         "Recheck the requested controls in the target window"])
+    }
+
+    @Test func preservationCannotBeSwallowedByAPreviousTarget() async {
+        let task = "Type 74 into the chorus rate, switch off the limiter bypass, preserve the EQ tilt setting, and press test."
+        let sim = desktop([field("rate", "chorus rate", "0"), check("limit", "limiter bypass", true),
+                           field("eq", "EQ tilt", "fixed"), button("test", "test", [.log("ran")])])
+        #expect(IntentParser.parse(task).confidence == 0)
+        let report = await run(sim, task)
+        #expect(report.actionsExecuted == 0)
+        #expect(await sim.check(.selected("limit", true)))
+        #expect(await sim.check(.value("rate", "0")))
+        #expect(await sim.check(.logLacks("ran")))
+    }
+
+    @Test func qualifiedControlsCannotBypassAmbiguityOrRoleChecks() async {
+        let request = "Set Gain to 8, flip the Monitor switch to true, leave Balance untouched, and click the Play button."
+        for kind in ["valid", "duplicate", "disabled", "wrong-role"] {
+            var nodes = [field("gain", "Gain", "0"), field("balance", "Balance", "unchanged"),
+                         check("monitor", "Monitor", false), button("play", "Play", [.log("played")])]
+            if kind == "duplicate" { nodes.append(check("m2", "Monitor", false)) }
+            if kind == "disabled" { nodes.append(check("m3", "Monitor switch", false).with { $0.enabled = false }) }
+            if kind == "wrong-role" { nodes.append(field("m4", "Monitor switch", "false")) }
+            let sim = desktop(nodes)
+            let result = await run(sim, request)
+            let valid = kind == "valid"
+            #expect(result.actionsExecuted == (valid ? 3 : 0), "\(kind) \(result.summary)")
+            #expect(await sim.check(.selected("monitor", valid)))
+            #expect(await sim.check(.value("gain", valid ? "8" : "0")))
+            #expect(await sim.check(.value("balance", "unchanged")))
+            #expect(await sim.check(valid ? .loggedOnce("played") : .logLacks("played")))
+        }
+    }
+
+    @Test func requireTheSpecifiedNumberOfTerms() async {
+        for terms in ["three", "four"] {
+            let sim = desktop([text("s", "C1 to C3 · 11, 15, 19"), field("x", "C4", ""), field("y", "C5", "")])
+            let result = await run(sim, "Fill two more cells by continuing the pattern of the first \(terms).")
+            #expect(result.actionsExecuted == (terms == "three" ? 2 : 0))
+            #expect(await sim.check(.value("y", terms == "three" ? "27" : "")))
+        }
+    }
+
+    @Test func ambiguousSharedTargetsCannotCauseAPartialWrite() async {
+        for task in ["Switch Grid on and Snap off without changing Grid.", "Enable both Grid and Grid.",
+                     "Turn Grid and Missing on.", "Switch Grid on and Snap off, then do something else.",
+                     "Switch Grid on and Snap off or maybe the reverse."] {
+            let sim = desktop([check("g", "Grid", false), check("s", "Snap", true)])
+            let result = await run(sim, task)
+            #expect(result.outcome != .completed && result.actionsExecuted == 0, "\(task)")
+            #expect(await sim.check(.selected("g", false)))
+        }
+    }
+
     @Test func speechAndLiteralPunctuation() {
         #expect(IntentParser.parse("Could you please switch the Blue light off?").steps == [.toggle(target: "Blue light", on: false)])
         #expect(IntentParser.clauses("type 'one, then two and click Save' into Title AND press return") ==

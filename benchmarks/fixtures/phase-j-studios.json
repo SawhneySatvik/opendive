@@ -1,0 +1,182 @@
+[
+  {
+    "instruction": "Please set the starlight slider to 42, turn the comet filter toggle to true, make sure the lens offset stays untouched, and finally click the test view button.",
+    "a": "starlight",
+    "value": 42,
+    "b": "cometfilter",
+    "on": true,
+    "keep": "lensoffset",
+    "button": "testview"
+  },
+  {
+    "instruction": "Adjust the nebula gain to 15, ensure the plasma shield switch is off, leave the orbit drift alone, and click the optics preview button.",
+    "a": "nebulagain",
+    "value": 15,
+    "b": "plasmashield",
+    "on": false,
+    "keep": "orbitdrift",
+    "button": "opticspreview"
+  },
+  {
+    "instruction": "I need you to enter 88 into the photon flux field, switch the warp dampener to active by setting it to true, keep the core temp field exactly as it is, and then hit the sky map button.",
+    "a": "photonflux",
+    "value": 88,
+    "b": "warpdampener",
+    "on": true,
+    "keep": "coretemp",
+    "button": "skymap"
+  },
+  {
+    "instruction": "Change the radar sweep value to 63, toggle the ion beacon off, leave the zenith angle untouched, and click the visual sync button.",
+    "a": "radarsweep",
+    "value": 63,
+    "b": "ionbeacon",
+    "on": false,
+    "keep": "zenithangle",
+    "button": "visualsync"
+  },
+  {
+    "instruction": "Set the pulsar pulse to 27, turn on the meteor deflector toggle, do not modify the eclipse timer, and finish by clicking the scope test button.",
+    "a": "pulsarpulse",
+    "value": 27,
+    "b": "meteordeflector",
+    "on": true,
+    "keep": "eclipsetimer",
+    "button": "scopetest"
+  },
+  {
+    "instruction": "Set the resonance gain to 42, make sure the stereo width toggle is active, leave the spectral decay untouched, and finally click render.",
+    "a": "resonance gain",
+    "value": 42,
+    "b": "stereo width",
+    "on": true,
+    "keep": "spectral decay",
+    "button": "render"
+  },
+  {
+    "instruction": "Please adjust the reverb tail to 15, deactivate the phase invert switch, keep the transient shaper as is, and then click preview.",
+    "a": "reverb tail",
+    "value": 15,
+    "b": "phase invert",
+    "on": false,
+    "keep": "transient shaper",
+    "button": "preview"
+  },
+  {
+    "instruction": "We need the harmonic depth at 88, the tube warmth switch turned on, leave the noise floor alone, and hit the update button.",
+    "a": "harmonic depth",
+    "value": 88,
+    "b": "tube warmth",
+    "on": true,
+    "keep": "noise floor",
+    "button": "update"
+  },
+  {
+    "instruction": "Type 74 into the chorus rate, switch off the limiter bypass, preserve the EQ tilt setting, and press test.",
+    "a": "chorus rate",
+    "value": 74,
+    "b": "limiter bypass",
+    "on": false,
+    "keep": "EQ tilt",
+    "button": "test"
+  },
+  {
+    "instruction": "Change the flutter rate to 33, enable the tape hiss toggle, do not modify the wow depth, and finish by clicking apply.",
+    "a": "flutter rate",
+    "value": 33,
+    "b": "tape hiss",
+    "on": true,
+    "keep": "wow depth",
+    "button": "apply"
+  },
+  {
+    "instruction": "Set the watering amount to 45 milliliters, toggle the auto mist switch on, make sure humidity stays the same, and then click test run.",
+    "a": "watering",
+    "value": 45,
+    "b": "mist",
+    "on": true,
+    "keep": "humidity",
+    "button": "test"
+  },
+  {
+    "instruction": "Please adjust the warmth control up to 28 degrees, turn off the night mode switch, leave the soil baseline untouched, and click the preview icon.",
+    "a": "warmth",
+    "value": 28,
+    "b": "night",
+    "on": false,
+    "keep": "soil",
+    "button": "preview"
+  },
+  {
+    "instruction": "Increase the sprout timer to 14 days, switch on the grow lamps, keep the nutrient levels exactly as they are, and hit preview lighting.",
+    "a": "sprout",
+    "value": 14,
+    "b": "lamps",
+    "on": true,
+    "keep": "nutrient",
+    "button": "lighting"
+  },
+  {
+    "instruction": "Change the airflow speed to 12 rpm, turn the fan switch off, do not alter the canopy density, and then press simulation.",
+    "a": "airflow",
+    "value": 12,
+    "b": "fan",
+    "on": false,
+    "keep": "canopy",
+    "button": "simulation"
+  },
+  {
+    "instruction": "We need the dosing pump set to 8 drops, activate the booster switch, preserve the current root depth reading, and finally click verify.",
+    "a": "dosing",
+    "value": 8,
+    "b": "booster",
+    "on": true,
+    "keep": "root",
+    "button": "verify"
+  },
+  {
+    "instruction": "Set the luxlevel to 45, flip the blackout switch to true, leave the coloroffset untouched, and click the render button.",
+    "a": "luxlevel",
+    "value": 45,
+    "b": "blackout",
+    "on": true,
+    "keep": "coloroffset",
+    "button": "render"
+  },
+  {
+    "instruction": "Please adjust beamwidth to 72, ensure the dynamic toggle is switched to false, keep pulsephase unchanged, and finally click the test button.",
+    "a": "beamwidth",
+    "value": 72,
+    "b": "dynamic",
+    "on": false,
+    "keep": "pulsephase",
+    "button": "test"
+  },
+  {
+    "instruction": "We need the dimlevel at 18, the strobe toggle set to true, do not touch the focalpoint value, and hit the preview button.",
+    "a": "dimlevel",
+    "value": 18,
+    "b": "strobe",
+    "on": true,
+    "keep": "focalpoint",
+    "button": "preview"
+  },
+  {
+    "instruction": "Change scatterrate to 88, toggle the shadow switch to false, leave dispersion alone, and click the refresh button.",
+    "a": "scatterrate",
+    "value": 88,
+    "b": "shadow",
+    "on": false,
+    "keep": "dispersion",
+    "button": "refresh"
+  },
+  {
+    "instruction": "Enter 34 into glowfactor, set the tintlock switch to true, keep the baseline value as it is, and then click the simulate button.",
+    "a": "glowfactor",
+    "value": 34,
+    "b": "tintlock",
+    "on": true,
+    "keep": "baseline",
+    "button": "simulate"
+  }
+]

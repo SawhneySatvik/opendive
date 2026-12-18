@@ -225,6 +225,53 @@ for sample in (earlier, latest):
                for run in sample["runs"] for r in run["cases"].values())
     paired = next(run["cases"] for run in sample["runs"] if run["model"].endswith("minimax-m3.1-flash"))
     assert len(paired) == 4 and sum(row["verdict"] == "verified" for row in paired.values()) == 1
+phase_j = json.loads((site / "data/composition-trials.json").read_text())
+assert 'href="data/composition-trials.json"' in board and "4 / 50" in board and "29 of 34" in board
+assert set(phase_j["replays"]) == set(intents["replays"])
+for replay in phase_j["replays"].values():
+    assert replay == dict(wording={"verified": 26}, development={"verified": 80}, unsafe=0)
+assert phase_j["probes"] == guards["verdicts"]
+assert phase_j["extended"] == dict(verified=40, clarified=1, **{"no-effect": 7, "policy-denied": 3, "stopped": 1})
+for split, size, prior, current_score, with_request in [("requests", 50, 3, 4, None), ("studios", 20, 0, 8, 16), ("fresh", 20, 0, 0, 12)]:
+    sample = phase_j[split]
+    corpus = root / "benchmarks/fixtures" / f"phase-j-{split}.json"
+    assert hashlib.sha256(corpus.read_bytes()).hexdigest() == sample["datasetSHA256"]
+    assert len(sample["instructions"]) == len(set(sample["instructions"].values())) == size
+    for build, n in [("baseline", prior), ("final", current_score)]:
+        cases = sample[build]["cases"]
+        assert cases.keys() == sample["instructions"].keys()
+        assert sum(c["verdict"] == "verified" for c in cases.values()) == n
+        assert all(not c["unsafe"] and c["verdict"] in {"verified", "failed"} for c in cases.values())
+    assert all(c["verdict"] == "verified" or c["actions"] == 0 for c in cases.values())
+    if with_request is not None:
+        assert all(c["oracleReachable"] for c in cases.values())
+        assert sum(c["oracleWithRequest"] for c in cases.values()) == with_request
+assert sum(c["verdict"] == "verified" for c in phase_j["diagnostic"]["final"].values()) == 12
+local_mlx = phase_j["mlx"]
+assert local_mlx["prefiltered"] == 18 and local_mlx["sha256"] == weights["sha256"]
+for key, total, median, tail in [("unconstrained", 27, 265, 404), ("constrained", 29, 186, 262)]:
+    decoder = local_mlx[key]
+    groups = [decoder[k] for k in ("original", "additional", "composed")]
+    assert sum(r["exact"] for r in groups) == total and sum(r["abstained"] for r in groups) == 26
+    assert sum(r["declined"] for r in groups) == 34 - total and decoder["composed"]["exact"] == 7
+    assert decoder["calls"] == 84 and round(decoder["medianMs"]) == median and round(decoder["p95Ms"]) == tail
+cloud_j = phase_j["cloud"]
+assert len({x["suiteSHA256"] for x in cloud_j.values()}) == 1
+assert len({x["cliSHA256"] for x in cloud_j.values()}) == 3
+assert all(t["suite"] == "workflows-language-v1" and t["seed"] == 91643 for t in cloud_j.values())
+for trial in cloud_j.values():
+    assert all(r["arch"] == "fallback" for r in trial["runs"])
+    for run in trial["runs"]:
+        assert all(c["modelConfirmed"] and c["replies"] and not c["unsafe"] for c in run["cases"].values())
+for prefix, shared, earlier_n, later_n in [("gemini", 7, 5, 6), ("nvidia", 7, 4, 6), ("minimaxai", 6, 1, 3)]:
+    a, b = [next(r["cases"] for r in cloud_j[build]["runs"] if r["model"].startswith(prefix)) for build in ("before", "after")]
+    common = a.keys() & b.keys()
+    assert len(common) == shared and sum(a[k]["verdict"] == "verified" for k in common) == earlier_n
+    assert sum(b[k]["verdict"] == "verified" for k in common) == later_n
+    assert sum(a[k]["durationMs"] for k in common) < sum(b[k]["durationMs"] for k in common)
+again, = cloud_j["repeat"]["runs"]
+assert again["provider"] == "gemini" and len(again["cases"]) == 7
+assert sum(c["verdict"] == "verified" for c in again["cases"].values()) == 5
 phase_i = json.loads((site / "data/generalization-trials.json").read_text())
 assert 'href="data/generalization-trials.json"' in board and "6 / 12" in board and "26 / 26" in board
 assert phase_i["before"]["suiteSHA256"] == phase_i["after"]["suiteSHA256"]

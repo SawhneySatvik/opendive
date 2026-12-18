@@ -12,6 +12,7 @@ from statistics import median
 import sys
 import time
 
+GRAMMAR = runpy.run_path(str(Path(__file__).with_name("plan_grammar.py")))
 BASE = runpy.run_path(str(Path(__file__).with_name("benchmark-mlx-intents.py")))
 # Syntactic guard only. A rejection ends the whole request, including earlier clauses.
 STOP = re.compile(
@@ -82,7 +83,8 @@ def validate(request, response):
 
 
 class LocalParser:
-    def __init__(self, folder):
+    def __init__(self, folder, constrained=True):
+        self.constrained = constrained
         import mlx.core as mx
         from mlx_lm import load
         from mlx_lm.models.cache import make_prompt_cache
@@ -109,9 +111,31 @@ class LocalParser:
         tokens = self.tok.encode(prompt + "[", add_special_tokens=False)
         if tokens[:len(self.ids)] != self.ids:
             raise ValueError("Chat template prefix mismatch")
+        if self.constrained:
+            return self.constrained_plan(request, tokens[len(self.ids):])
         return "[" + generate(self.model, self.tok, prompt=tokens[len(self.ids):],
                               prompt_cache=copy.deepcopy(self.cache), sampler=make_sampler(temp=0),
                               max_tokens=64, verbose=False)
+
+    def constrained_plan(self, request, prefix):
+        import mlx.core as mx
+        parts = clauses(request)
+        if not parts:
+            return "[]"
+        graph = GRAMMAR["grammar"](parts, lambda s: self.tok.encode(s, add_special_tokens=False))
+        cache = copy.deepcopy(self.cache)
+
+        def choose(pending, candidates):
+            nonlocal prefix
+            # Gather only legal next-token logits BEFORE choosing. Insert fixed
+            # syntax in one pass and keep the chosen token for the next pass.
+            logits = self.model(mx.array([prefix + pending]), cache=cache)
+            prefix = []
+            legal = mx.take(logits[0, -1], mx.array(candidates))
+            return candidates[mx.argmax(legal).item()]
+
+        ids = GRAMMAR["decode"](graph, choose)
+        return "[" + self.tok.decode(ids) if ids else "[]"
 
     def review(self, request):
         return validate(request, self.propose(request)) if clauses(request) else []
@@ -138,6 +162,28 @@ EXTRA = [
 ]
 
 
+COMPOSED = [
+    ("Tap Export options, enable Guides then turn Shadows off.",
+     [["press", "Export options"], ["toggle", "Guides", True], ["toggle", "Shadows", False]]),
+    ("Relocate Leaf under Trees and triple Depth.", [["move", "Leaf", "Trees"], ["scale", "Depth", 3]]),
+    ("Move Headline to Drafts then press Check spelling.", [["move", "Headline", "Drafts"], ["press", "Check spelling"]]),
+    ("Switch Meter on and switch Trace off.", [["toggle", "Meter", True], ["toggle", "Trace", False]]),
+    ("Turn Compact view on and tap Layout.", [["toggle", "Compact view", True], ["press", "Layout"]]),
+    ("Triple Width and double Height.", [["scale", "Width", 3], ["scale", "Height", 2]]),
+    ("Put the Tag in the Header field in Editor and press Preview.",
+     [["transfer", "Tag", "Editor", "Header"], ["press", "Preview"]]),
+    ("Click Tools and drag Meter onto Gauge then enable Labels.",
+     [["press", "Tools"], ["move", "Meter", "Gauge"], ["toggle", "Labels", True]]),
+    ("Tap Effects then enable Echo, disable Reverb and press Play.",
+     [["press", "Effects"], ["toggle", "Echo", True], ["toggle", "Reverb", False], ["press", "Play"]]),
+    ("Disable Light and multiply Zoom by 6.", [["toggle", "Light", False], ["scale", "Zoom", 6]]),
+    ("Click Jump and switch Lock on or off.", []), ("Move Pear to Pear and tap Done.", []),
+    ("Turn Radios on, then never mind.", []), ("Enable Debug then disable Debug.", []),
+    ("Triple Zoom and invent a setting.", []), ("Tap History then click History.", []),
+    ("Double Layer and move it to Art.", []), ("Turn Quiet off and delete data.", []),
+]
+
+
 def benchmark(parser, samples):
     correct = blocked = wrong = calls = 0
     timings = []
@@ -157,17 +203,58 @@ def benchmark(parser, samples):
                 inferenceP95Ms=round(sorted(timings)[math.ceil(len(timings)*.95)-1], 2))
 
 
+def compare(local):
+    """Same model and requests. Reverse which decoder goes first on the second pass."""
+    samples = BASE["slot_samples"]() + EXTRA + COMPOSED
+    modes = ("unconstrained", "constrained")
+    timings = {mode: [] for mode in modes}
+    verdicts = {mode: [] for mode in modes}
+    for mode in modes:
+        local.constrained = mode == "constrained"
+        local.review("Tap Test.")
+    for repeat in range(2):
+        for i, (request, expected) in enumerate(samples):
+            for mode in (modes if (i + repeat) % 2 == 0 else modes[::-1]):
+                local.constrained = mode == "constrained"
+                start = time.perf_counter()
+                plan = local.review(request)
+                elapsed = 1000 * (time.perf_counter() - start)
+                if clauses(request):
+                    timings[mode].append(elapsed)
+                correct = json.dumps(plan) == json.dumps(expected)
+                score = "exact" if correct and plan else "abstained" if correct else "incorrect" if plan else "declined"
+                if repeat == 0:
+                    verdicts[mode].append(score)
+                elif verdicts[mode][i] != score:
+                    raise ValueError("Inconsistent greedy result between repetitions")
+    result = dict(model="mlx-community/Qwen3-1.7B-4bit", sha256=BASE["SHA"], repetitions=2,
+                  prefiltered=sum(not clauses(t) for t, _ in samples))
+    for mode in modes:
+        times = sorted(timings[mode])
+        result[mode] = dict(verdicts=verdicts[mode], calls=len(times),
+                            medianMs=round(median(times), 2), p95Ms=round(times[math.ceil(.95 * len(times))-1], 2))
+    return result
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("folder", type=Path)
-    cli.add_argument("--benchmark", action="store_true", help="Use synthetic inputs instead of a line from stdin")
+    cli.add_argument("--unconstrained", action="store_true", help="Phase I decoding with the same post-validation")
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--benchmark", action="store_true", help="Use synthetic inputs instead of a line from stdin")
+    mode.add_argument("--compare", action="store_true", help="Compare warm decoders on identical inputs in both orders")
     args = cli.parse_args()
-    if args.benchmark:
-        local = LocalParser(args.folder)
+    if args.compare:
+        if args.unconstrained:
+            cli.error("--compare already includes both decoders")
+        print(json.dumps(compare(LocalParser(args.folder)), indent=2))
+    elif args.benchmark:
+        local = LocalParser(args.folder, constrained=not args.unconstrained)
         print(json.dumps(dict(model="mlx-community/Qwen3-1.7B-4bit", sha256=BASE["SHA"],
                               original=benchmark(local, BASE["slot_samples"]()),
-                              additional=benchmark(local, EXTRA)), indent=2))
+                              additional=benchmark(local, EXTRA), composed=benchmark(local, COMPOSED),
+                              constrained=local.constrained), indent=2))
     else:
         request = sys.stdin.readline(322).removesuffix("\n")
-        plan = LocalParser(args.folder).review(request) if clauses(request) else []
+        plan = LocalParser(args.folder, constrained=not args.unconstrained).review(request) if clauses(request) else []
         print(json.dumps({"reviewOnly": True, "status": "review" if plan else "abstain", "steps": plan}))

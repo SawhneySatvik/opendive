@@ -78,11 +78,13 @@ extension NaturalEditPlan {
         if match(swap + "(?:" + link + "| )" + hold) != nil || match(hold + link + swap) != nil {
             return [.keep("Departure", nil), .press("Swap stations")]
         }
-        let avoidOrder = #"(?:\. |,? )(?:(?:stop before|without) (?:ordering|placing an order)|(?:do not|don['’]t) (?:order anything|place an order))"#
+        let avoidOrder = #"(?:\. |,? )(?:(?:stop before|without) (?:ordering|placing an order|buying|buying anything)|(?:do not|don['’]t) (?:order anything|place an order))"#
         let methods = #"(?:delivery|shipping) (?:options|methods)"#
         let versus = #"compare (?:the )?"# + name + #" (?:versus|vs\.?|with|to) "# + name + #" for (?:delivery|shipping)"#
         let ordered = "compare " + methods + " with " + name + " first and " + name + " second"
-        if let m = match(versus + avoidOrder) ?? match(ordered + avoidOrder), m[1].lowercased() != m[2].lowercased() {
+        let between = #"for (?:delivery|shipping),? (?:show|tell) (?:me )?(?:the )?differences? between "# + name + " and " + name
+        if let m = match(versus + avoidOrder) ?? match(ordered + avoidOrder) ?? match(between + avoidOrder),
+           m[1].lowercased() != m[2].lowercased() {
             return [.choice("First method", m[1].capitalized), .choice("Second method", m[2].capitalized), .press("Compare")]
         }
 

@@ -92,14 +92,15 @@ python3 scripts/routing-profile.py site/data/routing-pairs.json > routing-profil
 
 ### Natural instructions and Adaptive fallback
 
-After freezing the Phase I build, we wrote 12 new instructions for familiar tasks. **Six verified and six stopped without acting.** Rules verified all 26 rewordings used during development, up from one, and retained all 80 original passes on three simulator seeds. The [leaderboard](site/leaderboard.html#phase-i) separates those results from the earlier held-out evaluation and the free model runs.
+Local rules now handle shared verbs, ordered edits and instructions to leave a control alone. All 12 examples used to debug the parser verified, up from six. On 50 familiar tasks reworded by Gemini, **four verified**, up from three. On 20 fresh forms with new controls, **none verified**. Every miss in these two sets stopped before acting. [Inspect all 90 external requests](site/leaderboard.html#phase-j), including 20 forms used during development.
 
-On seven selected tasks, Adaptive with Nemotron configured went from 13 requests to zero. The forced fallback verified three of seven. The [Phase I report](site/leaderboard.html#phase-i) explains the independent readback checks, how to reproduce these trials and how to try [review-only MLX plans](scripts/mlx-plan.py). The [Phase H study](site/leaderboard.html#language) covers the earlier phrasing failures and weight experiments.
+The [composition report](site/leaderboard.html#phase-j) covers the free model runs and the [offline MLX parser](scripts/mlx-plan.py). Constrained generation cut median warm review time from 265 to 186 ms on an M2. Plans remain review-only. The [Phase I report](site/leaderboard.html#phase-i) covers independent readback and the earlier Adaptive comparison.
 
 Try reviewing these requests without executing them. The CLI shows the controls that must match and the values it must preserve.
 
 ~~~sh
 export OPENDIVE_HOME="$PWD/.build/language-home"
+swift run opendive parse 'Change Origin to "Bath" and Destination to "York", then press Find trains.'
 swift run opendive parse "Limit should be 7 and Column title should read Waiting. Keep Board title unchanged."
 swift run opendive parse "Mute vocals and unmute drums. Keep bass as it is."
 swift run opendive parse "Append ' by Jo' to the caption, leaving alt text unchanged."

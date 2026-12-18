@@ -1,0 +1,182 @@
+[
+  {
+    "instruction": "Set the kiln duration to 45 hours, flip the steam vent switch to true, leave the glaze thickness as is, and finally click the test preview button.",
+    "a": "kiln duration",
+    "value": 45,
+    "b": "steam vent",
+    "on": true,
+    "keep": "glaze thickness",
+    "button": "test preview"
+  },
+  {
+    "instruction": "Please update the wheel speed to 28 RPM, turn off the clay feeder switch, make sure the water flow remains untouched, and click the sample render button.",
+    "a": "wheel speed",
+    "value": 28,
+    "b": "clay feeder",
+    "on": false,
+    "keep": "water flow",
+    "button": "sample render"
+  },
+  {
+    "instruction": "Adjust the pugger pressure value to 62 PSI, toggle the vacuum purge switch to active (true), keep the pugger temperature unchanged, and then hit the mockup run button.",
+    "a": "pugger pressure",
+    "value": 62,
+    "b": "vacuum purge",
+    "on": true,
+    "keep": "pugger temperature",
+    "button": "mockup run"
+  },
+  {
+    "instruction": "Change the timer delay to 15 minutes, set the heater coil switch to false, do not modify the shelf height, and conclude by clicking the draft check button.",
+    "a": "timer delay",
+    "value": 15,
+    "b": "heater coil",
+    "on": false,
+    "keep": "shelf height",
+    "button": "draft check"
+  },
+  {
+    "instruction": "Enter 80 into the torque limit field, enable the slip mixer switch by setting it to true, leave the batch count parameter alone, and press the quick trial button.",
+    "a": "torque limit",
+    "value": 80,
+    "b": "slip mixer",
+    "on": true,
+    "keep": "batch count",
+    "button": "quick trial"
+  },
+  {
+    "instruction": "Set the contour density to 42, make sure terrain shading is active, leave padding factor alone, and then click preview terrain.",
+    "a": "density",
+    "value": 42,
+    "b": "shading",
+    "on": true,
+    "keep": "padding",
+    "button": "preview"
+  },
+  {
+    "instruction": "Adjust elevation step to 15, turn off hill relief, keep buffer width untouched, and finally hit generate map.",
+    "a": "elevation",
+    "value": 15,
+    "b": "relief",
+    "on": false,
+    "keep": "buffer",
+    "button": "generate"
+  },
+  {
+    "instruction": "Please modify road width to 8, enable night mode, do not alter border weight, and click update view.",
+    "a": "width",
+    "value": 8,
+    "b": "nightmode",
+    "on": true,
+    "keep": "border",
+    "button": "update"
+  },
+  {
+    "instruction": "I need the icon scale set to 75, disable water ripples, leave label opacity unchanged, and then press render layer.",
+    "a": "scale",
+    "value": 75,
+    "b": "ripples",
+    "on": false,
+    "keep": "opacity",
+    "button": "render"
+  },
+  {
+    "instruction": "Change path zoom to 33, activate grid snap, preserve marker offset as is, and click refresh canvas.",
+    "a": "zoom",
+    "value": 33,
+    "b": "snap",
+    "on": true,
+    "keep": "offset",
+    "button": "refresh"
+  },
+  {
+    "instruction": "Please set the servo torque to 42, make sure the loop playback toggle is active, do not touch the blend weight, and finally hit the frame preview button.",
+    "a": "torque",
+    "value": 42,
+    "b": "looping",
+    "on": true,
+    "keep": "blend",
+    "button": "frameview"
+  },
+  {
+    "instruction": "Update joint speed to 15, turn the physics collision switch off, leave the damping factor as is, and then click the pose test button.",
+    "a": "speed",
+    "value": 15,
+    "b": "collisions",
+    "on": false,
+    "keep": "damping",
+    "button": "posetest"
+  },
+  {
+    "instruction": "Change keyframe delay to 8, enable the mirror mode switch, keep the smoothing radius untouched, and click the motion check button.",
+    "a": "delay",
+    "value": 8,
+    "b": "mirror",
+    "on": true,
+    "keep": "smoothing",
+    "button": "motioncheck"
+  },
+  {
+    "instruction": "Set rotation limit to 90, deactivate the gravity effect switch, leave the friction value alone, and finish by pressing the rig test button.",
+    "a": "limit",
+    "value": 90,
+    "b": "gravity",
+    "on": false,
+    "keep": "friction",
+    "button": "rigtest"
+  },
+  {
+    "instruction": "Enter 25 for the stride length, turn on the balance assist switch, do not alter the step height, and click the walk preview button to check.",
+    "a": "stride",
+    "value": 25,
+    "b": "balance",
+    "on": true,
+    "keep": "height",
+    "button": "walkpreview"
+  },
+  {
+    "instruction": "Please set the BubbleRate to 42, make sure the HeaterBoost switch is flipped to off, ensure the NightMode field remains untouched, and finally click the RefreshView button.",
+    "a": "BubbleRate",
+    "value": 42,
+    "b": "HeaterBoost",
+    "on": false,
+    "keep": "NightMode",
+    "button": "RefreshView"
+  },
+  {
+    "instruction": "Adjust the AlgaeLevel to 15, toggle the WaveMaker switch to on, keep the FilterSpeed setting exactly as it is, and click the SyncTank button to finish.",
+    "a": "AlgaeLevel",
+    "value": 15,
+    "b": "WaveMaker",
+    "on": true,
+    "keep": "FilterSpeed",
+    "button": "SyncTank"
+  },
+  {
+    "instruction": "We need the SaltDensity entered as 88, the CoralGlow switch turned off, the TankPressure left alone, and then hit the TestRun button.",
+    "a": "SaltDensity",
+    "value": 88,
+    "b": "CoralGlow",
+    "on": false,
+    "keep": "TankPressure",
+    "button": "TestRun"
+  },
+  {
+    "instruction": "Set the FeedingTimer to 5, switch the PumpCycle to on, leave the WaterClarity unchanged, and press the ApplyChanges button to complete the task.",
+    "a": "FeedingTimer",
+    "value": 5,
+    "b": "PumpCycle",
+    "on": true,
+    "keep": "WaterClarity",
+    "button": "ApplyChanges"
+  },
+  {
+    "instruction": "Type 74 into the LightSpectrum field, turn off the UVFilter switch, do not modify the CurrentFlow value, and click the PreviewMode button.",
+    "a": "LightSpectrum",
+    "value": 74,
+    "b": "UVFilter",
+    "on": false,
+    "keep": "CurrentFlow",
+    "button": "PreviewMode"
+  }
+]

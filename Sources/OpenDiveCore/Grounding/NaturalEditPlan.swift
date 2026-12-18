@@ -16,7 +16,7 @@ struct NaturalEditPlan: Sendable {
         case panel(String)
         case require(String, String)
         case transform(String, String, factor: Int, offset: Int)
-        case series(Int)
+        case series(Int, terms: Int? = nil)
         case earliestLoan
         case losslessCodec
         case move(String, String)
@@ -32,7 +32,9 @@ struct NaturalEditPlan: Sendable {
             case .panel(let name): return "Open \(name) and check the newly visible controls"
             case .require(let name, let value): return "Require \(name) to stay at \(value)"
             case .transform(let from, let to, let factor, let offset): return "Set \(to) to \(from) × \(factor) + \(offset)"
-            case .series(let count): return "Continue a constant-step series into \(count) empty cells"
+            case .series(let count, let terms):
+                let source = terms.map { " from \($0) terms" } ?? ""
+                return "Continue a constant-step series\(source) into \(count) empty cells"
             case .losslessCodec: return "Check Codec for a single FLAC or ALAC option"
             case .earliestLoan: return "Renew only the unique earliest loan in the displayed month"
             case .move(let from, let to): return "Move \(from) into \(to)"
@@ -50,7 +52,7 @@ struct NaturalEditPlan: Sendable {
         let text = raw.trimmingCharacters(in: .whitespaces)
             .replacingOccurrences(of: #"(?i)^(?:please |(?:can|could|would) you (?:please )?)"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"[.?!]$"#, with: "", options: .regularExpression)
-        guard let plan = Self.workflow(text) ?? Self.interpret(text) ?? Self.requestedState(text), !plan.isEmpty else { return nil }
+        guard let plan = Self.workflow(text) ?? Self.interpret(text) ?? Self.composed(text) ?? Self.requestedState(text), !plan.isEmpty else { return nil }
         edits = plan
     }
 

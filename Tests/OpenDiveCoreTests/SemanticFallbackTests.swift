@@ -139,6 +139,28 @@ struct SemanticFallbackTests {
         #expect(await sim.check(.selected("m", false)))
     }
 
+    @Test func fullFormatRequiresANewDecisionBeforeAnyAction() async throws {
+        let sim = fixture()
+        let state = try await sim.observe(.semantic)
+        let id = try #require(state.elements.first { $0.displayName == "Mute" }?.ordinal)
+        let conflict = reply(["status": "done", "actions": [["action": "press", "element": .number(Double(id))]]])
+        let transport = ReplayTransport([conflict, reply(["status": "fail", "message": "MOCK stopped", "actions": []])])
+        var config = OpenAICompatibleConfig()
+        config.isLocal = false
+        config.providerName = "MOCK"
+        config.model = "MOCK semantic"
+        let model = OpenAICompatibleModel(config: config, transport: transport)
+        let fallback = StructuredAgentStrategy(model: model, mode: .semantic, route: .semanticRemote, adaptive: true)
+        let auth = CancellationAuthority()
+        auth.grant()
+        let agent = Orchestrator(observer: sim, backend: sim, surface: HeadlessSurface(confirmPolicy: .deny),
+                                 authority: auth, grant: SessionGrant(mode: .autonomous, allowedApps: ["*"]))
+        let report = await agent.run(task: TaskSpec(instruction: "Drag a marker if available", maxSteps: 3), strategy: fallback)
+        #expect(transport.recordedBodies.first?["response_format"]?["json_schema"]?["name"]?.stringValue == "agent_step")
+        #expect(report.modelCalls == 2 && report.actionsExecuted == 0 && report.outcome == .failed)
+        #expect(await sim.check(.selected("m", false)))
+    }
+
     @Test func repairCannotStartAnotherRetryLoop() async {
         let bad = ReplayTransport.Canned(body: #"{"choices":[{"message":{"content":"MOCK invalid output"}}]}"#)
         for last in [bad, .init(status: 429, body: "private"), .init(status: 503, body: "private")] {

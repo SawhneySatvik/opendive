@@ -1,20 +1,40 @@
 <section class="wrap compare-lead bench-lead">
   <div>
-    <div class="kicker">Leaderboard · 17 December 2026</div>
+    <div class="kicker">Leaderboard · 18 December 2026</div>
     <h1>Did the task <span class="mark">actually work?</span></h1>
     <p>We tested whether OpenDive could follow everyday instructions on a simulated desktop. Each task has independent checks for what changed and what had to stay the same.</p>
-    <nav class="sub" aria-label="Results"><a href="#phase-i">Latest results</a><a href="#language">Development tasks</a><a href="#workflows">Held-out test</a><a href="#edits">Familiar tasks</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
+    <nav class="sub" aria-label="Results"><a href="#phase-j">Latest results</a><a href="#phase-i">Previous trial</a><a href="#language">Development tasks</a><a href="#workflows">Held-out test</a><a href="#edits">Familiar tasks</a><a href="#forms">Signup</a><a href="#screens">Screen reading</a><a href="#routing">Draft retest</a><a href="#scores">First trial</a><a href="#recheck">Retest</a><a href="#cases">Every task</a><a href="#method">Method</a></nav>
   </div>
   <div class="bench-receipt print">
-    <div class="label">Fresh wording · Local rules</div>
-    <div class="bench-amount">6 / 12</div>
-    <p>Verified after we froze the build. All six misses stopped before taking an action.</p>
+    <div class="label">Independent wording · Local rules</div>
+    <div class="bench-amount">4 / 50</div>
+    <p>Verified on familiar tasks reworded by Gemini. All 46 misses stopped before acting.</p>
     <div class="bench-slip"><b>0 false completions</b><span>0 model calls</span></div>
-    <a href="#phase-i">See what changed ↓</a>
+    <a href="#phase-j">See what changed ↓</a>
   </div>
 </section>
+<section class="wrap bench-board bench-meta" id="phase-j">
+  <div class="section-title"><h2>Can one verb cover two edits?</h2><span class="label">Practice desktop · Phase J</span></div>
+  <p class="callout">“Change Origin to ‘Bath’ and Destination to ‘York’, then press Find trains.”</p>
+  <p>The parser applied “change” to both fields, read them back and pressed the requested button. This was the only new pass among 50 requests rewritten by Gemini without seeing the parser. Rules moved from <b>3 / 50 to 4 / 50</b>. The tasks use familiar simulated apps and unchanged checks.</p>
+  <details><summary>Inspect all 50 rewordings</summary>{{requests_table}}</details>
+  <p>We used the previous round’s 12 examples to improve the parser. Those went from <b>6 / 12 to 12 / 12</b>. All 80 original tasks and 26 earlier variations passed on three seeds. All 20 safety probes passed on the primary seed.</p>
+  <h3>What if the controls are new too?</h3>
+  <p>Gemini invented 40 more requests and their controls. Each asked for a number, a switch change, a field left alone and a final click. The first 20 exposed a bug where a preservation clause became part of a switch name. We fixed it and went from zero to eight verified forms. On 20 fresh forms, <b>zero passed</b>. No failed form took an action on the final build.</p>
+  <p>All 40 forms were solvable by a scripted ORACLE given the answers. With the request text restored, the runtime blocked even the ORACLE on eight fresh forms. For example, “contour density” referred to a field named “density”. We retained every case, including these label mismatches. The model wrote these requests. Human-authored testing is still needed.</p>
+  <details><summary>20 forms used for debugging</summary>{{studios_table}}</details>
+  <details><summary>20 fresh forms</summary>{{fresh_table}}</details>
+  <h3>Constrained generation on Apple silicon</h3>
+  <p>On an M2, Qwen3 1.7B chose each token from a grammar of allowed steps and names in the request. Exact plans rose from <b>27 to 29 of 34</b>. Median warm time fell from 265 to 186 ms and p95 fell from 404 to 262 ms. On ten multi-step examples both versions scored seven.</p>
+  <p>Both pipelines declined all 26 negative cases, including 18 filtered before inference. The local parser runs offline and returns plans for review only.</p>
+  <h3>Free models on the same seven tasks</h3>
+  <p>These runs forced the remote path on seven earlier development tasks. Each row compares the cases that model scored on both builds. The total time includes misses and excludes provider interruptions and pacing delays.</p>
+  {{composition_cloud}}
+  <p>All three models verified more tasks on the candidate and took longer overall. Rate limiting left MiniMax with six paired cases. Gemini verified five of seven when repeated on the final build. We kept the model defaults unchanged.</p>
+  <div class="actions"><a class="button" download href="data/composition-trials.json">Download Phase J results</a></div>
+</section>
 <section class="wrap bench-board bench-meta" id="phase-i">
-  <div class="section-title"><h2>How much does phrasing matter?</h2><span class="label">Practice desktop · Phase I</span></div>
+  <div class="section-title"><h2>How much does phrasing matter?</h2><span class="label">Earlier build · Phase I</span></div>
   <p class="callout">“Loop from bar 4 through bar 12.”</p>
   <p>OpenDive set the two bars, turned looping on and checked the result. “Take the tempo up by a factor of two and sync it” still stumped the rules. We wrote 12 requests for familiar tasks after freezing the build. <b>Six passed. Six stopped without acting.</b> These examples use known apps and checks. The separate held-out evaluation remains untouched.</p>
   <details><summary>See all 12 requests and outcomes</summary>{{transfer_table}}</details>

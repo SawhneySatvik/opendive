@@ -187,7 +187,7 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
         let interactive = interactiveFallback && !assist && lock.withLock { taskOverride == nil }
         let brief = interactive && SemanticFallback.eligible(input, task: task)
         var req = useCompact ? CompactActions.request(task: task, input: input) :
-            StructuredRequest(system: brief ? SemanticFallback.system : Prompts.structuredSystem(visual: mode == .visual, assist: assist),
+            StructuredRequest(system: brief ? SemanticFallback.system : Prompts.structuredSystem(visual: mode == .visual, assist: assist) + (interactive ? SemanticFallback.fullHint : ""),
                               messages: [ChatMessage(role: .user, text: text, images: images)],
                               schemaName: brief ? "semantic_step" : "agent_step",
                               schema: brief ? SemanticFallback.schema : Prompts.actionSchema, maxTokens: 1500)
@@ -203,13 +203,15 @@ public final class StructuredAgentStrategy: AgentStrategy, @unchecked Sendable {
             await ctx.events(requestEvent)
             do {
                 resp = try await model.generate(req)
-                if brief, resp.value["status"] == .string("done"),
+                if interactive, resp.value["status"] == .string("done"),
                    let actions = resp.value["actions"]?.arrayValue, actions.count == 1, !repaired {
                     // A request to finish and act at once is contradictory. Never
                     // execute it. Allow one fresh decision only for a valid action.
                     if case .object(var fields) = resp.value {
                         fields["status"] = .string("continue")
-                        if SemanticFallback.canonical(.object(fields), state: input.state) != nil {
+                        let valid = brief ? SemanticFallback.canonical(.object(fields), state: input.state) != nil
+                                          : SemanticFallback.fullBatchValid(.object(fields), state: input.state)
+                        if valid {
                             await ctx.modelCall(ModelCallRecord(provider: model.descriptor.provider, model: model.descriptor.model,
                                                                usage: resp.usage, latency: resp.latency, route: route))
                             repaired = true
