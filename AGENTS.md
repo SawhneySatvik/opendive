@@ -30,6 +30,7 @@ Set `OPENDIVE_HOME` to a scratch directory when experimenting, so you never touc
 
 ## Conventions
 
+- After each completed milestone, verify the work and commit its changes locally under the configured Git identity. Describe the change without milestone labels or attribution trailers. Push only on explicit request.
 - Swift 6 language mode, strict concurrency. Prefer value types, `Mutex` (Synchronization) for shared state, and `@unchecked Sendable` only with a lock and a comment.
 - Events: everything observable goes through `AgentEvent` on the orchestrator's `EventBus`. The UI, CLI, inspector, traces and benchmarks all read the same stream.
 - Settings: add new fields with defaults. `OpenDiveSettings.decode` deep-merges stored JSON over the defaults, so old files keep working. Add a test in `ConfigurationTests` when the shape changes.
